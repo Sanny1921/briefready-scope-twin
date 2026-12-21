@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
+import providers  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
 EXAMPLE_CHANGE = "Include subscription payments with recurring billing."
@@ -23,36 +24,42 @@ def _short(text: str, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "\u2026"
 
 
-def _engine_info(name: str, detail: str, model: Optional[str] = None) -> Dict[str, Any]:
+def _engine_info(name: str, detail: str, model: Optional[str] = None, provider: Optional[str] = None) -> Dict[str, Any]:
+    label = "Rule-based extraction"
+    if name == "ai":
+        label = "Groq extraction" if (provider or "").startswith("groq") else "Gemini extraction"
     return {
         "name": name,
+        "ai": name == "ai",
+        "provider": provider,
         "model": model,
-        "label": "Gemini extraction" if name == "gemini" else "Rule-based extraction",
+        "label": label,
         "detail": detail,
     }
 
 
 def _extract(brief: str, allow_llm: bool = True):
     """Return (requirements, engine_info). Falls back to rules, never raises."""
-    if allow_llm and gemini.api_key():
+    if allow_llm and providers.providers():
         try:
-            requirements = gemini.extract_requirements(brief)
-            return requirements, _engine_info(
-                "gemini",
-                "Requirements and ambiguity were extracted by Gemini. Dependencies, effort and risk were computed by the Python engine.",
-                gemini.current_model(),
+            result = providers.extract(brief)
+            served = result["provider"]
+            detail = "%s (%s) extracted the requirements and their ambiguity. Dependencies, effort and risk were computed by the Python engine." % (
+                "Groq" if (served or "").startswith("groq") else "Gemini",
+                result["model"] or served,
             )
+            if result.get("shifted"):
+                detail += " Served by %s after an earlier provider in the chain was rate limited or unavailable." % served
+            return result["requirements"], _engine_info("ai", detail, result["model"], served)
         except Exception as error:  # noqa: BLE001 - fall back, never break the demo
             return extract_rules.detect_requirements(brief), _engine_info(
                 "rules",
-                "Gemini extraction was unavailable (%s), so the deterministic rule-based extractor was used."
+                "No AI provider could answer (%s), so the deterministic rule-based extractor was used."
                 % _short(error),
             )
     return extract_rules.detect_requirements(brief), _engine_info(
         "rules",
-        "No Gemini key is configured, so the deterministic rule-based extractor was used."
-        if not gemini.api_key()
-        else "Rule-based extraction used.",
+        "No AI provider key is configured, so the deterministic rule-based extractor was used.",
     )
 
 
@@ -122,10 +129,12 @@ def example() -> Dict[str, Any]:
 
 
 def health() -> Dict[str, Any]:
+    chain = providers.describe()
     return {
         "ok": True,
-        "gemini_key_present": bool(gemini.api_key()),
-        "gemini_model": gemini.current_model(),
-        "gemini_last_error": gemini.last_error(),
+        "ai_providers": chain,
+        "ai_provider_count": len(chain),
+        "gemini_key_present": bool(gemini.api_key()) or any(p["provider"].startswith("gemini") for p in chain),
+        "last_extraction": dict(providers.LAST),
         "example": example(),
     }

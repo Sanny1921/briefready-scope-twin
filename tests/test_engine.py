@@ -68,3 +68,58 @@ class Rules(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class ProviderChain(unittest.TestCase):
+    def setUp(self):
+        import providers
+        self.providers = providers
+        providers._COOLDOWN.clear()
+        providers.LAST.clear()
+        os.environ['GEMINI_API_KEY_1'] = 'key-one'
+        os.environ['GEMINI_API_KEY_2'] = 'key-two'
+        os.environ['GROQ_API_KEY'] = 'groq-key'
+
+    def tearDown(self):
+        for name in ('GEMINI_API_KEY', 'GEMINI_API_KEY_1', 'GEMINI_API_KEY_2', 'GROQ_API_KEY'):
+            os.environ.pop(name, None)
+        self.providers._COOLDOWN.clear()
+
+    def test_chain_order(self):
+        self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1', 'gemini#2', 'groq'])
+
+    def test_shift_on_rate_limit_and_cooldown(self):
+        calls = []
+        original = self.providers._call_gemini
+
+        def fake(brief, key, timeout):
+            calls.append(key)
+            if key == 'key-one':
+                raise RuntimeError('rate limited or unavailable: HTTP 429')
+            return ([{'title': 'User authentication', 'category': 'Authentication', 'status': 'confirmed',
+                      'confidence': 0.9, 'evidence': brief, 'assumptions': [], 'source': 'brief'}], 'fake-model')
+
+        self.providers._call_gemini = fake
+        try:
+            out = self.providers.extract('E-commerce website with user authentication.', deadline_seconds=5)
+            self.assertEqual(out['provider'], 'gemini#2')
+            self.assertTrue(out['shifted'])
+            self.assertEqual(calls, ['key-one', 'key-two'])
+            self.assertIn('gemini#1:failed', ' '.join(out['attempts']))
+            # the primary is now cooling down, so the next request skips it
+            calls.clear()
+            out2 = self.providers.extract('E-commerce website with user authentication.', deadline_seconds=5)
+            self.assertEqual(calls, ['key-two'])
+            self.assertIn('gemini#1:cooling_down', ' '.join(out2['attempts']))
+        finally:
+            self.providers._call_gemini = original
+
+    def test_skips_unset_keys(self):
+        os.environ.pop('GROQ_API_KEY', None)
+        self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1', 'gemini#2'])
+
+    def test_legacy_single_key_still_works(self):
+        os.environ.pop('GEMINI_API_KEY_1', None)
+        os.environ.pop('GEMINI_API_KEY_2', None)
+        os.environ.pop('GROQ_API_KEY', None)
+        os.environ['GEMINI_API_KEY'] = 'legacy'
+        self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1'])

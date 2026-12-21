@@ -84,9 +84,9 @@ export default function App() {
         .analyse(text)
         .then((upgraded) => {
           if (analyseToken.current !== token) return
-          if (upgraded.engine && upgraded.engine.name === 'gemini') {
+          if (upgraded.engine && upgraded.engine.ai) {
             setAnalysis(upgraded)
-            setNotice('Requirements were re-read with Gemini extraction.')
+            setNotice(`Requirements were re-read with ${upgraded.engine.label}.`)
           }
         })
         .catch(() => {})

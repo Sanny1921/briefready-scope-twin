@@ -8,7 +8,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         </div>
         {engine ? (
           <span className="pill pill-neutral" title={engine.detail}>
-            {engine.name === 'gemini' ? 'Gemini extraction' : 'Rule-based extraction'}
+            {engine.ai ? engine.label : 'Rule-based extraction'}
           </span>
         ) : null}
       </div>

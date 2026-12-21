@@ -9,7 +9,7 @@ const STEPS = [
 export default function StepRail({ active = 0 }) {
   return (
     <nav aria-label="How it works" className="wrap">
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 pb-4 text-[11.5px] text-[var(--muted)]">
+      <ol className="grid grid-cols-2 gap-x-3 gap-y-1.5 pb-4 text-[11.5px] text-[var(--muted)] sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-2">
         {STEPS.map((step, index) => (
           <li key={step.n} className="flex items-center gap-2">
             <span
@@ -22,7 +22,7 @@ export default function StepRail({ active = 0 }) {
               {step.n}
             </span>
             <span className={index <= active ? 'text-slate-200' : ''}>{step.label}</span>
-            {index < STEPS.length - 1 ? <span className="text-[var(--line)]">→</span> : null}
+            {index < STEPS.length - 1 ? <span className="hidden text-[var(--line)] sm:inline">→</span> : null}
           </li>
         ))}
       </ol>

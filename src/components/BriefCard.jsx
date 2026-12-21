@@ -7,8 +7,8 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
           <h2 className="h-section mt-1">What the client actually wrote</h2>
         </div>
         {engine ? (
-          <span className="pill pill-neutral" title={engine.detail}>
-            {engine.ai ? engine.label : 'Rule-based extraction'}
+          <span className={`pill ${engine.ai ? 'pill-confirmed' : 'pill-neutral'}`} title={engine.detail}>
+            {engine.ai ? `${engine.label}${engine.model ? ` · ${engine.model}` : ''}` : engine.fast ? 'Rules pass · asking the model…' : 'Rules engine'}
           </span>
         ) : null}
       </div>

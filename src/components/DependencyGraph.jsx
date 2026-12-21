@@ -130,6 +130,11 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
           nodeTypes={nodeTypes}
           fitView
           fitViewOptions={{ padding: 0.16 }}
+          onInit={(instance) => {
+            // The nodes are measured after the first paint, so fit once more
+            // afterwards or the graph can sit clipped at the top edge.
+            setTimeout(() => instance.fitView({ padding: 0.16 }), 60)
+          }}
           proOptions={{ hideAttribution: true }}
           nodesConnectable={false}
           minZoom={0.35}

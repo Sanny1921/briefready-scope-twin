@@ -57,10 +57,14 @@ def _extract(brief: str, allow_llm: bool = True):
                 "No AI provider could answer (%s), so the deterministic rule-based extractor was used."
                 % _short(error),
             )
-    return extract_rules.detect_requirements(brief), _engine_info(
-        "rules",
-        "No AI provider key is configured, so the deterministic rule-based extractor was used.",
+    detail = (
+        "Rules pass: the deterministic extractor read the brief in milliseconds. Asking the model to re-read it now."
+        if allow_llm
+        else "Rules pass: the deterministic extractor read the brief in milliseconds. The model pass follows."
     )
+    info = _engine_info("rules", detail)
+    info["fast"] = not allow_llm
+    return extract_rules.detect_requirements(brief), info
 
 
 def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:

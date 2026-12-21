@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gemini  # noqa: E402
 
-COOLDOWN_SECONDS = 300
+COOLDOWN_SECONDS = int(os.environ.get("PROVIDER_COOLDOWN_SECONDS", "300") or 300)
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
@@ -185,7 +185,7 @@ def extract(brief: str, timeout: float = 9.0, deadline_seconds: float = 11.0) ->
         if time.time() - started > deadline_seconds:
             attempts.append("%s:skipped_deadline" % provider["id"])
             break
-        if _is_cooling(provider["id"]):
+        if _is_cooling(provider["id"]) and not failover_test_enabled():
             attempts.append("%s:cooling_down" % provider["id"])
             continue
 

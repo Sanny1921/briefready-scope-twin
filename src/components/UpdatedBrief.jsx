@@ -4,20 +4,22 @@ import StatusPill from './StatusPill.jsx'
 function Group({ title, hint, requirements }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="text-[10.5px] uppercase tracking-[0.13em] text-[var(--muted)]">{title}</div>
-        <span className="mono text-[11px] text-[var(--muted)]">{requirements.length}</span>
+      <div className="mini-head">
+        <span className="mini-label">{title}</span>
+        <span className="mono" style={{ fontSize: 12, color: 'var(--text-2)' }}>
+          {requirements.length}
+        </span>
       </div>
-      {hint ? <div className="mt-0.5 text-[11px] text-[var(--muted)]">{hint}</div> : null}
-      <ul className="mt-2 space-y-1.5">
+      {hint ? <div className="mini-sub">{hint}</div> : null}
+      <ul className="list-plain" style={{ marginTop: 10 }}>
         {requirements.map((req) => (
-          <li key={req.id} className="flex items-start gap-2 text-[12.5px] leading-snug">
-            <span className="mono pt-0.5 text-[10px] text-[var(--muted)]">{req.id}</span>
-            <span className="flex-1 text-slate-200">{req.title}</span>
+          <li key={req.id} style={{ alignItems: 'flex-start' }}>
+            <span className="list-id">{req.id}</span>
+            <span style={{ flex: 1 }}>{req.title}</span>
             <StatusPill status={req.status} proposed={req.proposed} />
           </li>
         ))}
-        {!requirements.length ? <li className="text-[12px] text-[var(--muted)]">None.</li> : null}
+        {!requirements.length ? <li className="evidence-empty">None.</li> : null}
       </ul>
     </div>
   )
@@ -29,9 +31,8 @@ function buildText(brief) {
     byId[req.id] = req
   })
   const lines = []
-  lines.push(`BRIEFREADY — UPDATED BRIEF`)
+  lines.push('BRIEFREADY — UPDATED BRIEF')
   lines.push(`Project: ${brief.title}`)
-  lines.push(`Fingerprint: ${brief.fingerprint}`)
   lines.push('')
   const group = (label, ids) => {
     lines.push(label)
@@ -59,6 +60,7 @@ function buildText(brief) {
 export default function UpdatedBrief({ applied }) {
   const brief = applied.brief
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
 
   const byId = useMemo(() => {
     const map = {}
@@ -74,64 +76,81 @@ export default function UpdatedBrief({ applied }) {
     try {
       await navigator.clipboard.writeText(buildText(brief))
       setCopied(true)
-      setTimeout(() => setCopied(false), 2200)
+      setCopyFailed(false)
+      setTimeout(() => setCopied(false), 2400)
     } catch (error) {
       setCopied(false)
+      setCopyFailed(true)
     }
   }
 
   return (
-    <div className="panel p-5 sm:p-6 fade-in">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="section fade-in" aria-labelledby="updated-heading">
+      <div className="section-head">
         <div>
           <div className="eyebrow">Step 5 · Updated brief</div>
-          <h2 className="h-section mt-1">Ready for the client conversation</h2>
-          <div className="mt-1 text-[11.5px] text-[var(--muted)]">
-            Effort, illustrative: <span className="mono text-orange-300">{brief.effort.low}–{brief.effort.high} h</span> ·
-            fingerprint <span className="mono">{brief.fingerprint}</span>
+          <h2 className="h-section" id="updated-heading">
+            Ready for the client conversation
+          </h2>
+          <p className="section-desc">
+            Effort, illustrative:{' '}
+            <span className="mono" style={{ color: 'var(--text)' }}>
+              {brief.effort.low}–{brief.effort.high} h
+            </span>{' '}
+            · fingerprint <span className="mono">{brief.fingerprint}</span>
+          </p>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <button type="button" className="btn btn-primary" onClick={copy}>
+            {copied ? 'Copied' : 'Copy brief'}
+          </button>
+          {copied ? <div className="copy-ok">Copied. The whole brief is on your clipboard.</div> : null}
+          {copyFailed ? <div className="copy-fail">Copy failed. Select the text and copy it manually.</div> : null}
+        </div>
+      </div>
+
+      <div className="section-body">
+        <div className="mini-grid-3">
+          <div className="mini-card">
+            <Group title="Confirmed" hint="Stated in the brief, safe to build" requirements={pick(brief.groups.confirmed)} />
+          </div>
+          <div className="mini-card">
+            <Group
+              title="Unclear & missing"
+              hint="Needs a client answer before it can be built"
+              requirements={[...pick(brief.groups.unclear), ...pick(brief.groups.missing)].filter((req) => !req.proposed)}
+            />
+          </div>
+          <div className="mini-card">
+            <Group
+              title="Proposed"
+              hint="Suggested by BriefReady, still unconfirmed"
+              requirements={pick(brief.groups.proposed)}
+            />
           </div>
         </div>
-        <button type="button" className="btn btn-sm" onClick={copy}>
-          {copied ? 'Copied' : 'Copy brief'}
-        </button>
-      </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="panel-flat p-4">
-          <Group title="Confirmed" hint="Stated in the brief, safe to build" requirements={pick(brief.groups.confirmed)} />
+        <div className="mini-card" style={{ marginTop: 12 }}>
+          <div className="mini-label">Clarification questions</div>
+          {brief.questions.length ? (
+            <ul className="list-plain" style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+              {brief.questions.map((question) => (
+                <li key={`${question.requirement}-${question.question}`}>
+                  <span className="list-id">{question.requirement}</span>
+                  <span>{question.question}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="evidence-empty">No open question. Every requirement is either confirmed or proposed.</p>
+          )}
         </div>
-        <div className="panel-flat p-4">
-          <Group
-            title="Unclear & missing"
-            hint="Needs a client answer before it can be built"
-            requirements={[...pick(brief.groups.unclear), ...pick(brief.groups.missing)]}
-          />
-        </div>
-        <div className="panel-flat p-4">
-          <Group
-            title="Proposed"
-            hint="Suggested by BriefReady, still unconfirmed"
-            requirements={pick(brief.groups.proposed)}
-          />
-        </div>
-      </div>
 
-      <div className="mt-4 panel-flat p-4">
-        <div className="text-[10.5px] uppercase tracking-[0.13em] text-[var(--muted)]">Clarification questions</div>
-        <ul className="mt-2 grid gap-1.5 text-[12.5px] text-slate-200 sm:grid-cols-2">
-          {brief.questions.map((question) => (
-            <li key={`${question.requirement}-${question.question}`} className="flex items-start gap-2">
-              <span className="mono pt-0.5 text-[10px] text-orange-300">{question.requirement}</span>
-              <span>{question.question}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="helper" style={{ marginTop: 12 }}>
+          AI proposals stay proposed until the user or the client confirms them. Effort figures are illustrative, not a
+          quote.
+        </p>
       </div>
-
-      <div className="mt-3 text-[11.5px] text-[var(--muted)]">
-        AI proposals stay proposed until the user or the client confirms them. Effort figures are illustrative, not a
-        quote.
-      </div>
-    </div>
+    </section>
   )
 }

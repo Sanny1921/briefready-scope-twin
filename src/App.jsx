@@ -3,6 +3,7 @@ import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import StepRail from './components/StepRail.jsx'
 import BriefCard from './components/BriefCard.jsx'
+import RequirementDrawer from './components/RequirementDrawer.jsx'
 import MetricStrip from './components/MetricStrip.jsx'
 import RequirementExplorer from './components/RequirementExplorer.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
@@ -63,6 +64,7 @@ export default function App() {
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState(null)
   const [stage, setStage] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
 
   const analyseToken = useRef(0)
 
@@ -73,6 +75,7 @@ export default function App() {
     const startedAt = Date.now()
 
     setAnalysing(true)
+    setSelectedId(null)
     setAnalyseError(null)
     setSim(null)
     setApplied(null)
@@ -239,7 +242,7 @@ export default function App() {
       <Hero />
       <StepRail active={applied ? 4 : sim ? 3 : analysis ? 1 : 0} />
 
-      <main className="wrap space-y-4 pb-6">
+      <main className="wrap space-y-6 pb-8">
         <BriefCard
           brief={brief}
           onChange={setBrief}
@@ -255,9 +258,11 @@ export default function App() {
         />
 
         {analysing && !analysis ? (
-          <div className="panel flex items-center gap-3 p-5 text-[13px] text-[var(--muted)]">
-            <span className="spin" aria-hidden="true" />
-            Reading the brief, extracting requirements and building the dependency graph…
+          <div className="section">
+            <div className="section-body row" style={{ gap: 12 }}>
+              <span className="spin" aria-hidden="true" />
+              <span className="helper">Reading the brief, extracting requirements and building the dependency graph…</span>
+            </div>
           </div>
         ) : null}
 
@@ -268,8 +273,14 @@ export default function App() {
               requirements={analysis.project.requirements}
               affectedIds={affectedIds}
               newIds={newIds}
+              onSelect={setSelectedId}
             />
-            <DependencyGraph graph={analysis.graph} affectedIds={affectedIds} newIds={newIds} />
+            <DependencyGraph
+              graph={analysis.graph}
+              affectedIds={affectedIds}
+              newIds={newIds}
+              onSelect={setSelectedId}
+            />
             <ScopeTwin
               change={change}
               onChange={setChange}
@@ -282,8 +293,9 @@ export default function App() {
         ) : null}
 
         {notice ? (
-          <div className="panel border-emerald-500/30 bg-emerald-500/[0.06] px-4 py-3 text-[12.5px] text-emerald-200">
-            {notice}
+          <div className="notice" role="status">
+            <span aria-hidden="true">✓</span>
+            <span>{notice}</span>
           </div>
         ) : null}
 
@@ -300,6 +312,14 @@ export default function App() {
       </main>
 
       <Footer />
+
+      {selectedId && analysis ? (
+        <RequirementDrawer
+          requirement={analysis.project.requirements.find((req) => req.id === selectedId) || null}
+          titles={Object.fromEntries(analysis.project.requirements.map((req) => [req.id, req.title]))}
+          onClose={() => setSelectedId(null)}
+        />
+      ) : null}
     </div>
   )
 }

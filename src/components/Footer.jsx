@@ -1,13 +1,11 @@
 export default function Footer() {
   return (
-    <footer className="mt-10 border-t border-[var(--line)] py-7">
-      <div className="wrap flex flex-col gap-2 text-[11.5px] text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
+    <footer className="site-footer">
+      <div className="wrap footer-inner">
         <div>
-          BriefReady · Scope Twin · built for CodeWarriors India 2026 by <span className="text-slate-300">Team POINTLESS.EXE</span>
+          BriefReady · Scope Twin · built for CodeWarriors India 2026 by <strong>Team POINTLESS.EXE</strong>
         </div>
-        <div>
-          Effort numbers are illustrative. AI suggestions remain proposed until a person confirms them.
-        </div>
+        <div>Effort numbers are illustrative. AI suggestions remain proposed until a person confirms them.</div>
       </div>
     </footer>
   )

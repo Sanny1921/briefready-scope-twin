@@ -2,23 +2,35 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType, Position } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
-const NODE_WIDTH = 208
-const X_GAP = 296
-const Y_GAP = 104
+const NODE_WIDTH = 216
+const X_GAP = 300
+const Y_GAP = 112
+
+const STATUS_LABEL = {
+  confirmed: 'Confirmed',
+  unclear: 'Unclear',
+  missing: 'Missing',
+  proposed: 'Proposed',
+}
 
 function ReqNode({ data }) {
   const classes = ['req-node', data.status]
   if (data.proposed) classes.push('proposed')
   if (data.affected) classes.push('affected')
+  if (data.dimmed) classes.push('dimmed')
+  if (data.selected) classes.push('selected')
+  const status = data.proposed ? 'proposed' : data.status
+
   return (
     <div className={classes.join(' ')}>
       <Handle type="target" position={Position.Left} className="rf-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} className="rf-handle" isConnectable={false} />
-      <div className="req-id">
-        {data.id} · {data.category}
-      </div>
+      <div className="req-id">{data.id}</div>
       <div className="req-title">{data.title}</div>
-      {data.proposed ? <div className="mt-1 text-[10px] text-orange-300">proposed</div> : null}
+      <div className={`req-status status-${status}`}>
+        {STATUS_LABEL[status] || status}
+        {data.category ? <span style={{ color: 'var(--text-2)', fontWeight: 400 }}> · {data.category}</span> : null}
+      </div>
     </div>
   )
 }
@@ -46,23 +58,32 @@ function layout(nodes, edges, compact = false) {
   nodes.forEach((node) => resolve(node.id))
 
   const columns = new Map()
-  const positioned = nodes.map((node) => {
+  return nodes.map((node) => {
     const column = depth.get(node.id) || 0
     const row = columns.get(column) || 0
     columns.set(column, row + 1)
     return {
       id: node.id,
       type: 'req',
-      position: compact ? { x: row * 16, y: column * 150 + row * 78 } : { x: column * X_GAP, y: row * Y_GAP },
+      position: compact ? { x: row * 18, y: column * 158 + row * 84 } : { x: column * X_GAP, y: row * Y_GAP },
       data: node,
       draggable: true,
     }
   })
-  return positioned
 }
 
-export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }) {
+const FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'unclear', label: 'Unclear' },
+  { key: 'missing', label: 'Missing' },
+  { key: 'proposed', label: 'Proposed' },
+]
+
+export default function DependencyGraph({ graph, affectedIds = [], newIds = [], onSelect }) {
   const [compact, setCompact] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth < 640))
+  const [filter, setFilter] = useState('all')
+  const [selected, setSelected] = useState(null)
   const flowRef = useRef(null)
 
   useEffect(() => {
@@ -77,94 +98,163 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
+  const neighbours = useMemo(() => {
+    if (!selected) return null
+    const set = new Set([selected])
+    graph.edges.forEach((edge) => {
+      if (edge.from === selected) set.add(edge.to)
+      if (edge.to === selected) set.add(edge.from)
+    })
+    return set
+  }, [selected, graph])
+
   const nodes = useMemo(
     () =>
       layout(
-        graph.nodes.map((node) => ({
-          ...node,
-          affected: affected.has(node.id),
-          proposed: node.proposed || added.has(node.id),
-        })),
+        graph.nodes.map((node) => {
+          const status = node.proposed || added.has(node.id) ? 'proposed' : node.status
+          const matches = filter === 'all' || status === filter
+          return {
+            ...node,
+            status,
+            affected: affected.has(node.id),
+            proposed: node.proposed || added.has(node.id),
+            dimmed: !matches || (neighbours ? !neighbours.has(node.id) : false),
+            selected: selected === node.id,
+          }
+        }),
         graph.edges,
         compact,
       ),
-    [graph, affected, added, compact],
+    [graph, affected, added, compact, filter, neighbours, selected],
   )
 
   const edges = useMemo(
     () =>
       graph.edges.map((edge) => {
         const isNew = added.has(edge.from) || added.has(edge.to)
+        const connected = selected ? edge.from === selected || edge.to === selected : false
+        const dim = Boolean(selected) && !connected
         return {
           id: `${edge.from}-${edge.to}`,
           source: edge.to,
           target: edge.from,
-          animated: isNew,
+          animated: false,
           style: {
-            stroke: isNew ? 'rgba(251,146,60,0.9)' : 'rgba(148,163,184,0.7)',
-            strokeWidth: isNew ? 2.2 : 1.7,
+            stroke: connected
+              ? 'rgba(13,148,136,0.95)'
+              : isNew
+                ? 'rgba(37,99,235,0.75)'
+                : dim
+                  ? 'rgba(148,163,184,0.28)'
+                  : 'rgba(100,116,139,0.55)',
+            strokeWidth: connected ? 2.4 : isNew ? 2 : 1.4,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: isNew ? 'rgba(251,146,60,0.9)' : 'rgba(148,163,184,0.8)',
+            color: connected ? 'rgba(13,148,136,0.95)' : isNew ? 'rgba(37,99,235,0.8)' : 'rgba(100,116,139,0.6)',
             width: 14,
             height: 14,
           },
         }
       }),
-    [graph, added],
+    [graph, added, selected, filter],
   )
 
+  const onNodeClick = (_event, node) => {
+    setSelected(node.id)
+    if (onSelect) onSelect(node.id)
+  }
+
   return (
-    <div className="panel overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
+    <section className="section" aria-labelledby="graph-heading">
+      <div className="section-head">
         <div>
           <div className="eyebrow">Step 3 · See what needs what</div>
-          <h2 className="h-section mt-1">What needs what</h2>
+          <h2 className="h-section" id="graph-heading">
+            What needs what
+          </h2>
+          <p className="section-desc">
+            Arrows point from a prerequisite to the requirement that needs it. Select a requirement to highlight what
+            connects to it.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)]">
-          <span className="flex items-center gap-1.5">
-            <span className="legend-dot" style={{ background: '#34d399' }} /> Confirmed
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="legend-dot" style={{ background: '#fbbf24' }} /> Unclear
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="legend-dot" style={{ background: '#f87171' }} /> Missing
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="legend-dot" style={{ background: '#fb923c' }} /> Proposed / affected
-          </span>
+        <div className="row" role="group" aria-label="Highlight requirements by status">
+          {FILTERS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className="chip"
+              data-active={filter === item.key}
+              aria-pressed={filter === item.key}
+              onClick={() => setFilter(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div style={{ height: 'min(460px, 62vh)' }} className="bg-[rgba(8,11,18,0.5)]">
+      <div className="graph-toolbar">
+        <div className="legend">
+          <span className="legend-item">
+            <span className="legend-dot" style={{ background: 'var(--confirmed)' }} aria-hidden="true" /> Confirmed
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot" style={{ background: 'var(--unclear)' }} aria-hidden="true" /> Unclear
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot" style={{ background: 'var(--missing)' }} aria-hidden="true" /> Missing
+          </span>
+          <span className="legend-item">
+            <span className="legend-dot" style={{ background: 'var(--proposed)' }} aria-hidden="true" /> Proposed /
+            affected
+          </span>
+        </div>
+        {selected ? (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
+            Clear highlight
+          </button>
+        ) : null}
+      </div>
+
+      {!graph.edges.length ? (
+        <div style={{ padding: '0 24px 16px' }}>
+          <div className="empty">
+            No dependency links found. Every requirement in this brief stands alone, so a change to one does not drag
+            another with it.
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        className="graph-canvas"
+        style={{ height: compact ? 'min(420px, 58vh)' : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)` }}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.08 }}
+          fitViewOptions={{ padding: 0.08, minZoom: compact ? 0.7 : 0.2 }}
           onInit={(instance) => {
             flowRef.current = instance
-            // The nodes are measured after the first paint, so fit once more
-            // afterwards or the graph can sit clipped at the top edge.
-            setTimeout(() => instance.fitView({ padding: 0.08 }), 60)
+            setTimeout(() => instance.fitView({ padding: 0.08, minZoom: compact ? 0.7 : 0.2 }), 60)
           }}
+          onNodeClick={onNodeClick}
           proOptions={{ hideAttribution: true }}
           nodesConnectable={false}
-          minZoom={0.35}
-          maxZoom={1.4}
+          minZoom={compact ? 0.55 : 0.3}
+          maxZoom={1.6}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="rgba(148,163,184,0.16)" />
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="rgba(148,163,184,0.35)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
       </div>
 
-      <div className="border-t border-[var(--line)] px-5 py-3 text-[11.5px] text-[var(--muted)]">
-        Arrows point from a prerequisite to the requirement that needs it. {graph.edges.length} dependency links
-        across {graph.nodes.length} requirements.
+      <div className="graph-foot">
+        {graph.edges.length} dependency links across {graph.nodes.length} requirements.
       </div>
-    </div>
+    </section>
   )
 }

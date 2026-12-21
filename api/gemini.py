@@ -246,7 +246,7 @@ def _validate(payload: Dict[str, Any], brief: str) -> List[Dict[str, Any]]:
     return results
 
 
-def extract_requirements(brief: str, timeout: float = 12.0) -> List[Dict[str, Any]]:
+def extract_requirements(brief: str, timeout: float = 22.0) -> List[Dict[str, Any]]:
     """Extract requirements with Gemini. Raises on any failure."""
     global _working_model, _last_error
     key = api_key()
@@ -264,7 +264,7 @@ def extract_requirements(brief: str, timeout: float = 12.0) -> List[Dict[str, An
             "temperature": 0.15,
             "responseMimeType": "application/json",
             "responseSchema": RESPONSE_SCHEMA,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": 1600,
         },
     }
 
@@ -272,10 +272,12 @@ def extract_requirements(brief: str, timeout: float = 12.0) -> List[Dict[str, An
     if _working_model:
         models = [_working_model]
     else:
-        models = discover_models(key) or list(MODEL_CANDIDATES)
+        discovered = discover_models(key) or list(MODEL_CANDIDATES)
+        models = discovered[:2]
         for fallback in MODEL_CANDIDATES:
             if fallback not in models:
                 models.append(fallback)
+        models = models[:3]
     errors: List[str] = []
     for model in models:
         url = "%s/%s:generateContent?key=%s" % (API_ROOT, model, key)

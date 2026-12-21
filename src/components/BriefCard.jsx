@@ -1,4 +1,6 @@
-export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error }) {
+import PipelineStatus from './PipelineStatus.jsx'
+
+export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage }) {
   return (
     <div className="panel p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -21,6 +23,8 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         placeholder="Paste the client brief here…"
         aria-label="Project brief"
       />
+
+      <PipelineStatus stage={stage} />
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

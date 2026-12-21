@@ -62,46 +62,122 @@ export default function App() {
   const [applied, setApplied] = useState(null)
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [stage, setStage] = useState(null)
+  const firstModel = useRef(null)
 
   const analyseToken = useRef(0)
 
   const runAnalyse = useCallback(async (text) => {
     const token = analyseToken.current + 1
     analyseToken.current = token
+    const alive = () => analyseToken.current === token
+    const startedAt = Date.now()
+
     setAnalysing(true)
     setAnalyseError(null)
     setSim(null)
     setApplied(null)
     setNotice(null)
+    setStage({ key: 'rules', label: 'Reading the brief with the deterministic extractor', startedAt })
+
     try {
-      // First pass is instant: the deterministic engine answers in milliseconds.
-      const fast = await api.analyse(text, { fast: true })
-      setAnalysis(fast)
+      // Step 1 (real request): the deterministic extractor, fast enough to render at once.
+      const rules = await api.stage(text, 'rules')
+      if (!alive()) return
+      setAnalysis(rules)
       setAnalysing(false)
 
-      // Second pass may use the model. If it answers, upgrade quietly. A free
-      // tier key can rate limit one attempt and allow the next, so try twice.
-      const upgrade = (attempt) => {
-        api
-          .analyse(text)
-          .then((upgraded) => {
-            if (analyseToken.current !== token) return
-            if (upgraded.engine && upgraded.engine.ai) {
-              setAnalysis(upgraded)
-              setNotice(`Requirements were re-read with ${upgraded.engine.label}.`)
-              return
-            }
-            if (attempt < 2) setTimeout(() => upgrade(attempt + 1), 4000)
+      // Step 2 (real request): the provider chain. Step 3 (real request): the
+      // engine over whatever the model returned. The status line reports each
+      // one, with the model that actually answered.
+      const ask = async (attempt) => {
+        if (!alive()) return
+        const asking = Date.now()
+        setStage({
+          key: 'model',
+          label: firstModel.current ? `Asking the model (trying ${firstModel.current})` : 'Asking the model',
+          detail: 'light models first across both keys',
+          startedAt: asking,
+        })
+
+        let ai = null
+        try {
+          ai = await api.stage(text, 'ai')
+        } catch (error) {
+          ai = null
+        }
+        if (!alive()) return
+
+        if (!ai || !ai.engine || !ai.engine.ai) {
+          if (attempt < 2) {
+            setStage({ key: 'retry', label: 'No model answered yet · retrying in 4 s', startedAt: Date.now(), tone: 'warn' })
+            setTimeout(() => ask(attempt + 1), 4000)
+            return
+          }
+          setStage({
+            key: 'done',
+            label: 'No model answered, so the rules pass stands',
+            detail: 'the deterministic extractor produced these requirements',
+            startedAt,
+            endedAt: Date.now(),
+            done: true,
+            tone: 'warn',
           })
-          .catch(() => {
-            if (attempt < 2) setTimeout(() => upgrade(attempt + 1), 4000)
-          })
+          return
+        }
+
+        const model = ai.engine.model || ai.engine.provider || 'the model'
+        const shifted = Boolean(ai.engine.detail && ai.engine.detail.indexOf('Served by') >= 0)
+        setStage({
+          key: 'engine',
+          label: `${model} answered · computing dependencies and effort`,
+          detail: shifted ? `provider shifted to ${ai.engine.provider}` : null,
+          startedAt: Date.now(),
+        })
+
+        const full = await api.stage(text, 'engine', { requirements: ai.requirements, engine: ai.engine })
+        if (!alive()) return
+        setAnalysis(full)
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
+        setStage({
+          key: 'done',
+          label: `Done in ${seconds} s`,
+          detail: `${model} read the brief; the Python engine computed the graph`,
+          startedAt,
+          endedAt: Date.now(),
+          done: true,
+        })
+        setNotice(`Requirements were re-read with ${full.engine.label}.`)
       }
-      upgrade(1)
+      ask(1)
     } catch (error) {
+      if (!alive()) return
       setAnalyseError(error.message)
       setAnalysing(false)
+      setStage({
+        key: 'error',
+        label: 'Could not read the brief',
+        detail: error.message,
+        startedAt,
+        endedAt: Date.now(),
+        done: true,
+        tone: 'warn',
+      })
     }
+  }, [])
+
+  // The first model the chain will try, so the status line can name it while
+  // the request is still open. Display only: the real answer comes back on the
+  // response and that is what gets shown when it differs.
+  useEffect(() => {
+    api
+      .plan()
+      .then((data) => {
+        const first = (data.plan || [])[0] || ''
+        const model = first.split('/')[1]
+        if (model) firstModel.current = model
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -183,6 +259,7 @@ export default function App() {
           }}
           loading={analysing}
           engine={analysis ? analysis.engine : null}
+          stage={stage}
           error={analyseError}
         />
 

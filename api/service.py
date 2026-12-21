@@ -67,6 +67,45 @@ def _extract(brief: str, allow_llm: bool = True):
     return extract_rules.detect_requirements(brief), info
 
 
+def _clean_brief(brief: Any) -> str:
+    brief = " ".join(str(brief or "").split())
+    if len(brief) < 12:
+        raise ValueError("The brief is too short to analyse. Paste at least one sentence.")
+    return brief[:MAX_BRIEF_CHARS]
+
+
+def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, Any]]] = None,
+                  engine_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One real step of the pipeline, so the UI can narrate what actually runs.
+
+    mode="rules"  -> the deterministic extractor only
+    mode="ai"     -> the provider chain only (no graph, no effort)
+    mode="engine" -> dependency graph, effort, risks and questions over given requirements
+    """
+    brief = _clean_brief(brief)
+    if mode == "rules":
+        requirements, info = _extract(brief, allow_llm=False)
+        result = engine.analyse(brief, requirements, info["name"])
+        result["engine"] = info
+        return result
+    if mode == "ai":
+        requirements, info = _extract(brief, allow_llm=True)
+        return {"requirements": requirements, "engine": info}
+    if mode == "engine":
+        if not isinstance(requirements, list) or not requirements:
+            raise ValueError("No requirements were supplied for the engine step.")
+        info = dict(engine_info or {})
+        name = "ai" if info.get("ai") else "rules"
+        info.setdefault("name", name)
+        info.setdefault("ai", name == "ai")
+        info.setdefault("label", "Gemini extraction" if name == "ai" else "Rule-based extraction")
+        info.setdefault("detail", "Dependencies, effort and risk were computed by the Python engine.")
+        result = engine.analyse(brief, requirements, name)
+        result["engine"] = info
+        return result
+    return analyse_brief(brief)
+
+
 def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:
     brief = " ".join(str(brief or "").split())
     if len(brief) < 12:

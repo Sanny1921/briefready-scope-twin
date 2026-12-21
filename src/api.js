@@ -31,6 +31,12 @@ async function post(path, body) {
 
 export const api = {
   analyse: (brief, options = {}) => post('/api/analyze', { brief, fast: Boolean(options.fast) }),
+  stage: (brief, mode, extra = {}) => post('/api/analyze', { brief, mode, ...extra }),
+  plan: async () => {
+    const response = await fetch(`${BASE}/api/models`)
+    if (!response.ok) throw new Error('plan unavailable')
+    return response.json()
+  },
   simulate: (project, change) => post('/api/simulate', { project, change }),
   apply: (twin) => post('/api/apply', { twin }),
   health: async () => {

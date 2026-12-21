@@ -86,12 +86,12 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
           target: edge.from,
           animated: isNew,
           style: {
-            stroke: isNew ? 'rgba(251,146,60,0.85)' : 'rgba(148,163,184,0.34)',
-            strokeWidth: isNew ? 1.8 : 1.2,
+            stroke: isNew ? 'rgba(251,146,60,0.9)' : 'rgba(148,163,184,0.7)',
+            strokeWidth: isNew ? 2.2 : 1.7,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: isNew ? 'rgba(251,146,60,0.85)' : 'rgba(148,163,184,0.45)',
+            color: isNew ? 'rgba(251,146,60,0.9)' : 'rgba(148,163,184,0.8)',
             width: 14,
             height: 14,
           },
@@ -129,11 +129,11 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
           edges={edges}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.16 }}
+          fitViewOptions={{ padding: 0.08 }}
           onInit={(instance) => {
             // The nodes are measured after the first paint, so fit once more
             // afterwards or the graph can sit clipped at the top edge.
-            setTimeout(() => instance.fitView({ padding: 0.16 }), 60)
+            setTimeout(() => instance.fitView({ padding: 0.08 }), 60)
           }}
           proOptions={{ hideAttribution: true }}
           nodesConnectable={false}

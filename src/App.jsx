@@ -125,11 +125,10 @@ export default function App() {
           return
         }
 
-        const shifted = Boolean(ai.engine.shifted)
         setStage({
           key: 'engine',
           label: 'The AI answered · computing dependencies and effort',
-          detail: shifted ? 'the next provider in the chain answered' : null,
+          detail: null,
           startedAt: Date.now(),
         })
 

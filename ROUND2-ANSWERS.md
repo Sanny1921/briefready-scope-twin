@@ -83,7 +83,7 @@ Hard parts worth mentioning
 
 ## 4. What does NOT work yet
 
-- The AI extraction step is wired and validated, but in the deployed link it currently falls back to the deterministic rule-based extractor: the Gemini key configured on the host cannot complete a request within the function budget (the model name it is entitled to either 404s or times out on the free tier). The UI states which engine ran, so a judge sees "Rule-based extraction" rather than a silent failure. Fixing it is a key/model change, not a code change.
+- The AI extraction step works, but it is quota-bound. On a free-tier Gemini key the model alternates between answering and returning 429 "quota exceeded"; when every provider in the chain is refused the app falls back to the deterministic rule-based extractor and says so in the UI. The chain itself is proven: with the primary key rate limited, the second slot served a real extraction (6 requirements, 8 dependencies, effort 91-123 h) and the full Scope Twin flow ran on that model-built project. A paid quota or a second free provider (Groq) removes the fallback.
 - No persistence. Refresh the page and you are back to the seeded example; there is no project list, no saved scenarios, no scenario comparison.
 - One project at a time. There is no multi-project workspace.
 - The change input takes one requirement at a time, and it is classified by a deterministic classifier, not by the model. Adding several requirements at once, or editing an existing one, is not supported.

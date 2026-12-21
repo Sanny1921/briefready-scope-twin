@@ -382,6 +382,14 @@ table.grid tbody tr:hover {
   }
 }
 
+.rf-handle {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+}
+
 .react-flow__attribution {
   display: none;
 }

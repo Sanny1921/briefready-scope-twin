@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ReactFlow, Background, BackgroundVariant, Controls, MarkerType } from '@xyflow/react'
+import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType, Position } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
 const NODE_WIDTH = 208
@@ -12,6 +12,8 @@ function ReqNode({ data }) {
   if (data.affected) classes.push('affected')
   return (
     <div className={classes.join(' ')}>
+      <Handle type="target" position={Position.Left} className="rf-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Right} className="rf-handle" isConnectable={false} />
       <div className="req-id">
         {data.id} · {data.category}
       </div>

@@ -113,8 +113,8 @@ def _call_gemini(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, A
             except Exception:  # pragma: no cover - defensive
                 pass
             errors.append("%s HTTP %s %s" % (model, error.code, detail))
-            if error.code in (429, 500, 502, 503, 504):
-                raise RuntimeError("rate limited or unavailable: %s" % errors[-1])
+            # A busy or rate-limited model is worth one more model before the
+            # whole provider is abandoned, so keep walking the list.
         except Exception as error:  # noqa: BLE001
             errors.append("%s %s" % (model, error))
     raise RuntimeError("; ".join(errors)[:300])

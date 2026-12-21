@@ -185,10 +185,10 @@ def extract(brief: str, timeout: float = 9.0, deadline_seconds: float = 11.0) ->
         if time.time() - started > deadline_seconds:
             attempts.append("%s:skipped_deadline" % provider["id"])
             break
-        if _is_cooling(provider["id"]):
-            attempts.append("%s:cooling_down" % provider["id"])
-            continue
-
+        # No cross-request skip: every request walks the chain, so a provider
+        # that was rate limited a second ago is retried instead of being
+        # skipped for the rest of the visitor's session. Cooldown times are
+        # still recorded and reported on /api/health.
         remaining = max(3.0, deadline_seconds - (time.time() - started))
         try:
             if provider["kind"] == "gemini":

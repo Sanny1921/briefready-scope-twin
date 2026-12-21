@@ -25,12 +25,12 @@ function ReqNode({ data }) {
     <div className={classes.join(' ')}>
       <Handle type="target" position={Position.Left} className="rf-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} className="rf-handle" isConnectable={false} />
-      <div className="req-id">{data.id}</div>
-      <div className="req-title">{data.title}</div>
-      <div className={`req-status status-${status}`}>
-        {STATUS_LABEL[status] || status}
-        {data.category ? <span style={{ color: 'var(--text-2)', fontWeight: 400 }}> · {data.category}</span> : null}
+      <div className={`req-head status-bg-${status}`}>
+        <span className="req-id">{data.id}</span>
+        <span className={`req-status status-${status}`}>{STATUS_LABEL[status] || status}</span>
       </div>
+      <div className="req-title">{data.title}</div>
+      {data.category ? <div className="req-cat">{data.category}</div> : null}
     </div>
   )
 }
@@ -140,6 +140,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           source: edge.to,
           target: edge.from,
           animated: false,
+          type: 'default',
           style: {
             stroke: connected
               ? 'rgba(13,148,136,0.95)'
@@ -167,7 +168,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
   }
 
   return (
-    <section className="section" aria-labelledby="graph-heading">
+    <section className="section section-canvas" aria-labelledby="graph-heading">
       <div className="section-head">
         <div>
           <div className="eyebrow">Step 3 · See what needs what</div>
@@ -247,7 +248,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           minZoom={compact ? 0.55 : 0.3}
           maxZoom={1.6}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="rgba(148,163,184,0.35)" />
+          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.11)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
       </div>

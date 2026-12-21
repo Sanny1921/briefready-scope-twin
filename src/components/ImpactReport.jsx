@@ -85,7 +85,7 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
             <span className="pill-dot" aria-hidden="true" />
             {applied ? 'Baseline updated' : 'Baseline unchanged'}
           </span>
-          <div className="mono" style={{ marginTop: 8, fontSize: 11.5, color: 'var(--text-2)' }}>
+          <div className="fingerprint-pair">
             {sim.baseline_fingerprint} → {applied ? sim.twin_fingerprint : sim.baseline_fingerprint}
           </div>
         </div>
@@ -192,10 +192,34 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
         </div>
 
         <div className="mini-grid-2">
-          <div className="mini-card">
+          <div className="mini-card effort-block">
             <div className="mini-head">
               <span className="mini-label">Effort impact</span>
-              <span className="pill pill-neutral">illustrative</span>
+              <span className="pill pill-proposed">Simulated</span>
+            </div>
+
+            <div className="effort-hero">
+              <div className="effort-hero-pair">
+                <div className="effort-hero-figure">
+                  <span className="effort-hero-label">Before</span>
+                  <span className="effort-hero-value mono">
+                    {effort.before.low}–{effort.before.high} h
+                  </span>
+                </div>
+                <div className="effort-hero-figure">
+                  <span className="effort-hero-label">After</span>
+                  <span className="effort-hero-value mono effort-hero-after">
+                    {effort.after.low}–{effort.after.high} h
+                  </span>
+                </div>
+              </div>
+              <div className="effort-hero-total">
+                <span className="effort-hero-label">Additional estimated effort</span>
+                <strong className="mono">
+                  +{delta.low}–{delta.high} h
+                </strong>
+                <small>Illustrative estimate, not a quote. Shared work is counted once.</small>
+              </div>
             </div>
             <EffortChart before={effort.before} after={effort.after} />
             <p className="helper" style={{ marginTop: 6 }}>

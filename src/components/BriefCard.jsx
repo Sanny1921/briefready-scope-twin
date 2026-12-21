@@ -2,7 +2,7 @@ import PipelineStatus from './PipelineStatus.jsx'
 
 export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage }) {
   return (
-    <section className="section" aria-labelledby="brief-heading">
+    <section className="section section-write" aria-labelledby="brief-heading">
       <div className="section-head">
         <div>
           <div className="eyebrow">Step 1 · Paste the brief</div>

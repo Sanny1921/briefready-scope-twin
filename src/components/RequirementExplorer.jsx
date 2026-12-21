@@ -27,7 +27,7 @@ export default function RequirementExplorer({ requirements, affectedIds = [], ne
   }
 
   return (
-    <section className="section" aria-labelledby="requirements-heading">
+    <section className="section section-table" aria-labelledby="requirements-heading">
       <div className="section-head">
         <div>
           <div className="eyebrow">Step 2 · Check the requirements</div>
@@ -164,15 +164,18 @@ export default function RequirementExplorer({ requirements, affectedIds = [], ne
                     <dt>Needs</dt>
                     <dd className="mono">{req.depends_on && req.depends_on.length ? req.depends_on.join(', ') : '—'}</dd>
                   </dl>
-                  {req.evidence ? (
-                    <p className="evidence" style={{ marginTop: 10 }}>
-                      {req.evidence}
-                    </p>
-                  ) : (
-                    <p className="evidence-empty" style={{ marginTop: 10 }}>
-                      No direct quote in the brief.
-                    </p>
-                  )}
+                  <details className="req-evidence">
+                    <summary>Evidence</summary>
+                    {req.evidence ? (
+                      <p className="evidence" style={{ marginTop: 8 }}>
+                        {req.evidence}
+                      </p>
+                    ) : (
+                      <p className="evidence-empty" style={{ marginTop: 8 }}>
+                        No direct quote in the brief.
+                      </p>
+                    )}
+                  </details>
                 </div>
               )
             })}

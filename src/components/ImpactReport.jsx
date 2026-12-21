@@ -105,20 +105,6 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
             after={baselineDeps + impact.dependency_count}
             delta={`+${impact.dependency_count}`}
           />
-          <Compare
-            label="Illustrative effort"
-            before={`${effort.before.low}–${effort.before.high} h`}
-            after={`${effort.after.low}–${effort.after.high} h`}
-          />
-          <div className="cmp-callout">
-            <span className="cmp-callout-label">Additional estimated effort</span>
-            <span className="cmp-callout-value mono">
-              +{delta.low}–{delta.high} h
-            </span>
-            <span className="cmp-callout-note">
-              Illustrative range, not a quote. Shared work is counted once.
-            </span>
-          </div>
         </div>
 
         <div className="mini-grid">
@@ -236,9 +222,6 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
                 </div>
               ))}
             </div>
-            <p className="helper" style={{ marginTop: 10 }}>
-              {effort.note}
-            </p>
           </div>
 
           <div className="mini-card">

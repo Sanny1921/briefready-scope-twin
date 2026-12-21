@@ -9,9 +9,6 @@ export default function EffortChart({ before, after }) {
         <div className="effort-track" role="img" aria-label={`Before: ${before.low} to ${before.high} hours`}>
           <span className="effort-fill" style={{ left: 0, width: `${pct(before.high)}%` }} />
         </div>
-        <span className="effort-value">
-          {before.low}–{before.high} h
-        </span>
       </div>
       <div className="effort-row">
         <span className="effort-row-label">After</span>
@@ -22,9 +19,6 @@ export default function EffortChart({ before, after }) {
             style={{ left: `${pct(before.low)}%`, width: `${Math.max(2, pct(after.high) - pct(before.low))}%` }}
           />
         </div>
-        <span className="effort-value">
-          {after.low}–{after.high} h
-        </span>
       </div>
     </div>
   )

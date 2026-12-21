@@ -77,7 +77,7 @@ export default function App() {
     setSim(null)
     setApplied(null)
     setNotice(null)
-    setStage({ key: 'rules', label: 'Reading the brief with the deterministic extractor', startedAt })
+    setStage({ key: 'rules', label: 'Reading the brief', startedAt })
 
     try {
       // Step 1 (real request): the deterministic extractor, fast enough to render at once.
@@ -90,33 +90,47 @@ export default function App() {
       // engine over whatever the AI returned. The status line reports each one
       // as it happens. Model names stay in the logs and /api/health, never in
       // the interface.
+      // The lines the user sees while the model works. They rotate on a timer
+      // tied to the real request: the moment the call returns, the rotation
+      // stops and the next real phase takes over.
+      const ASKING_LINES = [
+        'Asking the model',
+        'Model is processing',
+        "Model is checking your client's requirements",
+        "Analyzing your client's brief",
+        'Understanding the brief',
+      ]
+
       const ask = async (attempt) => {
         if (!alive()) return
         const asking = Date.now()
-        setStage({
-          key: 'model',
-          label: 'Asking the model',
-          startedAt: asking,
-        })
+        let index = 0
+        setStage({ key: 'model', label: ASKING_LINES[0], startedAt: asking })
+        const rotation = setInterval(() => {
+          if (!alive()) return
+          index = Math.min(index + 1, ASKING_LINES.length - 1)
+          setStage({ key: 'model', label: ASKING_LINES[index], startedAt: asking })
+        }, 1100)
 
         let ai = null
         try {
           ai = await api.stage(text, 'ai')
         } catch (error) {
           ai = null
+        } finally {
+          clearInterval(rotation)
         }
         if (!alive()) return
 
         if (!ai || !ai.engine || !ai.engine.ai) {
           if (attempt < 2) {
-            setStage({ key: 'retry', label: 'No model answered yet · retrying in 4 s', startedAt: Date.now(), tone: 'warn' })
+            setStage({ key: 'retry', label: 'Asking the model', detail: 'one more try', startedAt: Date.now() })
             setTimeout(() => ask(attempt + 1), 4000)
             return
           }
           setStage({
             key: 'done',
-            label: 'No model answered, so the rules pass stands',
-            detail: 'the deterministic extractor produced these requirements',
+            label: 'Your analysis is ready from the rules pass. Scroll down to see the requirements.',
             startedAt,
             endedAt: Date.now(),
             done: true,
@@ -125,24 +139,18 @@ export default function App() {
           return
         }
 
-        setStage({
-          key: 'engine',
-          label: 'The AI answered · computing dependencies and effort',
-          detail: null,
-          startedAt: Date.now(),
-        })
+        setStage({ key: 'engine', label: 'Creating your draft', startedAt: Date.now() })
 
         const full = await api.stage(text, 'engine', { requirements: ai.requirements, engine: ai.engine })
         if (!alive()) return
         setAnalysis(full)
-        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
         setStage({
           key: 'done',
-          label: `Done in ${seconds} s`,
-          detail: 'the AI read the brief; the Python engine computed the graph',
+          label: 'Your analysis has been completed. Scroll down to see the requirements and the dependency graph.',
           startedAt,
           endedAt: Date.now(),
           done: true,
+          tone: 'done',
         })
         setNotice(`Requirements were re-read with ${full.engine.label}.`)
       }

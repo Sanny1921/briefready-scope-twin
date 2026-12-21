@@ -423,6 +423,19 @@ table.grid tbody tr:hover {
   background: var(--unclear);
 }
 
+.pipeline-done {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.09);
+}
+
+.pipeline-done .pipeline-label {
+  color: #bbf7d0;
+}
+
+.pipeline-done .pipeline-time {
+  color: rgba(187, 247, 208, 0.65);
+}
+
 .pipeline .spin {
   width: 11px;
   height: 11px;

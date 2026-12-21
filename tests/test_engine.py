@@ -87,58 +87,97 @@ class ProviderChain(unittest.TestCase):
     def test_chain_order(self):
         self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1', 'gemini#2', 'groq'])
 
+    def _fixed_models(self, names):
+        original = self.providers.models_for
+        self.providers.models_for = lambda key: list(names)
+        self.addCleanup(setattr, self.providers, "models_for", original)
+
+    def test_plan_walks_every_light_model_before_the_big_ones(self):
+        self._fixed_models([
+            "gemini-3-flash-preview",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite",
+        ])
+        steps = [(s["provider"], s["model"]) for s in self.providers.plan() if s["kind"] == "gemini"]
+        self.assertEqual(steps, [
+            ("gemini#1", "gemini-3.5-flash-lite"),
+            ("gemini#1", "gemini-3.1-flash-lite"),
+            ("gemini#2", "gemini-3.5-flash-lite"),
+            ("gemini#2", "gemini-3.1-flash-lite"),
+            ("gemini#1", "gemini-3-flash-preview"),
+            ("gemini#2", "gemini-3-flash-preview"),
+        ])
+
     def test_shift_on_rate_limit_and_cooldown(self):
+        self._fixed_models(["gemini-3.5-flash-lite", "gemini-3-flash-preview"])
         calls = []
-        original = self.providers._call_gemini
+        original = self.providers._call_gemini_model
 
-        def fake(brief, key, timeout):
-            calls.append(key)
-            if key == 'key-one':
-                raise RuntimeError('rate limited or unavailable: HTTP 429')
-            return ([{'title': 'User authentication', 'category': 'Authentication', 'status': 'confirmed',
-                      'confidence': 0.9, 'evidence': brief, 'assumptions': [], 'source': 'brief'}], 'fake-model')
+        def fake(brief, key, model, timeout):
+            calls.append((key, model))
+            if key == "key-one":
+                raise RuntimeError("HTTP 429 quota exceeded quota=GenerateRequestsPerDayPerProjectPerModel-FreeTier=20")
+            return [{"title": "User authentication", "category": "Authentication", "status": "confirmed",
+                     "confidence": 0.9, "evidence": brief, "assumptions": [], "source": "brief"}]
 
-        self.providers._call_gemini = fake
+        self.providers._call_gemini_model = fake
         try:
-            out = self.providers.extract('E-commerce website with user authentication.', deadline_seconds=5)
-            self.assertEqual(out['provider'], 'gemini#2')
-            self.assertTrue(out['shifted'])
-            self.assertEqual(calls, ['key-one', 'key-two'])
-            self.assertIn('gemini#1:failed', ' '.join(out['attempts']))
+            out = self.providers.extract("E-commerce website with user authentication.", deadline_seconds=5)
+            self.assertEqual(out["provider"], "gemini#2")
+            self.assertTrue(out["shifted"])
+            self.assertEqual(calls[0], ("key-one", "gemini-3.5-flash-lite"))
+            self.assertEqual(calls[-1], ("key-two", "gemini-3.5-flash-lite"))
+            self.assertIn("gemini#1/gemini-3.5-flash-lite:failed", " ".join(out["attempts"]))
+            # the quota figure Google reported is carried into the log line
+            self.assertIn("FreeTier=20", " ".join(out["attempts"]))
             # every request walks the whole chain, so the primary is retried
             calls.clear()
-            out2 = self.providers.extract('E-commerce website with user authentication.', deadline_seconds=5)
-            self.assertEqual(calls, ['key-one', 'key-two'])
-            self.assertEqual(out2['provider'], 'gemini#2')
+            out2 = self.providers.extract("E-commerce website with user authentication.", deadline_seconds=5)
+            self.assertEqual(calls[0], ("key-one", "gemini-3.5-flash-lite"))
+            self.assertEqual(out2["provider"], "gemini#2")
         finally:
-            self.providers._call_gemini = original
+            self.providers._call_gemini_model = original
 
     def test_light_models_come_first(self):
-        ordered = self.providers._light_first([
-            'gemini-3-flash-preview',
-            'gemini-2.5-flash-lite',
-            'gemini-flash-latest',
-            'gemini-2.0-flash-lite',
+        ordered = self.providers.order_models([
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash-lite",
+            "gemini-flash-latest",
+            "gemini-2.0-flash-lite",
         ])
-        self.assertEqual(ordered[0], 'gemini-2.5-flash-lite')
-        self.assertEqual(ordered[1], 'gemini-2.0-flash-lite')
-        self.assertEqual(ordered[2], 'gemini-3-flash-preview')
+        self.assertEqual(ordered[0], "gemini-2.5-flash-lite")
+        self.assertEqual(ordered[1], "gemini-2.0-flash-lite")
+        self.assertEqual(ordered[2], "gemini-3-flash-preview")
 
     def test_light_first_across_versions(self):
         ordered = self.providers.order_models([
-            'gemini-3-flash-preview',
-            'gemini-2.5-flash-lite',
-            'gemini-flash-lite-latest',
-            'gemini-2.0-flash',
-            'gemini-3.1-flash-lite-preview',
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-2.0-flash",
+            "gemini-3.1-flash-lite-preview",
         ])
         self.assertEqual(ordered, [
-            'gemini-3.1-flash-lite-preview',
-            'gemini-2.5-flash-lite',
-            'gemini-flash-lite-latest',
-            'gemini-3-flash-preview',
-            'gemini-2.0-flash',
+            "gemini-3.1-flash-lite-preview",
+            "gemini-2.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3-flash-preview",
+            "gemini-2.0-flash",
         ])
+
+    def test_gemma_is_last(self):
+        ordered = self.providers.order_models(["gemma-4-27b-it", "gemini-3-flash-preview", "gemini-3.5-flash-lite"])
+        self.assertEqual(ordered, ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemma-4-27b-it"])
+
+    def test_quota_note_reads_google_limit(self):
+        body = json.dumps({"error": {"code": 429, "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+                {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier", "quotaValue": "20"}]}]}})
+        self.assertEqual(
+            self.providers._quota_note(body),
+            "GenerateRequestsPerDayPerProjectPerModel-FreeTier=20",
+        )
+        self.assertEqual(self.providers._quota_note("not json"), "")
 
     def test_skips_unset_keys(self):
         os.environ.pop('GROQ_API_KEY', None)

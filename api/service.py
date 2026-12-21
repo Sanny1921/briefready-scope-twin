@@ -141,7 +141,11 @@ def model_catalogue() -> Dict[str, Any]:
         else:
             entry["models"] = ["groq:" + m for m in providers.GROQ_MODELS]
         catalogue.append(entry)
-    return {"providers": catalogue}
+    try:
+        planned = ["%s/%s" % (step["provider"], step["model"]) for step in providers.plan()]
+    except Exception as error:  # noqa: BLE001
+        planned = ["plan unavailable: %s" % _short(error)]
+    return {"providers": catalogue, "plan": planned}
 
 
 def health() -> Dict[str, Any]:

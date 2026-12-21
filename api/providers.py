@@ -1,20 +1,24 @@
 """AI provider chain for requirement extraction.
 
-Order: Gemini key #1 -> Gemini key #2 -> Groq. Providers are read from the
-environment so no key ever lives in the repo or the client bundle:
+Two Gemini keys, then Groq, then the deterministic engine. Keys are read from
+the environment so no key ever lives in the repo or the client bundle:
 
     GEMINI_API_KEY_1   (falls back to GEMINI_API_KEY for the first key)
     GEMINI_API_KEY_2
     GROQ_API_KEY
 
-A provider that answers with a quota/limit error, a 5xx, or a timeout is put
-on a five minute cooldown and the next provider serves the request. The
-cooldown is what makes "retry the primary after ~5 minutes" automatic: the
-chain is re-read on every call, so the primary comes back once its cooldown
-expires.
+Google's free tier meters each model separately, and the light models get a far
+bigger daily allowance than the big flash models. So the chain walks tiers
+first, keys second: every light model on key #1, then every light model on key
+#2, then the big flash models, then Gemma, then Groq. One exhausted model costs
+the next model in that order, not the whole key.
 
-Every request logs which provider served it, so shifts are visible in the
-function logs and on /api/health.
+A model that answers with a quota error, a 5xx, or a timeout is put on a short
+cooldown and the next step in the chain serves the request. The chain is
+rebuilt on every call, so a model comes back once its cooldown expires.
+
+Every request logs which provider and model served it, plus Google's own quota
+figure when a 429 carried one, so the wall we hit is visible instead of guessed.
 """
 from __future__ import annotations
 
@@ -31,22 +35,46 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gemini  # noqa: E402
 
-# A dead or unentitled provider is parked for five minutes. A quota blip is
-# parked briefly, so one rate-limited request does not cost the demo its AI
-# step for the rest of the visit.
+# A dead or unentitled model is parked for five minutes. A quota blip is parked
+# briefly, so one rate-limited request does not cost the demo its AI step.
 COOLDOWN_SECONDS = int(os.environ.get("PROVIDER_COOLDOWN_SECONDS", "300") or 300)
 COOLDOWN_QUOTA_SECONDS = 45
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
-# provider_id -> epoch seconds until which it should be skipped
+# One model attempt may take this long; the whole chain is bounded so the page
+# still answers when every provider is unhealthy.
+ATTEMPT_TIMEOUT = float(os.environ.get("PROVIDER_ATTEMPT_TIMEOUT_SECONDS", "13") or 13)
+REQUEST_DEADLINE = float(os.environ.get("PROVIDER_DEADLINE_SECONDS", "30") or 30)
+
+# Which models a key can call changes rarely; cache the discovery call so the
+# chain does not spend two round trips per request working it out again.
+MODEL_CACHE_SECONDS = 1800
+
+# step id ("gemini#1:gemini-3.5-flash-lite") -> epoch seconds until cooldown end
 _COOLDOWN: Dict[str, float] = {}
+_MODEL_CACHE: Dict[int, Tuple[float, List[str]]] = {}
 # last request outcome, surfaced by /api/health
 LAST: Dict[str, Any] = {}
 
+LITE_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
+BIG_MODELS = [
+    "gemini-3-flash-preview",
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
+# Tiers in the order the chain walks them.
+TIER_ORDER = ("lite", "flash", "gemma")
+
 
 def providers() -> List[Dict[str, str]]:
-    """The chain, in order, skipping anything not configured."""
+    """The keys, in order, skipping anything not configured."""
     chain: List[Dict[str, str]] = []
     primary = (os.environ.get("GEMINI_API_KEY_1") or os.environ.get("GEMINI_API_KEY") or "").strip()
     secondary = (os.environ.get("GEMINI_API_KEY_2") or "").strip()
@@ -58,6 +86,18 @@ def providers() -> List[Dict[str, str]]:
         chain.append({"id": "gemini#2", "kind": "gemini", "key": secondary})
     if groq:
         chain.append({"id": "groq", "kind": "groq", "key": groq})
+
+    # Verification hook: start the walk at a later key so a test never spends
+    # the primary key's allowance. Unset in normal running.
+    try:
+        start = int(os.environ.get("CHAIN_START_SLOT", "1") or 1)
+    except ValueError:
+        start = 1
+    if start > 1:
+        gemini_slots = [p for p in chain if p["kind"] == "gemini"]
+        others = [p for p in chain if p["kind"] != "gemini"]
+        if len(gemini_slots) > 1:
+            chain = gemini_slots[start - 1:] + gemini_slots[: start - 1] + others
     return chain
 
 
@@ -66,17 +106,17 @@ def describe() -> List[Dict[str, Any]]:
     now = time.time()
     out: List[Dict[str, Any]] = []
     for provider in providers():
-        remaining = int(max(0, _COOLDOWN.get(provider["id"], 0) - now))
+        prefix = provider["id"] + ":"
+        remaining = 0
+        for step_id, until in _COOLDOWN.items():
+            if step_id == provider["id"] or step_id.startswith(prefix):
+                remaining = max(remaining, int(max(0, until - now)))
         out.append({"provider": provider["id"], "cooling_down_seconds": remaining})
     return out
 
 
-def _cool(provider_id: str, seconds: int = COOLDOWN_SECONDS) -> None:
-    _COOLDOWN[provider_id] = time.time() + seconds
-
-
-def _is_cooling(provider_id: str) -> bool:
-    return _COOLDOWN.get(provider_id, 0) > time.time()
+def _cool(step_id: str, seconds: int = COOLDOWN_SECONDS) -> None:
+    _COOLDOWN[step_id] = time.time() + seconds
 
 
 def _log(message: str) -> None:
@@ -84,21 +124,8 @@ def _log(message: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Provider calls
+# Model lists
 # ---------------------------------------------------------------------------
-
-LITE_MODELS = [
-    "gemini-2.5-flash-lite",
-    "gemini-flash-lite-latest",
-    "gemini-2.0-flash-lite",
-]
-BIG_MODELS = [
-    "gemini-3-flash-preview",
-    "gemini-flash-latest",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-]
-
 
 def _version_key(name: str):
     match = re.search(r"gemini-(\d+)(?:\.(\d+))?", name)
@@ -107,36 +134,83 @@ def _version_key(name: str):
     return (int(match.group(1)), int(match.group(2) or 0))
 
 
+def tier_of(name: str) -> str:
+    lowered = name.lower()
+    if "gemma" in lowered:
+        return "gemma"
+    if "lite" in lowered:
+        return "lite"
+    return "flash"
+
+
 def order_models(names: List[str]) -> List[str]:
-    """Lightest first, across versions.
+    """Lightest tier first, newest version first inside a tier.
 
-    Every model version has its own free allowance, so the walk spreads across
-    them: a lite model of an older version runs before a big model of a newer
-    one. Within each group the newest version is tried first.
+    Each model has its own free allowance, so the chain spends the cheap
+    buckets (the lite models) before touching the big flash models, which are
+    the ones with the small daily cap.
     """
-    lite = sorted([n for n in names if "lite" in n.lower()], key=_version_key, reverse=True)
-    big = sorted([n for n in names if "lite" not in n.lower()], key=_version_key, reverse=True)
-    return lite + big
-
-
-def _light_first(names: List[str]) -> List[str]:
-    """Kept for callers that only need the lite/big split."""
-    return order_models(names)
+    buckets: Dict[str, List[str]] = {tier: [] for tier in TIER_ORDER}
+    for name in names:
+        buckets[tier_of(name)].append(name)
+    ordered: List[str] = []
+    for tier in TIER_ORDER:
+        ordered.extend(sorted(buckets[tier], key=_version_key, reverse=True))
+    return ordered
 
 
 def models_for(key: str) -> List[str]:
     """The models this key can actually call, in the order the chain would use."""
+    cached = _MODEL_CACHE.get(hash(key))
+    if cached and cached[0] > time.time():
+        return list(cached[1])
     discovered = gemini.discover_models(key)
-    if discovered:
-        return order_models(discovered)
-    return LITE_MODELS + BIG_MODELS
+    names = discovered or (LITE_MODELS + BIG_MODELS)
+    ordered = order_models(names)
+    _MODEL_CACHE[hash(key)] = (time.time() + MODEL_CACHE_SECONDS, ordered)
+    return list(ordered)
 
 
-def _call_gemini(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, Any]], str]:
-    # Only models this key can actually call are attempted: a name the key has
-    # no access to is never counted as a provider failure.
-    models = models_for(key)[:4]
+def plan(chain: Optional[List[Dict[str, str]]] = None) -> List[Dict[str, Any]]:
+    """Every step the chain would try, in order: tier first, then key."""
+    chain = providers() if chain is None else chain
+    gemini_slots = [p for p in chain if p["kind"] == "gemini"]
+    by_key: Dict[str, List[str]] = {p["id"]: order_models(models_for(p["key"])) for p in gemini_slots}
 
+    steps: List[Dict[str, Any]] = []
+    for tier in TIER_ORDER:
+        for slot in gemini_slots:
+            for model in [m for m in by_key[slot["id"]] if tier_of(m) == tier]:
+                steps.append({"provider": slot["id"], "kind": "gemini", "key": slot["key"], "model": model, "tier": tier})
+    for slot in chain:
+        if slot["kind"] == "groq":
+            for model in GROQ_MODELS:
+                steps.append({"provider": slot["id"], "kind": "groq", "key": slot["key"], "model": model, "tier": "groq"})
+    return steps
+
+
+# ---------------------------------------------------------------------------
+# Provider calls
+# ---------------------------------------------------------------------------
+
+def _quota_note(body: str) -> str:
+    """Google's own limit out of a 429 body: quotaId=quotaValue."""
+    try:
+        parsed = json.loads(body)
+    except Exception:  # noqa: BLE001 - a non-JSON error body is not fatal
+        return ""
+    notes: List[str] = []
+    for item in ((parsed.get("error") or {}).get("details") or []):
+        if "QuotaFailure" not in str(item.get("@type", "")):
+            continue
+        for violation in item.get("violations") or []:
+            quota_id = violation.get("quotaId") or ""
+            if quota_id:
+                notes.append("%s=%s" % (quota_id, violation.get("quotaValue")))
+    return ",".join(notes[:2])
+
+
+def _call_gemini_model(brief: str, key: str, model: str, timeout: float) -> List[Dict[str, Any]]:
     prompt = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES)) + "\n\nBRIEF:\n" + brief.strip()
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -147,115 +221,106 @@ def _call_gemini(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, A
             "maxOutputTokens": 4096,
         },
     }
-
-    errors: List[str] = []
-    for model in models:
-        url = "%s/%s:generateContent?key=%s" % (gemini.API_ROOT, model, key)
+    url = "%s/%s:generateContent?key=%s" % (gemini.API_ROOT, model, key)
+    try:
+        body = gemini._post(url, payload, timeout)
+    except urllib.error.HTTPError as error:
+        detail = ""
         try:
-            body = gemini._post(url, payload, timeout)
-            text = gemini._extract_text(body)
-            parsed = gemini._parse_json(text)
-            return gemini._validate(parsed, brief), model
-        except urllib.error.HTTPError as error:
-            detail = ""
-            try:
-                detail = error.read().decode("utf-8")[:160]
-            except Exception:  # pragma: no cover - defensive
-                pass
-            errors.append("%s HTTP %s %s" % (model, error.code, detail))
-            # A busy or rate-limited model is worth one more model before the
-            # whole provider is abandoned, so keep walking the list.
-        except Exception as error:  # noqa: BLE001
-            errors.append("%s %s" % (model, error))
-    raise RuntimeError("; ".join(errors)[:300])
-
-
-def _call_groq(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, Any]], str]:
-    system = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES))
-    errors: List[str] = []
-    for model in GROQ_MODELS:
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": "BRIEF:\n" + brief.strip()},
-            ],
-            "temperature": 0.15,
-            "max_tokens": 2000,
-            "response_format": {"type": "json_object"},
-        }
-        request = urllib.request.Request(
-            GROQ_URL,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
-            method="POST",
+            detail = error.read().decode("utf-8", "replace")[:2000]
+        except Exception:  # pragma: no cover - defensive
+            pass
+        note = _quota_note(detail)
+        raise RuntimeError(
+            "HTTP %s %s%s" % (error.code, detail[:120].replace("\n", " "), (" quota=" + note) if note else "")
         )
+    text = gemini._extract_text(body)
+    return gemini._validate(gemini._parse_json(text), brief)
+
+
+def _call_groq_model(brief: str, key: str, model: str, timeout: float) -> List[Dict[str, Any]]:
+    system = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES))
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": "BRIEF:\n" + brief.strip()},
+        ],
+        "temperature": 0.15,
+        "max_tokens": 2000,
+        "response_format": {"type": "json_object"},
+    }
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = ""
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                body = json.loads(response.read().decode("utf-8"))
-            content = body["choices"][0]["message"]["content"]
-            return gemini._validate(gemini._parse_json(content), brief), model
-        except urllib.error.HTTPError as error:
-            detail = ""
-            try:
-                detail = error.read().decode("utf-8")[:160]
-            except Exception:  # pragma: no cover - defensive
-                pass
-            errors.append("%s HTTP %s %s" % (model, error.code, detail))
-            if error.code in (401, 403, 429, 500, 502, 503, 504):
-                raise RuntimeError("unavailable: %s" % errors[-1])
-        except Exception as error:  # noqa: BLE001
-            errors.append("%s %s" % (model, error))
-    raise RuntimeError("; ".join(errors)[:300])
+            detail = error.read().decode("utf-8", "replace")[:200]
+        except Exception:  # pragma: no cover - defensive
+            pass
+        raise RuntimeError("HTTP %s %s" % (error.code, detail[:120].replace("\n", " ")))
+    content = body["choices"][0]["message"]["content"]
+    return gemini._validate(gemini._parse_json(content), brief)
 
 
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
 
-def extract(brief: str, timeout: float = 13.0, deadline_seconds: float = 16.0) -> Dict[str, Any]:
-    """Try each provider in order. Raises only when every provider failed.
+def extract(brief: str, timeout: Optional[float] = None, deadline_seconds: Optional[float] = None) -> Dict[str, Any]:
+    """Walk the chain in order. Raises only when every step failed.
 
     Returns {"requirements": [...], "provider": "gemini#1", "model": "...",
-             "attempts": ["gemini#1:ok", ...], "shifted": bool}
+             "attempts": ["gemini#1/gemini-3.5-flash-lite:ok", ...],
+             "shifted": bool, "chain": [...]}
     """
     chain = providers()
     if not chain:
         raise RuntimeError("no AI provider is configured")
 
+    timeout = ATTEMPT_TIMEOUT if timeout is None else timeout
+    deadline_seconds = REQUEST_DEADLINE if deadline_seconds is None else deadline_seconds
+    steps = plan(chain)
+    if not steps:
+        raise RuntimeError("no model is available for the configured keys")
+
     started = time.time()
     attempts: List[str] = []
     served: Optional[Tuple[str, str, List[Dict[str, Any]]]] = None
 
-    for index, provider in enumerate(chain):
+    for step in steps:
         if time.time() - started > deadline_seconds:
-            attempts.append("%s:skipped_deadline" % provider["id"])
+            attempts.append("%s:skipped_deadline" % step["provider"])
             break
-        # No cross-request skip: every request walks the chain, so a provider
-        # that was rate limited a second ago is retried instead of being
-        # skipped for the rest of the visitor's session. Cooldown times are
-        # still recorded and reported on /api/health.
+        label = "%s/%s" % (step["provider"], step["model"])
         remaining = max(3.0, deadline_seconds - (time.time() - started))
         try:
-            if provider["kind"] == "gemini":
-                requirements, model = _call_gemini(brief, provider["key"], min(timeout, remaining))
+            if step["kind"] == "gemini":
+                requirements = _call_gemini_model(brief, step["key"], step["model"], min(timeout, remaining))
             else:
-                requirements, model = _call_groq(brief, provider["key"], min(timeout, remaining))
-            attempts.append("%s:ok" % provider["id"])
-            served = (provider["id"], model, requirements)
-            _COOLDOWN.pop(provider["id"], None)
+                requirements = _call_groq_model(brief, step["key"], step["model"], min(timeout, remaining))
+            attempts.append(label + ":ok")
+            served = (step["provider"], step["model"], requirements)
+            _COOLDOWN.pop(label, None)
             break
-        except Exception as error:  # noqa: BLE001
-            message = str(error)[:200]
-            attempts.append("%s:failed(%s)" % (provider["id"], message))
-            _cool(provider["id"], COOLDOWN_QUOTA_SECONDS if ("429" in message or "quota" in message.lower()) else COOLDOWN_SECONDS)
-            continue
+        except Exception as error:  # noqa: BLE001 - any failure moves to the next step
+            message = str(error)[:220]
+            attempts.append("%s:failed(%s)" % (label, message))
+            _cool(label, COOLDOWN_QUOTA_SECONDS if ("429" in message or "quota" in message.lower()) else COOLDOWN_SECONDS)
 
+    first_provider = steps[0]["provider"]
     result: Dict[str, Any] = {
         "provider": served[0] if served else None,
         "model": served[1] if served else None,
         "attempts": attempts,
-        "shifted": bool(served and served[0] != chain[0]["id"]),
+        "shifted": bool(served and served[0] != first_provider),
         "chain": [p["id"] for p in chain],
     }
     _log(

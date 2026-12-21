@@ -30,7 +30,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gemini  # noqa: E402
 
+# A dead or unentitled provider is parked for five minutes. A quota blip is
+# parked briefly, so one rate-limited request does not cost the demo its AI
+# step for the rest of the visit.
 COOLDOWN_SECONDS = int(os.environ.get("PROVIDER_COOLDOWN_SECONDS", "300") or 300)
+COOLDOWN_QUOTA_SECONDS = 45
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
@@ -198,7 +202,7 @@ def extract(brief: str, timeout: float = 9.0, deadline_seconds: float = 11.0) ->
         except Exception as error:  # noqa: BLE001
             message = str(error)[:200]
             attempts.append("%s:failed(%s)" % (provider["id"], message))
-            _cool(provider["id"])
+            _cool(provider["id"], COOLDOWN_QUOTA_SECONDS if ("429" in message or "quota" in message.lower()) else COOLDOWN_SECONDS)
             continue
 
     result: Dict[str, Any] = {

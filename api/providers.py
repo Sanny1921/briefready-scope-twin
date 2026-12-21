@@ -49,7 +49,7 @@ def providers() -> List[Dict[str, str]]:
 
     if primary:
         chain.append({"id": "gemini#1", "kind": "gemini", "key": primary})
-    if secondary and secondary != primary:
+    if secondary:
         chain.append({"id": "gemini#2", "kind": "gemini", "key": secondary})
     if groq:
         chain.append({"id": "groq", "kind": "groq", "key": groq})

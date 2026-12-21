@@ -87,17 +87,6 @@ def providers() -> List[Dict[str, str]]:
     if groq:
         chain.append({"id": "groq", "kind": "groq", "key": groq})
 
-    # Verification hook: start the walk at a later key so a test never spends
-    # the primary key's allowance. Unset in normal running.
-    try:
-        start = int(os.environ.get("CHAIN_START_SLOT", "1") or 1)
-    except ValueError:
-        start = 1
-    if start > 1:
-        gemini_slots = [p for p in chain if p["kind"] == "gemini"]
-        others = [p for p in chain if p["kind"] != "gemini"]
-        if len(gemini_slots) > 1:
-            chain = gemini_slots[start - 1:] + gemini_slots[: start - 1] + others
     return chain
 
 

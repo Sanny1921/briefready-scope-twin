@@ -56,6 +56,10 @@ def providers() -> List[Dict[str, str]]:
     return chain
 
 
+def failover_test_enabled() -> bool:
+    return os.environ.get("FORCE_PRIMARY_FAILURE") == "1"
+
+
 def describe() -> List[Dict[str, Any]]:
     """What the chain looks like right now, without any key material."""
     now = time.time()
@@ -183,6 +187,14 @@ def extract(brief: str, timeout: float = 9.0, deadline_seconds: float = 11.0) ->
             break
         if _is_cooling(provider["id"]):
             attempts.append("%s:cooling_down" % provider["id"])
+            continue
+
+        # Dev-only failover test. Set FORCE_PRIMARY_FAILURE=1 to make the first
+        # provider behave like a 429 without calling it. Production must never
+        # set this variable; /api/health reports when it is on.
+        if index == 0 and os.environ.get("FORCE_PRIMARY_FAILURE") == "1":
+            attempts.append("%s:failed(simulated 429, failover test)" % provider["id"])
+            _cool(provider["id"])
             continue
 
         remaining = max(3.0, deadline_seconds - (time.time() - started))

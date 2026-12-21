@@ -37,7 +37,7 @@ Team POINTLESS.EXE — CodeWarriors India 2026
 Stack
 - Frontend: React 18 + Vite, Tailwind CSS, React Flow for the dependency graph, Recharts for the effort comparison. One component per file.
 - Backend: Python 3 serverless functions on Vercel (one function per endpoint), standard library only, no third-party Python packages.
-- AI: Google Gemini, used only for requirement extraction and ambiguity classification.
+- AI: Google Gemini, used only for requirement extraction and ambiguity classification. Two free-tier keys from two separate Google projects, and the chain walks the light models on both keys before it touches the larger flash models, because Google meters each model separately.
 - Hosting: Vercel free plan. Static frontend on the edge plus the Python API on the same domain, so there is one URL and no cold start for the page.
 
 Architecture

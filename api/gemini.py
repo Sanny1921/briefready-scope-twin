@@ -1,0 +1,253 @@
+"""Gemini extraction client.
+
+Gemini does exactly one job here: turn prose into structured requirements and
+classify how ambiguous each one is. Dependency resolution, graph traversal,
+effort and risk stay in deterministic Python (engine.py).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from typing import Any, Dict, List, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import engine  # noqa: E402
+
+API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
+MODEL_CANDIDATES = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-1.5-flash",
+]
+_working_model: Optional[str] = None
+_last_error: Optional[str] = None
+
+RESPONSE_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "requirements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "category": {"type": "string", "enum": engine.CATEGORIES},
+                    "status": {"type": "string", "enum": ["confirmed", "unclear", "missing"]},
+                    "confidence": {"type": "number"},
+                    "evidence": {"type": "string"},
+                    "assumptions": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["title", "category", "status", "confidence", "evidence", "assumptions"],
+            },
+        }
+    },
+    "required": ["requirements"],
+}
+
+SYSTEM_PROMPT = """You are a requirements analyst. You read a raw client project brief and return the requirements it contains.
+
+Rules:
+1. Extract only requirements the brief supports. Never invent features the brief does not imply.
+2. Every requirement gets exactly one category from this list: {categories}.
+3. Status:
+   - "confirmed": the brief states it clearly.
+   - "unclear": the brief mentions it but not specifically enough to build (vague words, missing detail).
+   - "missing": the brief never states it, but the stated features cannot work without it.
+4. "evidence" is the exact phrase or sentence copied from the brief that supports the requirement. For a "missing" requirement, write "Implied by: " followed by the phrase that makes it necessary.
+5. "assumptions" lists what you had to assume, as short plain sentences. Use [] when there is nothing to assume.
+6. "confidence" is 0-1: how sure you are that this requirement belongs in scope.
+7. Keep titles short and concrete (3-6 words), no numbering.
+8. Return 3 to 12 requirements. Do not return an empty list.
+Return JSON only."""
+
+
+def api_key() -> Optional[str]:
+    key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+    return key or None
+
+
+def last_error() -> Optional[str]:
+    return _last_error
+
+
+def current_model() -> Optional[str]:
+    return _working_model
+
+
+def _post(url: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+    data = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def _extract_text(body: Dict[str, Any]) -> str:
+    candidates = body.get("candidates") or []
+    if not candidates:
+        raise ValueError("Gemini returned no candidates")
+    parts = candidates[0].get("content", {}).get("parts", [])
+    text = "".join(part.get("text", "") for part in parts).strip()
+    if not text:
+        raise ValueError("Gemini returned an empty response")
+    return text
+
+
+def _parse_json(text: str) -> Dict[str, Any]:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```[a-zA-Z]*\s*", "", cleaned)
+        cleaned = re.sub(r"```$", "", cleaned).strip()
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if not match:
+            raise ValueError("Gemini response was not JSON")
+        return json.loads(match.group(0))
+
+
+def _normalise_category(value: Any) -> str:
+    text = str(value or "").strip()
+    for category in engine.CATEGORIES:
+        if text.lower() == category.lower():
+            return category
+    aliases = {
+        "auth": "Authentication",
+        "payments": "Payments",
+        "payment": "Payments",
+        "billing": "Subscriptions & Billing",
+        "subscription": "Subscriptions & Billing",
+        "catalog": "Product Catalog",
+        "cart": "Shopping Cart",
+        "admin": "Admin & Back Office",
+        "notification": "Notifications",
+        "email": "Notifications",
+        "search": "Search",
+        "reviews": "Reviews",
+        "reporting": "Reporting & Analytics",
+        "analytics": "Reporting & Analytics",
+        "integration": "Data & Integration",
+        "infrastructure": "Infrastructure",
+        "devops": "Infrastructure",
+    }
+    lowered = text.lower()
+    for key, category in aliases.items():
+        if key in lowered:
+            return category
+    return "Other"
+
+
+def _normalise_status(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    if text in ("confirmed", "clear", "stated"):
+        return "confirmed"
+    if text in ("missing", "absent", "not stated", "implied"):
+        return "missing"
+    if text in ("unclear", "ambiguous", "vague"):
+        return "unclear"
+    return "unclear"
+
+
+def _validate(payload: Dict[str, Any], brief: str) -> List[Dict[str, Any]]:
+    items = payload.get("requirements")
+    if not isinstance(items, list) or not items:
+        raise ValueError("Gemini response had no requirements array")
+
+    normalised_brief = " ".join(brief.lower().split())
+    results: List[Dict[str, Any]] = []
+    for item in items[:20]:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        evidence = " ".join(str(item.get("evidence") or "").split())
+        confidence = item.get("confidence")
+        try:
+            confidence = float(confidence)
+        except (TypeError, ValueError):
+            confidence = 0.6
+        assumptions = item.get("assumptions")
+        if not isinstance(assumptions, list):
+            assumptions = []
+        assumptions = [str(a).strip() for a in assumptions if str(a).strip()]
+
+        if evidence and not evidence.lower().startswith("implied by"):
+            if " ".join(evidence.lower().split()) not in normalised_brief:
+                confidence = min(confidence, 0.5)
+                assumptions.append("Evidence was paraphrased rather than quoted from the brief")
+
+        results.append(
+            {
+                "title": title,
+                "category": _normalise_category(item.get("category")),
+                "status": _normalise_status(item.get("status")),
+                "confidence": max(0.05, min(0.99, confidence)),
+                "evidence": evidence,
+                "assumptions": assumptions,
+                "source": "brief",
+            }
+        )
+
+    if not results:
+        raise ValueError("Gemini returned no usable requirements")
+    return results
+
+
+def extract_requirements(brief: str, timeout: float = 12.0) -> List[Dict[str, Any]]:
+    """Extract requirements with Gemini. Raises on any failure."""
+    global _working_model, _last_error
+    key = api_key()
+    if not key:
+        raise RuntimeError("No Gemini API key configured")
+
+    prompt = (
+        SYSTEM_PROMPT.format(categories=", ".join(engine.CATEGORIES))
+        + "\n\nBRIEF:\n"
+        + brief.strip()
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.15,
+            "responseMimeType": "application/json",
+            "responseSchema": RESPONSE_SCHEMA,
+            "maxOutputTokens": 2048,
+        },
+    }
+
+    models = [_working_model] if _working_model else list(MODEL_CANDIDATES)
+    errors: List[str] = []
+    for model in models:
+        url = "%s/%s:generateContent?key=%s" % (API_ROOT, model, key)
+        try:
+            body = _post(url, payload, timeout)
+            text = _extract_text(body)
+            parsed = _parse_json(text)
+            requirements = _validate(parsed, brief)
+            _working_model = model
+            _last_error = None
+            return requirements
+        except urllib.error.HTTPError as error:
+            detail = ""
+            try:
+                detail = error.read().decode("utf-8")[:200]
+            except Exception:  # pragma: no cover - defensive
+                pass
+            errors.append("%s HTTP %s %s" % (model, error.code, detail))
+        except Exception as error:  # noqa: BLE001 - any failure falls back to rules
+            errors.append("%s %s" % (model, error))
+
+    _last_error = "; ".join(errors)[:400]
+    raise RuntimeError(_last_error)

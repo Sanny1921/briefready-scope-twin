@@ -1,0 +1,763 @@
+"""BriefReady deterministic scope engine.
+
+The LLM (Gemini) is used only to extract requirements from prose and to
+classify their ambiguity. Everything below - dependency resolution, graph
+traversal, change detection, impact propagation, effort and risk - is plain
+deterministic Python, so the same brief always produces the same result.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+
+CATEGORIES = [
+    "Authentication",
+    "Product Catalog",
+    "Shopping Cart",
+    "Checkout",
+    "Payments",
+    "Subscriptions & Billing",
+    "Search",
+    "Admin & Back Office",
+    "Notifications",
+    "Reviews",
+    "Reporting & Analytics",
+    "Data & Integration",
+    "Infrastructure",
+    "Other",
+]
+
+STATUSES = ["confirmed", "unclear", "missing"]
+
+EFFORT_NOTE = "Illustrative estimate in engineering hours. Shared work is counted once."
+
+# ---------------------------------------------------------------------------
+# Work items: the deterministic effort model.
+# Each requirement is made of work items. Two requirements that need the same
+# work item share it, so it is only ever counted once.
+# ---------------------------------------------------------------------------
+
+WORK_ITEMS: Dict[str, List[Dict[str, Any]]] = {
+    "Authentication": [
+        {"key": "auth_core", "label": "Account sign-up, sign-in and session handling", "hours": 18},
+        {"key": "auth_recovery", "label": "Password reset and account recovery", "hours": 6},
+    ],
+    "Product Catalog": [
+        {"key": "catalog_model", "label": "Product and category data model", "hours": 8},
+        {"key": "catalog_ui", "label": "Product listing and product detail views", "hours": 12},
+    ],
+    "Shopping Cart": [
+        {"key": "cart_ui", "label": "Cart add/update/remove flows", "hours": 9},
+        {"key": "order_model", "label": "Order and line-item data model", "hours": 10},
+    ],
+    "Checkout": [
+        {"key": "checkout_flow", "label": "Checkout flow and address capture", "hours": 12},
+        {"key": "order_model", "label": "Order and line-item data model", "hours": 10},
+    ],
+    "Payments": [
+        {"key": "payment_integration", "label": "Payment provider integration and payment state", "hours": 20},
+    ],
+    "Subscriptions & Billing": [
+        {"key": "billing_engine", "label": "Recurring billing engine and subscription state", "hours": 14},
+        {"key": "billing_ui", "label": "Subscription management screens", "hours": 6},
+        {"key": "webhook_recovery", "label": "Billing webhooks and failed-payment recovery", "hours": 5},
+        {"key": "payment_integration", "label": "Payment provider integration and payment state", "hours": 20},
+    ],
+    "Search": [
+        {"key": "search_index", "label": "Search indexing and query", "hours": 12},
+    ],
+    "Admin & Back Office": [
+        {"key": "admin_crud", "label": "Admin CRUD screens and permissions", "hours": 16},
+    ],
+    "Notifications": [
+        {"key": "notification_channel", "label": "Transactional email and notification delivery", "hours": 10},
+    ],
+    "Reviews": [
+        {"key": "reviews_core", "label": "Review capture, moderation and display", "hours": 12},
+    ],
+    "Reporting & Analytics": [
+        {"key": "reporting_core", "label": "Reporting queries and dashboards", "hours": 14},
+    ],
+    "Data & Integration": [
+        {"key": "integration_core", "label": "Third-party integration plumbing", "hours": 14},
+    ],
+    "Infrastructure": [
+        {"key": "infra_core", "label": "Environments, deployment and monitoring", "hours": 12},
+    ],
+    "Other": [
+        {"key": "other_core", "label": "Requirement implementation", "hours": 10},
+    ],
+}
+
+# ---------------------------------------------------------------------------
+# Dependency rules: which category needs which. Deterministic, explainable.
+# ---------------------------------------------------------------------------
+
+DEPENDENCY_RULES: List[Tuple[str, str, str]] = [
+    ("Shopping Cart", "Product Catalog", "Cart lines reference catalog products"),
+    ("Shopping Cart", "Authentication", "Cart is tied to a signed-in user"),
+    ("Checkout", "Shopping Cart", "Checkout consumes the cart"),
+    ("Checkout", "Product Catalog", "Checkout prices and validates catalog items"),
+    ("Checkout", "Authentication", "Checkout needs a buyer identity"),
+    ("Payments", "Checkout", "Payment is collected at checkout"),
+    ("Payments", "Authentication", "Payment is tied to a customer account"),
+    ("Subscriptions & Billing", "Payments", "Recurring charges run through the payment provider"),
+    ("Subscriptions & Billing", "Authentication", "Subscription is tied to a customer account"),
+    ("Subscriptions & Billing", "Checkout", "First charge and plan selection happen in checkout"),
+    ("Search", "Product Catalog", "Search indexes catalog content"),
+    ("Reviews", "Product Catalog", "Reviews attach to catalog products"),
+    ("Reviews", "Authentication", "Reviews are authored by signed-in users"),
+    ("Admin & Back Office", "Product Catalog", "Admin maintains catalog data"),
+    ("Admin & Back Office", "Authentication", "Admin access is role-gated"),
+    ("Admin & Back Office", "Subscriptions & Billing", "Admin needs subscription state to support customers"),
+    ("Notifications", "Checkout", "Order notifications follow checkout"),
+    ("Notifications", "Subscriptions & Billing", "Billing events trigger customer notifications"),
+    ("Reporting & Analytics", "Checkout", "Reports read order data"),
+    ("Reporting & Analytics", "Subscriptions & Billing", "Reports read subscription and revenue data"),
+    ("Data & Integration", "Payments", "Integrations read payment state"),
+    ("Infrastructure", "Authentication", "Auth secrets and sessions live in the deployed environment"),
+]
+
+# ---------------------------------------------------------------------------
+# Risk library: rule-based, no LLM involved.
+# ---------------------------------------------------------------------------
+
+RISK_RULES: Dict[str, List[Dict[str, str]]] = {
+    "Subscriptions & Billing": [
+        {"title": "Failed recurring charges", "reason": "Recurring charges fail silently without dunning and retry logic.", "severity": "high"},
+        {"title": "Refunds and proration", "reason": "Upgrades, downgrades and cancellations need proration rules before billing goes live.", "severity": "medium"},
+        {"title": "Provider support for recurring billing", "reason": "The current payment provider may not support mandates, recurring charges or the required currencies.", "severity": "high"},
+        {"title": "Tax on recurring invoices", "reason": "Each renewal is a separate taxable event in most jurisdictions.", "severity": "medium"},
+    ],
+    "Payments": [
+        {"title": "Provider fees and settlement", "reason": "Fees and settlement timing change unit economics and payout flow.", "severity": "medium"},
+        {"title": "Payment state drift", "reason": "Orders can diverge from the provider's state without webhook reconciliation.", "severity": "high"},
+    ],
+    "Authentication": [
+        {"title": "Account recovery gaps", "reason": "Locked-out users need a recovery path that does not create a support burden.", "severity": "medium"},
+    ],
+    "Checkout": [
+        {"title": "Checkout abandonment", "reason": "Extra steps in checkout reduce completion rates.", "severity": "low"},
+    ],
+    "Admin & Back Office": [
+        {"title": "Privilege scope", "reason": "Admin actions on customer money need role limits and an audit trail.", "severity": "medium"},
+    ],
+    "Notifications": [
+        {"title": "Deliverability", "reason": "Transactional email needs domain authentication to avoid spam filtering.", "severity": "low"},
+    ],
+    "Search": [
+        {"title": "Relevance quality", "reason": "Search relevance needs tuning and test data before it feels useful.", "severity": "low"},
+    ],
+    "Reporting & Analytics": [
+        {"title": "Metric definitions", "reason": "Reports disagree with each other when definitions are not fixed up front.", "severity": "low"},
+    ],
+}
+
+# ---------------------------------------------------------------------------
+# Open decisions per category. These become clarification questions.
+# ---------------------------------------------------------------------------
+
+DECISION_RULES: Dict[str, List[str]] = {
+    "Subscriptions & Billing": [
+        "Monthly, yearly or both billing cycles?",
+        "Which payment provider supports recurring billing for this market?",
+        "What happens when a recurring charge fails?",
+        "Can customers pause, upgrade or cancel at any time?",
+    ],
+    "Payments": [
+        "Which payment provider and which payment methods?",
+        "Who absorbs the transaction fee?",
+    ],
+    "Authentication": [
+        "Which sign-in methods are required (email, phone, social)?",
+    ],
+    "Product Catalog": [
+        "How many products and categories at launch, and who maintains them?",
+    ],
+    "Checkout": [
+        "Which shipping destinations and tax rules apply at checkout?",
+    ],
+    "Admin & Back Office": [
+        "Who needs admin access and which actions can they take?",
+    ],
+    "Notifications": [
+        "Which events must notify the customer, and over which channel?",
+    ],
+    "Other": [
+        "What does done look like for this requirement?",
+    ],
+}
+
+DEFAULT_DECISIONS = ["What is the delivery timeline and who signs off on scope?"]
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+
+def _clean(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def _round_hours(hours: float) -> int:
+    return int(round(hours))
+
+
+def project_fingerprint(project: Dict[str, Any]) -> str:
+    """Stable hash of the baseline, used to prove the original is untouched."""
+    payload = {
+        "brief": project.get("brief", ""),
+        "requirements": [
+            {
+                "id": r["id"],
+                "title": r["title"],
+                "category": r["category"],
+                "status": r["status"],
+                "depends_on": sorted(r.get("depends_on", [])),
+            }
+            for r in project.get("requirements", [])
+        ],
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
+# ---------------------------------------------------------------------------
+# Requirements
+# ---------------------------------------------------------------------------
+
+def make_requirement(
+    rid: str,
+    title: str,
+    category: str,
+    status: str,
+    confidence: float,
+    evidence: str,
+    assumptions: Optional[List[str]] = None,
+    source: str = "brief",
+    depends_on: Optional[List[str]] = None,
+    proposed: bool = False,
+) -> Dict[str, Any]:
+    category = category if category in CATEGORIES else "Other"
+    status = status if status in STATUSES else "unclear"
+    items = [dict(item, requirement_id=rid) for item in WORK_ITEMS.get(category, WORK_ITEMS["Other"])]
+    return {
+        "id": rid,
+        "title": _clean(title),
+        "category": category,
+        "status": status,
+        "confidence": round(_clamp(float(confidence), 0.05, 0.99), 2),
+        "evidence": _clean(evidence),
+        "assumptions": [_clean(a) for a in (assumptions or []) if _clean(a)],
+        "source": source,
+        "depends_on": sorted(set(depends_on or [])),
+        "proposed": proposed,
+        "work_items": items,
+        "effort": {
+            "low": _round_hours(sum(i["hours"] for i in items) * 0.85),
+            "high": _round_hours(sum(i["hours"] for i in items) * 1.15),
+        },
+    }
+
+
+def infer_dependencies(requirements: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Category rules only, resolved to real requirement ids."""
+    by_category: Dict[str, List[str]] = {}
+    for req in requirements:
+        by_category.setdefault(req["category"], []).append(req["id"])
+
+    edges: List[Dict[str, str]] = []
+    seen: Set[Tuple[str, str]] = set()
+    for dependent, dependency, reason in DEPENDENCY_RULES:
+        for from_id in by_category.get(dependent, []):
+            for to_id in by_category.get(dependency, []):
+                if from_id == to_id:
+                    continue
+                key = (from_id, to_id)
+                if key in seen:
+                    continue
+                seen.add(key)
+                edges.append({"from": from_id, "to": to_id, "reason": reason})
+    return edges
+
+
+def graph_edges(requirements: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Edges derived from the requirements' own depends_on lists."""
+    reason_for: Dict[Tuple[str, str], str] = {}
+    for dependent, dependency, reason in DEPENDENCY_RULES:
+        reason_for[(dependent, dependency)] = reason
+    by_id = {r["id"]: r for r in requirements}
+    edges: List[Dict[str, str]] = []
+    for req in requirements:
+        for dep in req.get("depends_on", []):
+            if dep not in by_id:
+                continue
+            from_cat = req["category"]
+            to_cat = by_id[dep]["category"]
+            reason = reason_for.get((from_cat, to_cat)) or "Sub-requirement of the requested change"
+            edges.append({"from": req["id"], "to": dep, "reason": reason})
+    return edges
+
+
+def apply_dependencies(requirements: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    edges = infer_dependencies(requirements)
+    depends: Dict[str, Set[str]] = {r["id"]: set() for r in requirements}
+    for edge in edges:
+        depends.setdefault(edge["from"], set()).add(edge["to"])
+    for req in requirements:
+        req["depends_on"] = sorted(depends.get(req["id"], set()))
+    return edges
+
+
+# ---------------------------------------------------------------------------
+# Graph traversal
+# ---------------------------------------------------------------------------
+
+def build_graph(requirements: List[Dict[str, Any]], edges: List[Dict[str, str]]) -> Dict[str, Any]:
+    nodes = [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "category": r["category"],
+            "status": r["status"],
+            "confidence": r["confidence"],
+            "proposed": r.get("proposed", False),
+        }
+        for r in requirements
+    ]
+    return {"nodes": nodes, "edges": edges}
+
+
+def detect_cycles(requirements: List[Dict[str, Any]]) -> List[List[str]]:
+    graph = {r["id"]: list(r.get("depends_on", [])) for r in requirements}
+    color: Dict[str, int] = {}
+    stack: List[str] = []
+    cycles: List[List[str]] = []
+
+    def visit(node: str) -> None:
+        color[node] = 1
+        stack.append(node)
+        for nxt in graph.get(node, []):
+            if color.get(nxt, 0) == 0:
+                visit(nxt)
+            elif color.get(nxt) == 1:
+                if nxt in stack:
+                    cycles.append(stack[stack.index(nxt):] + [nxt])
+        stack.pop()
+        color[node] = 2
+
+    for node in graph:
+        if color.get(node, 0) == 0:
+            visit(node)
+    return cycles
+
+
+def topological_order(requirements: List[Dict[str, Any]]) -> List[str]:
+    """Dependencies first. Falls back to input order for anything in a cycle."""
+    graph = {r["id"]: [d for d in r.get("depends_on", [])] for r in requirements}
+    order: List[str] = []
+    state: Dict[str, int] = {}
+
+    def visit(node: str) -> None:
+        if state.get(node):
+            return
+        state[node] = 1
+        for dep in graph.get(node, []):
+            visit(dep)
+        order.append(node)
+
+    for req in requirements:
+        visit(req["id"])
+    return order
+
+
+def downstream_closure(requirements: List[Dict[str, Any]], start_ids: Iterable[str]) -> Set[str]:
+    """Everything that depends on the given requirements, transitively."""
+    dependents: Dict[str, Set[str]] = {r["id"]: set() for r in requirements}
+    for req in requirements:
+        for dep in req.get("depends_on", []):
+            dependents.setdefault(dep, set()).add(req["id"])
+    seen: Set[str] = set()
+    frontier = [i for i in start_ids]
+    while frontier:
+        current = frontier.pop()
+        for nxt in dependents.get(current, set()):
+            if nxt not in seen:
+                seen.add(nxt)
+                frontier.append(nxt)
+    return seen
+
+
+def blockers(requirements: List[Dict[str, Any]]) -> List[str]:
+    """Requirements that other requirements depend on and that are not settled."""
+    dependents: Dict[str, int] = {}
+    for req in requirements:
+        for dep in req.get("depends_on", []):
+            dependents[dep] = dependents.get(dep, 0) + 1
+    return [
+        r["id"]
+        for r in requirements
+        if r["status"] in ("unclear", "missing") and dependents.get(r["id"], 0) > 0
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Effort
+# ---------------------------------------------------------------------------
+
+def compute_effort(requirements: List[Dict[str, Any]]) -> Dict[str, Any]:
+    lines: Dict[str, Dict[str, Any]] = {}
+    for req in requirements:
+        for item in req.get("work_items", []):
+            key = item["key"]
+            line = lines.setdefault(
+                key,
+                {
+                    "key": key,
+                    "label": item["label"],
+                    "hours": item["hours"],
+                    "requirements": [],
+                },
+            )
+            if req["id"] not in line["requirements"]:
+                line["requirements"].append(req["id"])
+
+    ordered = sorted(lines.values(), key=lambda line: (-line["hours"], line["label"]))
+    total = sum(line["hours"] for line in ordered)
+    return {
+        "lines": ordered,
+        "total_hours": total,
+        "low": _round_hours(total * 0.85),
+        "high": _round_hours(total * 1.15),
+        "note": EFFORT_NOTE,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Risks, decisions, questions
+# ---------------------------------------------------------------------------
+
+def evaluate_risks(requirements: List[Dict[str, Any]], only_ids: Optional[Iterable[str]] = None) -> List[Dict[str, str]]:
+    only = set(only_ids) if only_ids is not None else None
+    risks: List[Dict[str, str]] = []
+    seen: Set[str] = set()
+    for req in requirements:
+        if only is not None and req["id"] not in only:
+            continue
+        for risk in RISK_RULES.get(req["category"], []):
+            if risk["title"] in seen:
+                continue
+            seen.add(risk["title"])
+            risks.append(dict(risk, source_requirement=req["id"]))
+    severity_rank = {"high": 0, "medium": 1, "low": 2}
+    return sorted(risks, key=lambda r: severity_rank.get(r["severity"], 3))
+
+
+def open_decisions(requirements: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    decisions: List[Dict[str, str]] = []
+    seen: Set[str] = set()
+    for req in requirements:
+        for question in DECISION_RULES.get(req["category"], []):
+            if question in seen:
+                continue
+            seen.add(question)
+            decisions.append({"question": question, "source_requirement": req["id"], "category": req["category"]})
+    return decisions
+
+
+def clarification_questions(requirements: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    questions: List[Dict[str, str]] = []
+    seen: Set[str] = set()
+    for req in requirements:
+        if req["status"] == "confirmed":
+            continue
+        question = "Confirm what \u201c%s\u201d must do: %s" % (
+            req["title"],
+            "it is not stated in the brief" if req["status"] == "missing" else "the brief is not specific enough",
+        )
+        if question in seen:
+            continue
+        seen.add(question)
+        questions.append(
+            {
+                "question": question,
+                "requirement": req["id"],
+                "status": req["status"],
+                "category": req["category"],
+            }
+        )
+    if not any("timeline" in q["question"].lower() for q in questions):
+        questions.append(
+            {
+                "question": "What is the delivery timeline, and who signs off on scope?",
+                "requirement": "-",
+                "status": "missing",
+                "category": "Delivery",
+            }
+        )
+    for decision in open_decisions(requirements):
+        if decision["question"] in seen:
+            continue
+        seen.add(decision["question"])
+        questions.append(
+            {
+                "question": decision["question"],
+                "requirement": decision["source_requirement"],
+                "status": "open decision",
+                "category": decision["category"],
+            }
+        )
+    return questions
+
+
+# ---------------------------------------------------------------------------
+# Analysis
+# ---------------------------------------------------------------------------
+
+def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Dict[str, Any]:
+    """Build the analysed project from extracted requirements.
+
+    `extracted` items carry title/category/status/confidence/evidence/assumptions
+    and come from Gemini or the rule-based extractor.
+    """
+    requirements: List[Dict[str, Any]] = []
+    for index, item in enumerate(extracted, start=1):
+        requirements.append(
+            make_requirement(
+                rid="R%d" % index,
+                title=item.get("title", "Requirement %d" % index),
+                category=item.get("category", "Other"),
+                status=item.get("status", "unclear"),
+                confidence=item.get("confidence", 0.6),
+                evidence=item.get("evidence", ""),
+                assumptions=item.get("assumptions", []),
+                source=item.get("source", "brief"),
+            )
+        )
+
+    apply_dependencies(requirements)
+    edges = graph_edges(requirements)
+    effort = compute_effort(requirements)
+    cycles = detect_cycles(requirements)
+
+    project = {
+        "title": _project_title(brief),
+        "brief": _clean(brief),
+        "requirements": requirements,
+        "engine": engine_name,
+    }
+
+    return {
+        "project": project,
+        "fingerprint": project_fingerprint(project),
+        "graph": build_graph(requirements, edges),
+        "effort": effort,
+        "metrics": {
+            "total": len(requirements),
+            "confirmed": sum(1 for r in requirements if r["status"] == "confirmed"),
+            "unclear": sum(1 for r in requirements if r["status"] == "unclear"),
+            "missing": sum(1 for r in requirements if r["status"] == "missing"),
+            "dependencies": len(edges),
+            "blockers": blockers(requirements),
+            "cycles": cycles,
+            "order": topological_order(requirements),
+        },
+        "risks": evaluate_risks(requirements),
+        "decisions": open_decisions(requirements),
+        "questions": clarification_questions(requirements),
+    }
+
+
+def _project_title(brief: str) -> str:
+    text = _clean(brief)
+    if not text:
+        return "Untitled project"
+    head = text.split(".")[0].strip()
+    words = head.split()
+    if len(words) > 9:
+        head = " ".join(words[:9]) + "\u2026"
+    return head[:1].upper() + head[1:]
+
+
+# ---------------------------------------------------------------------------
+# Scope Twin simulation
+# ---------------------------------------------------------------------------
+
+def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[Dict[str, Any]], engine_name: str) -> Dict[str, Any]:
+    """Simulate adding a requirement. The baseline project is never modified."""
+    baseline = json.loads(json.dumps(project))
+    requirements: List[Dict[str, Any]] = json.loads(json.dumps(baseline["requirements"]))
+    existing_ids = {r["id"] for r in requirements}
+    next_index = len(requirements) + 1
+
+    added: List[Dict[str, Any]] = []
+    requested_index = 0
+    for item in extracted_change:
+        rid = "N%d" % next_index
+        next_index += 1
+        req = make_requirement(
+            rid=rid,
+            title=item.get("title", "New requirement"),
+            category=item.get("category", "Other"),
+            status=item.get("status", "unclear"),
+            confidence=item.get("confidence", 0.6),
+            evidence=item.get("evidence", change_text),
+            assumptions=item.get("assumptions", []),
+            source="requested" if requested_index == 0 else "proposed",
+            proposed=requested_index > 0,
+        )
+        requested_index += 1
+        added.append(req)
+        requirements.append(req)
+
+    # Deterministic dependency inference over the twin, then keep only the
+    # edges that involve a new requirement. Proposed downstream requirements
+    # hang off the requested requirement rather than the whole baseline.
+    apply_dependencies(requirements)
+    if added:
+        requested_id = added[0]["id"]
+        for req in added[1:]:
+            req["depends_on"] = [requested_id]
+    edges = graph_edges(requirements)
+    baseline_edges = graph_edges(baseline["requirements"])
+    baseline_edge_keys = {(e["from"], e["to"]) for e in baseline_edges}
+    new_ids = {r["id"] for r in added}
+    new_edges = [
+        e for e in edges
+        if (e["from"], e["to"]) not in baseline_edge_keys and (e["from"] in new_ids or e["to"] in new_ids)
+    ]
+
+    effort_before = compute_effort(baseline["requirements"])
+    effort_after = compute_effort(requirements)
+    before_keys = {line["key"]: line for line in effort_before["lines"]}
+    after_keys = {line["key"]: line for line in effort_after["lines"]}
+
+    effort_lines: List[Dict[str, Any]] = []
+    for key, line in after_keys.items():
+        if key in before_keys:
+            effort_lines.append(
+                {
+                    "key": key,
+                    "label": line["label"],
+                    "hours": 0,
+                    "total_hours": line["hours"],
+                    "state": "shared",
+                    "note": "Shared with the existing baseline, counted once",
+                }
+            )
+        else:
+            effort_lines.append(
+                {
+                    "key": key,
+                    "label": line["label"],
+                    "hours": line["hours"],
+                    "total_hours": line["hours"],
+                    "state": "new",
+                    "note": "New work introduced by this change",
+                }
+            )
+    effort_lines.sort(key=lambda line: (-line["hours"], line["label"]))
+
+    # Existing items directly touched by the change: dependency neighbours in
+    # either direction, plus requirements that share work items with the change.
+    affected: Set[str] = set()
+    for edge in new_edges:
+        if edge["from"] in new_ids and edge["to"] in existing_ids:
+            affected.add(edge["to"])
+        if edge["to"] in new_ids and edge["from"] in existing_ids:
+            affected.add(edge["from"])
+    new_work_keys = set()
+    for req in added:
+        for item in req.get("work_items", []):
+            new_work_keys.add(item["key"])
+    for req in baseline["requirements"]:
+        keys = {item["key"] for item in req.get("work_items", [])}
+        if keys & new_work_keys:
+            affected.add(req["id"])
+
+    affected_ids = sorted(affected, key=lambda rid: _id_sort_key(rid))
+    transitively_affected = sorted(
+        downstream_closure(requirements, new_ids) - new_ids - affected,
+        key=lambda rid: _id_sort_key(rid),
+    )
+
+    risks = evaluate_risks(added, only_ids=new_ids)
+    decisions = open_decisions(added)
+    questions = clarification_questions(added)
+
+    delta_low = effort_after["low"] - effort_before["low"]
+    delta_high = effort_after["high"] - effort_before["high"]
+
+    twin = {
+        "title": baseline["title"],
+        "brief": baseline["brief"],
+        "requirements": requirements,
+        "engine": engine_name,
+    }
+
+    by_id = {r["id"]: r for r in requirements}
+    return {
+        "change": {
+            "text": _clean(change_text),
+            "requested": added[0] if added else None,
+            "added": added,
+        },
+        "impact": {
+            "requested_requirement": added[0] if added else None,
+            "proposed_requirements": added[1:],
+            "dependencies_added": new_edges,
+            "dependency_count": len(new_edges),
+            "existing_affected": [by_id[rid] for rid in affected_ids if rid in by_id],
+            "transitively_affected": [by_id[rid] for rid in transitively_affected if rid in by_id],
+            "effort": {
+                "before": effort_before,
+                "after": effort_after,
+                "delta": {"low": delta_low, "high": delta_high},
+                "lines": effort_lines,
+                "note": EFFORT_NOTE,
+            },
+            "risks": risks,
+            "decisions": decisions,
+            "questions": questions,
+        },
+        "twin": twin,
+        "twin_fingerprint": project_fingerprint(twin),
+        "baseline_fingerprint": project_fingerprint(baseline),
+        "baseline_unchanged": project_fingerprint(baseline) == project_fingerprint(project),
+    }
+
+
+def _id_sort_key(rid: str) -> Tuple[str, int]:
+    head = rid.rstrip("0123456789")
+    tail = rid[len(head):]
+    return (head, int(tail) if tail.isdigit() else 0)
+
+
+def updated_brief(twin: Dict[str, Any]) -> Dict[str, Any]:
+    requirements = twin["requirements"]
+    edges = infer_dependencies(requirements)
+    effort = compute_effort(requirements)
+    confirmed = [r for r in requirements if r["status"] == "confirmed" and not r.get("proposed")]
+    unclear = [r for r in requirements if r["status"] == "unclear"]
+    missing = [r for r in requirements if r["status"] == "missing"]
+    proposed = [r for r in requirements if r.get("proposed")]
+    return {
+        "title": twin["title"],
+        "requirements": requirements,
+        "groups": {
+            "confirmed": [r["id"] for r in confirmed],
+            "unclear": [r["id"] for r in unclear],
+            "missing": [r["id"] for r in missing],
+            "proposed": [r["id"] for r in proposed],
+        },
+        "effort": effort,
+        "dependencies": edges,
+        "questions": clarification_questions(requirements),
+        "risks": evaluate_risks(requirements),
+        "fingerprint": project_fingerprint(twin),
+    }

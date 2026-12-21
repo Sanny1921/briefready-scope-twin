@@ -249,7 +249,7 @@ def _validate(payload: Dict[str, Any], brief: str) -> List[Dict[str, Any]]:
     return results
 
 
-def extract_requirements(brief: str, timeout: float = 22.0) -> List[Dict[str, Any]]:
+def extract_requirements(brief: str, timeout: float = 9.0) -> List[Dict[str, Any]]:
     """Extract requirements with Gemini. Raises on any failure."""
     global _working_model, _last_error
     key = api_key()
@@ -271,6 +271,9 @@ def extract_requirements(brief: str, timeout: float = 22.0) -> List[Dict[str, An
         },
     }
 
+    import time
+
+    deadline = time.time() + 11.0
     models: List[str] = []
     if _working_model:
         models = [_working_model]
@@ -283,6 +286,9 @@ def extract_requirements(brief: str, timeout: float = 22.0) -> List[Dict[str, An
         models = models[:3]
     errors: List[str] = []
     for model in models:
+        if time.time() > deadline:
+            errors.append("stopped after %.1fs to keep the page fast" % 11.0)
+            break
         url = "%s/%s:generateContent?key=%s" % (API_ROOT, model, key)
         try:
             body = _post(url, payload, timeout)

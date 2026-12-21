@@ -1,7 +1,7 @@
 export default function MetricStrip({ analysis }) {
   const { metrics, effort } = analysis
   return (
-    <section className="kpi-grid" aria-label="Project metrics">
+    <section className="kpi-band" aria-label="Project metrics">
       <div className="kpi">
         <div className="kpi-label">Requirements</div>
         <div className="kpi-value">{metrics.total}</div>

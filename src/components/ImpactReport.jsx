@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
 import EffortChart from './EffortChart.jsx'
 
-function Compare({ label, before, after }) {
+function Compare({ label, before, after, delta }) {
   return (
     <div className="cmp-row">
       <span className="cmp-label">{label}</span>
@@ -12,6 +12,7 @@ function Compare({ label, before, after }) {
           →
         </span>
         <span className="cmp-after">{after}</span>
+        {delta ? <span className="cmp-delta">{delta}</span> : null}
       </span>
     </div>
   )
@@ -91,14 +92,33 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
       </div>
 
       <div className="section-body">
-        <div className="cmp-grid">
-          <Compare label="Requirements" before={baselineCount} after={sim.twin.requirements.length} />
-          <Compare label="Dependency links" before={baselineDeps} after={baselineDeps + impact.dependency_count} />
+        <div className="cmp-block">
           <Compare
-            label="Effort (illustrative)"
+            label="Requirements"
+            before={baselineCount}
+            after={sim.twin.requirements.length}
+            delta={`+${sim.twin.requirements.length - baselineCount}`}
+          />
+          <Compare
+            label="Dependency links"
+            before={baselineDeps}
+            after={baselineDeps + impact.dependency_count}
+            delta={`+${impact.dependency_count}`}
+          />
+          <Compare
+            label="Illustrative effort"
             before={`${effort.before.low}–${effort.before.high} h`}
             after={`${effort.after.low}–${effort.after.high} h`}
           />
+          <div className="cmp-callout">
+            <span className="cmp-callout-label">Additional estimated effort</span>
+            <span className="cmp-callout-value mono">
+              +{delta.low}–{delta.high} h
+            </span>
+            <span className="cmp-callout-note">
+              Illustrative range, not a quote. Shared work is counted once.
+            </span>
+          </div>
         </div>
 
         <div className="mini-grid">
@@ -177,27 +197,6 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
               <span className="mini-label">Effort impact</span>
               <span className="pill pill-neutral">illustrative</span>
             </div>
-            <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-end' }}>
-              <div>
-                <div className="kpi-label">Before</div>
-                <div className="mono" style={{ fontSize: 16 }}>
-                  {effort.before.low}–{effort.before.high} h
-                </div>
-              </div>
-              <div>
-                <div className="kpi-label">After</div>
-                <div className="mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--proposed)' }}>
-                  {effort.after.low}–{effort.after.high} h
-                </div>
-              </div>
-              <div>
-                <div className="kpi-label">Additional</div>
-                <div className="mono" style={{ fontSize: 16, color: 'var(--proposed)' }}>
-                  +{delta.low}–{delta.high} h
-                </div>
-              </div>
-            </div>
-
             <EffortChart before={effort.before} after={effort.after} />
             <p className="helper" style={{ marginTop: 6 }}>
               Light bar: hours already in scope. Solid bar: hours this change adds.

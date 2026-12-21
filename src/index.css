@@ -10,6 +10,7 @@
   --text: #172b4d;
   --text-2: #64748b;
   --line: #e2e8f0;
+  --line-strong: #d7dfe9;
   --confirmed: #16a34a;
   --unclear: #d97706;
   --missing: #dc2626;
@@ -1679,4 +1680,447 @@ table.grid tbody tr[data-new="true"] {
   .scope-twin-field .btn {
     width: 100%;
   }
+}
+
+/* ============ Refinement pass: typography, hero, stepper, card variety ============ */
+
+.brand-event-line {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.brand-event-team {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.brand-event {
+  opacity: 0.8;
+}
+
+@media (max-width: 900px) {
+  .brand-event {
+    display: none;
+  }
+}
+
+/* Hero: ~20% shorter, tighter type */
+.hero {
+  padding-top: 18px;
+  padding-bottom: 0;
+}
+
+.hero h1 {
+  font-size: clamp(23px, 2.5vw, 28px);
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  max-width: 44ch;
+}
+
+.hero p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Section labels: present but quiet */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.h-section {
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.section-desc {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.section-head {
+  padding: 18px 22px;
+}
+
+.section-body {
+  padding: 18px 22px 22px;
+}
+
+/* Stepper: compact numbered progress with a connecting line */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.stepper li + li::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 1px;
+  background: var(--line);
+  margin: 0 8px;
+  flex: none;
+}
+
+.stepper li[data-state="done"] + li::before,
+.stepper li[data-state="active"]::before {
+  background: #99f6e4;
+}
+
+.stepper-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface);
+  flex: none;
+}
+
+.stepper li[data-state="done"] .stepper-dot {
+  background: #f0fdfa;
+  border-color: #5eead4;
+  color: #0f766e;
+}
+
+.stepper li[data-state="done"] .stepper-label {
+  color: var(--text-2);
+}
+
+.stepper li[data-state="active"] .stepper-dot {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.stepper li[data-state="active"] .stepper-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stepper-mobile {
+  display: none;
+  margin-top: 12px;
+}
+
+.stepper-mobile-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stepper-mobile-count {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.stepper-mobile-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stepper-mobile-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.stepper-mobile-dot {
+  height: 3px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.stepper-mobile-dot[data-state="done"] {
+  background: #5eead4;
+}
+
+.stepper-mobile-dot[data-state="active"] {
+  background: var(--navy);
+}
+
+@media (max-width: 860px) {
+  .stepper {
+    display: none;
+  }
+  .stepper-mobile {
+    display: block;
+  }
+}
+
+/* Metric band: one surface with dividers instead of five identical cards */
+.kpi-band {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.kpi-band .kpi {
+  border: 0;
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+  box-shadow: none;
+  padding: 13px 18px;
+}
+
+.kpi-band .kpi:first-child {
+  border-left: 0;
+}
+
+@media (max-width: 1080px) {
+  .kpi-band {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kpi-band .kpi:nth-child(3n + 1) {
+    border-left: 0;
+  }
+  .kpi-band .kpi:nth-child(n + 4) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 768px) {
+  .kpi-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi-band .kpi {
+    border-left: 1px solid var(--line);
+    padding: 12px 14px;
+  }
+  .kpi-band .kpi:nth-child(2n + 1) {
+    border-left: 0;
+  }
+  .kpi-band .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 420px) {
+  .kpi-band {
+    grid-template-columns: 1fr;
+  }
+  .kpi-band .kpi {
+    border-left: 0;
+  }
+  .kpi-band .kpi + .kpi {
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* Supporting panels: divider-separated instead of nested cards */
+.mini-grid,
+.mini-grid-2,
+.mini-grid-3 {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.mini-card {
+  border: 0;
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+}
+
+.mini-grid > .mini-card:first-child {
+  border-left: 0;
+}
+
+@media (max-width: 900px) {
+  .mini-grid-3 .mini-card {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .mini-grid-3 .mini-card:first-child {
+    border-top: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .mini-grid .mini-card,
+  .mini-grid-2 .mini-card {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .mini-grid > .mini-card:first-child,
+  .mini-grid-2 > .mini-card:first-child {
+    border-top: 0;
+  }
+}
+
+/* Comparison block: one block, original → updated → difference */
+.cmp-block {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.cmp-block .cmp-row {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 16px;
+  background: transparent;
+}
+
+.cmp-block .cmp-row:first-child {
+  border-top: 0;
+}
+
+.cmp-delta {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.cmp-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  background: #f8fbff;
+  border-top: 1px solid #bfdbfe;
+}
+
+.cmp-callout-label {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.cmp-callout-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--proposed);
+  letter-spacing: -0.01em;
+}
+
+.cmp-callout-note {
+  font-size: 12px;
+  color: var(--text-2);
+  flex: 1 1 220px;
+}
+
+@media (max-width: 420px) {
+  .cmp-block .cmp-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cmp-callout-value {
+    font-size: 20px;
+  }
+}
+
+/* Graph: purpose-built look, stronger arrows, quieter nodes */
+.req-node {
+  box-shadow: none;
+  border-color: var(--line-strong, #d7dfe9);
+  border-left-width: 3px;
+  transition: box-shadow 140ms ease, opacity 140ms ease, border-color 140ms ease;
+}
+
+.req-node:hover {
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.22);
+}
+
+.req-node.selected {
+  box-shadow: 0 0 0 2px var(--teal);
+}
+
+.req-node .req-id {
+  letter-spacing: 0.04em;
+}
+
+.graph-canvas {
+  background: #ffffff;
+}
+
+.react-flow__controls button {
+  width: 34px;
+  height: 34px;
+}
+
+@media (max-width: 640px) {
+  .react-flow__controls button {
+    width: 40px;
+    height: 40px;
+  }
+  .react-flow__controls {
+    box-shadow: var(--shadow);
+  }
+}
+
+/* Micro-interactions */
+.section,
+.scope-twin,
+.kpi-band {
+  transition: box-shadow 180ms ease;
+}
+
+table.grid tbody tr {
+  transition: background 120ms ease;
+}
+
+.btn,
+.chip {
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+/* Space under the progress indicator so the next section never overlaps it */
+.stepper {
+  padding-bottom: 12px;
+}
+
+.stepper-mobile {
+  padding-bottom: 12px;
 }

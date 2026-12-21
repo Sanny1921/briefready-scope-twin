@@ -7,23 +7,40 @@ const STEPS = [
 ]
 
 export default function StepRail({ active = 0 }) {
+  const current = STEPS[Math.min(active, STEPS.length - 1)]
   return (
-    <nav className="wrap" aria-label="How it works">
-      <ol className="rail">
-        {STEPS.map((step, index) => (
-          <li key={step.n} data-done={index <= active}>
-            <span className="rail-num" aria-hidden="true">
-              {step.n}
-            </span>
-            <span>{step.label}</span>
-            {index < STEPS.length - 1 ? (
-              <span className="rail-arrow" aria-hidden="true">
-                →
+    <nav className="wrap" aria-label="Progress through the workflow">
+      <ol className="stepper">
+        {STEPS.map((step, index) => {
+          const state = index < active ? 'done' : index === active ? 'active' : 'upcoming'
+          return (
+            <li key={step.n} data-state={state} aria-current={state === 'active' ? 'step' : undefined}>
+              <span className="stepper-dot" aria-hidden="true">
+                {state === 'done' ? '✓' : step.n}
               </span>
-            ) : null}
-          </li>
-        ))}
+              <span className="stepper-label">{step.label}</span>
+            </li>
+          )
+        })}
       </ol>
+
+      <div className="stepper-mobile" aria-hidden="true">
+        <div className="stepper-mobile-line">
+          <span className="stepper-mobile-count">
+            Step {Math.min(active + 1, STEPS.length)} of {STEPS.length}
+          </span>
+          <span className="stepper-mobile-label">{current.label}</span>
+        </div>
+        <div className="stepper-mobile-dots">
+          {STEPS.map((step, index) => (
+            <span
+              key={step.n}
+              className="stepper-mobile-dot"
+              data-state={index < active ? 'done' : index === active ? 'active' : 'upcoming'}
+            />
+          ))}
+        </div>
+      </div>
     </nav>
   )
 }

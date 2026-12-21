@@ -16,10 +16,8 @@ export default function Header() {
           </div>
         </div>
         <div className="brand-event">
-          <div className="eyebrow">CodeWarriors India 2026</div>
-          <div className="mono" style={{ fontSize: 12 }}>
-            Team POINTLESS.EXE
-          </div>
+          <div className="brand-event-line">CodeWarriors India 2026</div>
+          <div className="brand-event-team">Team POINTLESS.EXE</div>
         </div>
       </div>
     </header>

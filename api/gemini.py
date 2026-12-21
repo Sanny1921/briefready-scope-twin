@@ -137,10 +137,13 @@ def _extract_text(body: Dict[str, Any]) -> str:
     candidates = body.get("candidates") or []
     if not candidates:
         raise ValueError("Gemini returned no candidates")
-    parts = candidates[0].get("content", {}).get("parts", [])
+    candidate = candidates[0]
+    parts = candidate.get("content", {}).get("parts", [])
     text = "".join(part.get("text", "") for part in parts).strip()
     if not text:
         raise ValueError("Gemini returned an empty response")
+    if candidate.get("finishReason") == "MAX_TOKENS" and not text.rstrip().endswith("}"):
+        raise ValueError("Gemini response was cut off by the output limit")
     return text
 
 
@@ -264,7 +267,7 @@ def extract_requirements(brief: str, timeout: float = 22.0) -> List[Dict[str, An
             "temperature": 0.15,
             "responseMimeType": "application/json",
             "responseSchema": RESPONSE_SCHEMA,
-            "maxOutputTokens": 1600,
+            "maxOutputTokens": 4096,
         },
     }
 

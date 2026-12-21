@@ -105,11 +105,11 @@ class ProviderChain(unittest.TestCase):
             self.assertTrue(out['shifted'])
             self.assertEqual(calls, ['key-one', 'key-two'])
             self.assertIn('gemini#1:failed', ' '.join(out['attempts']))
-            # the primary is now cooling down, so the next request skips it
+            # every request walks the whole chain, so the primary is retried
             calls.clear()
             out2 = self.providers.extract('E-commerce website with user authentication.', deadline_seconds=5)
-            self.assertEqual(calls, ['key-two'])
-            self.assertIn('gemini#1:cooling_down', ' '.join(out2['attempts']))
+            self.assertEqual(calls, ['key-one', 'key-two'])
+            self.assertEqual(out2['provider'], 'gemini#2')
         finally:
             self.providers._call_gemini = original
 

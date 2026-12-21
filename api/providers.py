@@ -167,7 +167,7 @@ def _call_groq(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, Any
 # Public entry point
 # ---------------------------------------------------------------------------
 
-def extract(brief: str, timeout: float = 9.0, deadline_seconds: float = 11.0) -> Dict[str, Any]:
+def extract(brief: str, timeout: float = 13.0, deadline_seconds: float = 16.0) -> Dict[str, Any]:
     """Try each provider in order. Raises only when every provider failed.
 
     Returns {"requirements": [...], "provider": "gemini#1", "model": "...",

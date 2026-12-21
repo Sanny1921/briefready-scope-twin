@@ -79,17 +79,25 @@ export default function App() {
       setAnalysis(fast)
       setAnalysing(false)
 
-      // Second pass may use the model. If it answers, upgrade quietly.
-      api
-        .analyse(text)
-        .then((upgraded) => {
-          if (analyseToken.current !== token) return
-          if (upgraded.engine && upgraded.engine.ai) {
-            setAnalysis(upgraded)
-            setNotice(`Requirements were re-read with ${upgraded.engine.label}.`)
-          }
-        })
-        .catch(() => {})
+      // Second pass may use the model. If it answers, upgrade quietly. A free
+      // tier key can rate limit one attempt and allow the next, so try twice.
+      const upgrade = (attempt) => {
+        api
+          .analyse(text)
+          .then((upgraded) => {
+            if (analyseToken.current !== token) return
+            if (upgraded.engine && upgraded.engine.ai) {
+              setAnalysis(upgraded)
+              setNotice(`Requirements were re-read with ${upgraded.engine.label}.`)
+              return
+            }
+            if (attempt < 2) setTimeout(() => upgrade(attempt + 1), 4000)
+          })
+          .catch(() => {
+            if (attempt < 2) setTimeout(() => upgrade(attempt + 1), 4000)
+          })
+      }
+      upgrade(1)
     } catch (error) {
       setAnalyseError(error.message)
       setAnalysing(false)

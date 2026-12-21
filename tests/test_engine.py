@@ -113,6 +113,17 @@ class ProviderChain(unittest.TestCase):
         finally:
             self.providers._call_gemini = original
 
+    def test_light_models_come_first(self):
+        ordered = self.providers._light_first([
+            'gemini-3-flash-preview',
+            'gemini-2.5-flash-lite',
+            'gemini-flash-latest',
+            'gemini-2.0-flash-lite',
+        ])
+        self.assertEqual(ordered[0], 'gemini-2.5-flash-lite')
+        self.assertEqual(ordered[1], 'gemini-2.0-flash-lite')
+        self.assertEqual(ordered[2], 'gemini-3-flash-preview')
+
     def test_skips_unset_keys(self):
         os.environ.pop('GROQ_API_KEY', None)
         self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1', 'gemini#2'])

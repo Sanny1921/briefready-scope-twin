@@ -86,10 +86,34 @@ def _log(message: str) -> None:
 # Provider calls
 # ---------------------------------------------------------------------------
 
+LITE_MODELS = [
+    "gemini-2.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-2.0-flash-lite",
+]
+BIG_MODELS = [
+    "gemini-3-flash-preview",
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+]
+
+
+def _light_first(names: List[str]) -> List[str]:
+    """Lite class models first: they are cheaper on the free quota and this is
+    a light extraction job. Anything non-lite only runs if the lite ones fail."""
+    lite = [name for name in names if "lite" in name.lower()]
+    rest = [name for name in names if "lite" not in name.lower()]
+    return lite + rest
+
+
 def _call_gemini(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, Any]], str]:
-    models = gemini.discover_models(key) or list(gemini.MODEL_CANDIDATES)
-    models = models[:2] + [m for m in gemini.MODEL_CANDIDATES if m not in models[:2]]
-    models = models[:3]
+    discovered = gemini.discover_models(key)
+    ordered = _light_first(discovered)
+    for candidate in LITE_MODELS + BIG_MODELS:
+        if candidate not in ordered:
+            ordered.append(candidate)
+    models = ordered[:4]
 
     prompt = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES)) + "\n\nBRIEF:\n" + brief.strip()
     payload = {

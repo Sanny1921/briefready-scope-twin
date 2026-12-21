@@ -26,7 +26,7 @@ MODEL_CANDIDATES = [
     "gemini-2.0-flash",
     "gemini-2.5-flash",
 ]
-_PREFERRED = ("3-flash", "flash-latest", "2.5-flash", "2.0-flash", "flash")
+_PREFERRED = ("flash-lite", "lite", "flash-latest", "2.5-flash", "2.0-flash", "flash")
 _SKIP = ("image", "tts", "audio", "embedding", "veo", "imagen", "thinking", "live")
 _working_model: Optional[str] = None
 _last_error: Optional[str] = None

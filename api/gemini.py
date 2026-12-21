@@ -20,13 +20,13 @@ import engine  # noqa: E402
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 MODEL_CANDIDATES = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3-flash-preview",
     "gemini-flash-latest",
-    "gemini-1.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash",
 ]
-_PREFERRED = ("2.5-flash", "2.0-flash", "flash-latest", "2.5-flash-lite", "flash")
+_PREFERRED = ("3-flash", "flash-latest", "2.5-flash", "2.0-flash", "flash")
 _SKIP = ("image", "tts", "audio", "embedding", "veo", "imagen", "thinking", "live")
 _working_model: Optional[str] = None
 _last_error: Optional[str] = None

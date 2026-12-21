@@ -63,7 +63,7 @@ def route(request, action: str) -> None:
 
         body = read_json(request)
         if action == "analyze":
-            send_json(request, 200, service.analyse_brief(body.get("brief", "")))
+            send_json(request, 200, service.analyse_brief(body.get("brief", ""), allow_llm=not body.get("fast")))
             return
         if action == "simulate":
             send_json(request, 200, service.simulate_change(body.get("project") or {}, body.get("change", "")))

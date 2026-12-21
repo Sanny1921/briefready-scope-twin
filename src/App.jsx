@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import StepRail from './components/StepRail.jsx'
@@ -63,18 +63,35 @@ export default function App() {
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState(null)
 
+  const analyseToken = useRef(0)
+
   const runAnalyse = useCallback(async (text) => {
+    const token = analyseToken.current + 1
+    analyseToken.current = token
     setAnalysing(true)
     setAnalyseError(null)
     setSim(null)
     setApplied(null)
     setNotice(null)
     try {
-      const result = await api.analyse(text)
-      setAnalysis(result)
+      // First pass is instant: the deterministic engine answers in milliseconds.
+      const fast = await api.analyse(text, { fast: true })
+      setAnalysis(fast)
+      setAnalysing(false)
+
+      // Second pass may use the model. If it answers, upgrade quietly.
+      api
+        .analyse(text)
+        .then((upgraded) => {
+          if (analyseToken.current !== token) return
+          if (upgraded.engine && upgraded.engine.name === 'gemini') {
+            setAnalysis(upgraded)
+            setNotice('Requirements were re-read with Gemini extraction.')
+          }
+        })
+        .catch(() => {})
     } catch (error) {
       setAnalyseError(error.message)
-    } finally {
       setAnalysing(false)
     }
   }, [])

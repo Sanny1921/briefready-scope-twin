@@ -56,14 +56,14 @@ def _extract(brief: str, allow_llm: bool = True):
     )
 
 
-def analyse_brief(brief: str) -> Dict[str, Any]:
+def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:
     brief = " ".join(str(brief or "").split())
     if len(brief) < 12:
         raise ValueError("The brief is too short to analyse. Paste at least one sentence.")
     if len(brief) > MAX_BRIEF_CHARS:
         brief = brief[:MAX_BRIEF_CHARS]
 
-    requirements, info = _extract(brief)
+    requirements, info = _extract(brief, allow_llm=allow_llm)
     result = engine.analyse(brief, requirements, info["name"])
     result["engine"] = info
     return result

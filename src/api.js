@@ -30,7 +30,7 @@ async function post(path, body) {
 }
 
 export const api = {
-  analyse: (brief) => post('/api/analyze', { brief }),
+  analyse: (brief, options = {}) => post('/api/analyze', { brief, fast: Boolean(options.fast) }),
   simulate: (project, change) => post('/api/simulate', { project, change }),
   apply: (twin) => post('/api/apply', { twin }),
   health: async () => {

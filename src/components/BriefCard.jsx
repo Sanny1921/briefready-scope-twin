@@ -45,7 +45,9 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         </div>
       ) : null}
 
-      {engine ? <div className="mt-3 text-[11.5px] leading-relaxed text-[var(--muted)]">{engine.detail}</div> : null}
+      {engine && (!stage || stage.done) ? (
+        <div className="mt-3 text-[11.5px] leading-relaxed text-[var(--muted)]">{engine.detail}</div>
+      ) : null}
     </div>
   )
 }

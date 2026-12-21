@@ -136,6 +136,5 @@ def health() -> Dict[str, Any]:
         "ai_provider_count": len(chain),
         "gemini_key_present": bool(gemini.api_key()) or any(p["provider"].startswith("gemini") for p in chain),
         "last_extraction": dict(providers.LAST),
-        "failover_test_switch_on": providers.failover_test_enabled(),
         "example": example(),
     }

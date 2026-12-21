@@ -104,7 +104,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
     <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
         <div>
-          <div className="eyebrow">Step 3 · Dependency studio</div>
+          <div className="eyebrow">Step 3 · See what needs what</div>
           <h2 className="h-section mt-1">What needs what</h2>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)]">
@@ -123,7 +123,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
         </div>
       </div>
 
-      <div style={{ height: 460 }} className="bg-[rgba(8,11,18,0.5)]">
+      <div style={{ height: 'min(460px, 62vh)' }} className="bg-[rgba(8,11,18,0.5)]">
         <ReactFlow
           nodes={nodes}
           edges={edges}

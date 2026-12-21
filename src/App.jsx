@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
+import StepRail from './components/StepRail.jsx'
 import BriefCard from './components/BriefCard.jsx'
 import MetricStrip from './components/MetricStrip.jsx'
 import RequirementExplorer from './components/RequirementExplorer.jsx'
@@ -144,6 +145,7 @@ export default function App() {
     <div className="min-h-screen">
       <Header />
       <Hero />
+      <StepRail active={applied ? 4 : sim ? 3 : analysis ? 1 : 0} />
 
       <main className="wrap space-y-4 pb-6">
         <BriefCard

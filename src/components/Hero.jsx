@@ -1,23 +1,15 @@
 export default function Hero() {
   return (
-    <section className="wrap pt-12 pb-7">
-      <div className="eyebrow">Requirement intelligence · dependency graph · isolated what-if</div>
-      <h1 className="h-display mt-3 max-w-3xl">
-        A vague brief is a promise you cannot test.
-        <span className="text-[var(--accent)]"> Scope Twin</span> shows what a change really costs.
+    <section className="wrap pt-7 pb-5">
+      <h1 className="max-w-3xl text-[clamp(24px,3.1vw,36px)] font-bold leading-[1.12] tracking-[-0.02em]">
+        Turn a vague brief into a testable scope, then simulate any change before you commit.
       </h1>
-      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[var(--muted)]">
-        Paste a project brief. BriefReady turns it into requirements marked Confirmed, Unclear or Missing, links
-        them into a dependency graph, and simulates a new requirement in an isolated copy. The original brief is
-        never modified until you apply the change.
+      <p className="mt-2.5 max-w-2xl text-[13.5px] leading-relaxed text-[var(--muted)]">
+        Paste a brief. BriefReady marks every requirement <span className="text-emerald-300">Confirmed</span>,{' '}
+        <span className="text-amber-300">Unclear</span> or <span className="text-red-300">Missing</span>, links them
+        into a dependency graph, and shows what one new requirement really affects. The original brief stays untouched
+        until you apply.
       </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {['Evidence on every requirement', 'Deterministic impact engine', 'Baseline always recoverable'].map((item) => (
-          <span key={item} className="pill pill-neutral">
-            {item}
-          </span>
-        ))}
-      </div>
     </section>
   )
 }

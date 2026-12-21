@@ -3,7 +3,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
     <div className="panel p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="eyebrow">Step 1 · The brief</div>
+          <div className="eyebrow">Step 1 · Paste the brief</div>
           <h2 className="h-section mt-1">What the client actually wrote</h2>
         </div>
         {engine ? (

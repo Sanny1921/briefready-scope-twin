@@ -3,7 +3,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, basel
     <div className="panel p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="eyebrow">Step 4 · Scope Twin</div>
+          <div className="eyebrow">Step 4 · Add one requirement</div>
           <h2 className="h-section mt-1">Add one requirement. See what it drags in.</h2>
         </div>
         <span className="pill pill-neutral" title="The simulation runs on an isolated copy of the project.">

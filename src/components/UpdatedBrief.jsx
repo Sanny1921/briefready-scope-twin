@@ -84,7 +84,7 @@ export default function UpdatedBrief({ applied }) {
     <div className="panel p-5 sm:p-6 fade-in">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="eyebrow">Updated brief</div>
+          <div className="eyebrow">Step 5 · Updated brief</div>
           <h2 className="h-section mt-1">Ready for the client conversation</h2>
           <div className="mt-1 text-[11.5px] text-[var(--muted)]">
             Effort, illustrative: <span className="mono text-orange-300">{brief.effort.low}–{brief.effort.high} h</span> ·

@@ -26,7 +26,7 @@ export default function RequirementExplorer({ requirements, affectedIds = [], ne
     <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
         <div>
-          <div className="eyebrow">Step 2 · Requirement intelligence</div>
+          <div className="eyebrow">Step 2 · Check the requirements</div>
           <h2 className="h-section mt-1">Every requirement, with its evidence</h2>
         </div>
         <div className="flex flex-wrap gap-1.5">

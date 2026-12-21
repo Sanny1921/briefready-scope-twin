@@ -29,10 +29,10 @@ export default function EffortChart({ before, after }) {
           <XAxis dataKey="name" tick={{ fill: '#93a1b5', fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis domain={[0, max]} hide />
           <Tooltip content={<Tip />} cursor={{ fill: 'rgba(148,163,184,0.06)' }} />
-          <Bar dataKey="low" stackId="range" fill="transparent" isAnimationActive={false} />
+          <Bar dataKey="low" stackId="range" fill="rgba(148,163,184,0.18)" isAnimationActive={false} />
           <Bar dataKey="span" stackId="range" radius={[6, 6, 0, 0]} isAnimationActive={false}>
             {data.map((entry) => (
-              <Cell key={entry.name} fill={entry.name === 'After' ? '#fb923c' : 'rgba(148,163,184,0.45)'} />
+              <Cell key={entry.name} fill={entry.name === 'After' ? '#fb923c' : 'rgba(148,163,184,0.55)'} />
             ))}
           </Bar>
         </BarChart>

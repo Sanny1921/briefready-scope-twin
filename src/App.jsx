@@ -219,7 +219,14 @@ export default function App() {
           </div>
         ) : null}
 
-        {sim ? <ImpactReport sim={sim} applied={Boolean(applied)} applying={applying} onApply={apply} onDiscard={discard} /> : null}
+        {sim ? <ImpactReport
+          sim={sim}
+          applied={Boolean(applied)}
+          applying={applying}
+          onApply={apply}
+          onDiscard={discard}
+          baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+        /> : null}
 
         {applied ? <UpdatedBrief applied={applied} /> : null}
       </main>

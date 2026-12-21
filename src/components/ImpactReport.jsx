@@ -15,7 +15,20 @@ function MiniCard({ label, value, sub, children }) {
   )
 }
 
-export default function ImpactReport({ sim, applied, applying, onApply, onDiscard }) {
+function Compare({ label, before, after }) {
+  return (
+    <div className="panel-flat flex items-center justify-between gap-3 px-4 py-3">
+      <div className="text-[10.5px] uppercase tracking-[0.13em] text-[var(--muted)]">{label}</div>
+      <div className="flex items-baseline gap-2">
+        <span className="mono text-[13px] text-[var(--muted)]">{before}</span>
+        <span className="text-[11px] text-[var(--muted)]">→</span>
+        <span className="mono text-[15px] font-semibold text-orange-300">{after}</span>
+      </div>
+    </div>
+  )
+}
+
+export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0 }) {
   const impact = sim.impact
   const titles = useMemo(() => {
     const map = {}
@@ -25,6 +38,8 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
     return map
   }, [sim])
 
+  const newCount = sim.twin.requirements.filter((req) => String(req.id).startsWith('N')).length
+  const baselineCount = sim.twin.requirements.length - newCount
   const requested = impact.requested_requirement
   const proposed = impact.proposed_requirements
   const affected = impact.existing_affected
@@ -50,7 +65,17 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        <Compare label="Requirements" before={baselineCount} after={sim.twin.requirements.length} />
+        <Compare label="Dependency links" before={baselineDeps} after={baselineDeps + impact.dependency_count} />
+        <Compare
+          label="Effort (illustrative)"
+          before={`${effort.before.low}–${effort.before.high} h`}
+          after={`${effort.after.low}–${effort.after.high} h`}
+        />
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MiniCard label="Requested requirement" sub={requested ? requested.category : ''}>
           <div className="text-[13.5px] font-semibold leading-snug">{requested ? requested.title : '—'}</div>
           {requested ? (

@@ -23,8 +23,11 @@ MODEL_CANDIDATES = [
     "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
     "gemini-1.5-flash",
 ]
+_PREFERRED = ("2.5-flash", "2.0-flash", "flash-latest", "2.5-flash-lite", "flash")
+_SKIP = ("image", "tts", "audio", "embedding", "veo", "imagen", "thinking", "live")
 _working_model: Optional[str] = None
 _last_error: Optional[str] = None
 
@@ -78,6 +81,44 @@ def last_error() -> Optional[str]:
 
 def current_model() -> Optional[str]:
     return _working_model
+
+
+def _get(url: str, timeout: float) -> Dict[str, Any]:
+    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def discover_models(key: str, timeout: float = 8.0) -> List[str]:
+    """Ask the API which models this key can actually use, newest flash first.
+
+    Google retires model names for new users, so a hardcoded list rots. This
+    keeps the app working with whatever the key is entitled to.
+    """
+    try:
+        body = _get("%s?key=%s&pageSize=100" % (API_ROOT, key), timeout)
+    except Exception:  # noqa: BLE001 - fall back to the static list
+        return []
+
+    names: List[str] = []
+    for model in body.get("models", []):
+        methods = model.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        name = str(model.get("name", "")).split("/")[-1]
+        lowered = name.lower()
+        if not lowered.startswith("gemini") or any(word in lowered for word in _SKIP):
+            continue
+        names.append(name)
+
+    def rank(name: str) -> int:
+        lowered = name.lower()
+        for index, token in enumerate(_PREFERRED):
+            if token in lowered:
+                return index
+        return len(_PREFERRED)
+
+    return sorted(names, key=rank)
 
 
 def _post(url: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
@@ -227,7 +268,14 @@ def extract_requirements(brief: str, timeout: float = 12.0) -> List[Dict[str, An
         },
     }
 
-    models = [_working_model] if _working_model else list(MODEL_CANDIDATES)
+    models: List[str] = []
+    if _working_model:
+        models = [_working_model]
+    else:
+        models = discover_models(key) or list(MODEL_CANDIDATES)
+        for fallback in MODEL_CANDIDATES:
+            if fallback not in models:
+                models.append(fallback)
     errors: List[str] = []
     for model in models:
         url = "%s/%s:generateContent?key=%s" % (API_ROOT, model, key)

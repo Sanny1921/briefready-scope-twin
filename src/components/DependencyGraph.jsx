@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType, Position } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
@@ -25,7 +25,7 @@ function ReqNode({ data }) {
 
 const nodeTypes = { req: ReqNode }
 
-function layout(nodes, edges) {
+function layout(nodes, edges, compact = false) {
   const dependsOn = new Map(nodes.map((node) => [node.id, []]))
   edges.forEach((edge) => {
     if (dependsOn.has(edge.from)) dependsOn.get(edge.from).push(edge.to)
@@ -53,7 +53,7 @@ function layout(nodes, edges) {
     return {
       id: node.id,
       type: 'req',
-      position: { x: column * X_GAP, y: row * Y_GAP },
+      position: compact ? { x: row * 22, y: column * 128 } : { x: column * X_GAP, y: row * Y_GAP },
       data: node,
       draggable: true,
     }
@@ -62,6 +62,18 @@ function layout(nodes, edges) {
 }
 
 export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }) {
+  const [compact, setCompact] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth < 640))
+  const flowRef = useRef(null)
+
+  useEffect(() => {
+    const onResize = () => {
+      setCompact(window.innerWidth < 640)
+      if (flowRef.current) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
@@ -74,8 +86,9 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
           proposed: node.proposed || added.has(node.id),
         })),
         graph.edges,
+        compact,
       ),
-    [graph, affected, added],
+    [graph, affected, added, compact],
   )
 
   const edges = useMemo(
@@ -133,6 +146,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [] }
           fitView
           fitViewOptions={{ padding: 0.08 }}
           onInit={(instance) => {
+            flowRef.current = instance
             // The nodes are measured after the first paint, so fit once more
             // afterwards or the graph can sit clipped at the top edge.
             setTimeout(() => instance.fitView({ padding: 0.08 }), 60)

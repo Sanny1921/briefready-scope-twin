@@ -10,7 +10,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         </div>
         {engine ? (
           <span className={`pill ${engine.ai ? 'pill-confirmed' : 'pill-neutral'}`} title={engine.detail}>
-            {engine.ai ? `${engine.label}${engine.model ? ` · ${engine.model}` : ''}` : engine.fast ? 'Rules pass · asking the model…' : 'Rules engine'}
+            {engine.ai ? 'AI extraction' : engine.fast ? 'Rules pass · asking the model…' : 'Rule-based extraction'}
           </span>
         ) : null}
       </div>

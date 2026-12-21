@@ -25,9 +25,11 @@ def _short(text: str, limit: int = 160) -> str:
 
 
 def _engine_info(name: str, detail: str, model: Optional[str] = None, provider: Optional[str] = None) -> Dict[str, Any]:
+    # Provider and model stay on the object for /api/health and the logs, but
+    # never reach the interface: Sunny does not want model names shown to users.
     label = "Rule-based extraction"
     if name == "ai":
-        label = "Groq extraction" if (provider or "").startswith("groq") else "Gemini extraction"
+        label = "AI extraction"
     return {
         "name": name,
         "ai": name == "ai",
@@ -44,13 +46,15 @@ def _extract(brief: str, allow_llm: bool = True):
         try:
             result = providers.extract(brief)
             served = result["provider"]
-            detail = "%s (%s) extracted the requirements and their ambiguity. Dependencies, effort and risk were computed by the Python engine." % (
-                "Groq" if (served or "").startswith("groq") else "Gemini",
-                result["model"] or served,
+            detail = (
+                "The AI read the brief and marked each requirement Confirmed, Unclear or Missing. "
+                "Dependencies, effort and risk were computed by the Python engine."
             )
             if result.get("shifted"):
-                detail += " Served by %s after an earlier provider in the chain was rate limited or unavailable." % served
-            return result["requirements"], _engine_info("ai", detail, result["model"], served)
+                detail += " The first provider in the chain was unavailable, so the next one answered."
+            info = _engine_info("ai", detail, result["model"], served)
+            info["shifted"] = bool(result.get("shifted"))
+            return result["requirements"], info
         except Exception as error:  # noqa: BLE001 - fall back, never break the demo
             return extract_rules.detect_requirements(brief), _engine_info(
                 "rules",
@@ -58,7 +62,7 @@ def _extract(brief: str, allow_llm: bool = True):
                 % _short(error),
             )
     detail = (
-        "Rules pass: the deterministic extractor read the brief in milliseconds. Asking the model to re-read it now."
+        "Rules pass: the deterministic extractor read the brief in milliseconds. Asking the AI to re-read it now."
         if allow_llm
         else "Rules pass: the deterministic extractor read the brief in milliseconds. The model pass follows."
     )
@@ -98,7 +102,7 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
         name = "ai" if info.get("ai") else "rules"
         info.setdefault("name", name)
         info.setdefault("ai", name == "ai")
-        info.setdefault("label", "Gemini extraction" if name == "ai" else "Rule-based extraction")
+        info.setdefault("label", "AI extraction" if name == "ai" else "Rule-based extraction")
         info.setdefault("detail", "Dependencies, effort and risk were computed by the Python engine.")
         result = engine.analyse(brief, requirements, name)
         result["engine"] = info

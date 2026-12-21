@@ -63,7 +63,6 @@ export default function App() {
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState(null)
   const [stage, setStage] = useState(null)
-  const firstModel = useRef(null)
 
   const analyseToken = useRef(0)
 
@@ -88,15 +87,15 @@ export default function App() {
       setAnalysing(false)
 
       // Step 2 (real request): the provider chain. Step 3 (real request): the
-      // engine over whatever the model returned. The status line reports each
-      // one, with the model that actually answered.
+      // engine over whatever the AI returned. The status line reports each one
+      // as it happens. Model names stay in the logs and /api/health, never in
+      // the interface.
       const ask = async (attempt) => {
         if (!alive()) return
         const asking = Date.now()
         setStage({
           key: 'model',
-          label: firstModel.current ? `Asking the model (trying ${firstModel.current})` : 'Asking the model',
-          detail: 'light models first across both keys',
+          label: 'Asking the model',
           startedAt: asking,
         })
 
@@ -126,12 +125,11 @@ export default function App() {
           return
         }
 
-        const model = ai.engine.model || ai.engine.provider || 'the model'
-        const shifted = Boolean(ai.engine.detail && ai.engine.detail.indexOf('Served by') >= 0)
+        const shifted = Boolean(ai.engine.shifted)
         setStage({
           key: 'engine',
-          label: `${model} answered · computing dependencies and effort`,
-          detail: shifted ? `provider shifted to ${ai.engine.provider}` : null,
+          label: 'The AI answered · computing dependencies and effort',
+          detail: shifted ? 'the next provider in the chain answered' : null,
           startedAt: Date.now(),
         })
 
@@ -142,7 +140,7 @@ export default function App() {
         setStage({
           key: 'done',
           label: `Done in ${seconds} s`,
-          detail: `${model} read the brief; the Python engine computed the graph`,
+          detail: 'the AI read the brief; the Python engine computed the graph',
           startedAt,
           endedAt: Date.now(),
           done: true,
@@ -164,20 +162,6 @@ export default function App() {
         tone: 'warn',
       })
     }
-  }, [])
-
-  // The first model the chain will try, so the status line can name it while
-  // the request is still open. Display only: the real answer comes back on the
-  // response and that is what gets shown when it differs.
-  useEffect(() => {
-    api
-      .plan()
-      .then((data) => {
-        const first = (data.plan || [])[0] || ''
-        const model = first.split('/')[1]
-        if (model) firstModel.current = model
-      })
-      .catch(() => {})
   }, [])
 
   useEffect(() => {

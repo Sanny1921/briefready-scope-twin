@@ -53,7 +53,7 @@ function layout(nodes, edges, compact = false) {
     return {
       id: node.id,
       type: 'req',
-      position: compact ? { x: row * 22, y: column * 128 } : { x: column * X_GAP, y: row * Y_GAP },
+      position: compact ? { x: row * 16, y: column * 150 + row * 78 } : { x: column * X_GAP, y: row * Y_GAP },
       data: node,
       draggable: true,
     }

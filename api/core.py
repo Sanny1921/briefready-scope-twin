@@ -50,14 +50,19 @@ def read_json(request) -> dict:
     return data
 
 
-ACTIONS = ("health", "example", "analyze", "simulate", "apply")
+ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply")
 
 
 def route(request, action: str) -> None:
     """Handle one request for the given action, whatever the HTTP method."""
     try:
-        if action in ("health", "example"):
-            payload = service.health() if action == "health" else service.example()
+        if action in ("health", "example", "models"):
+            if action == "health":
+                payload = service.health()
+            elif action == "example":
+                payload = service.example()
+            else:
+                payload = service.model_catalogue()
             send_json(request, 200, payload)
             return
 

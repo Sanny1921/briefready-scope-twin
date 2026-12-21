@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -99,21 +100,42 @@ BIG_MODELS = [
 ]
 
 
+def _version_key(name: str):
+    match = re.search(r"gemini-(\d+)(?:\.(\d+))?", name)
+    if not match:
+        return (0, 0)
+    return (int(match.group(1)), int(match.group(2) or 0))
+
+
+def order_models(names: List[str]) -> List[str]:
+    """Lightest first, across versions.
+
+    Every model version has its own free allowance, so the walk spreads across
+    them: a lite model of an older version runs before a big model of a newer
+    one. Within each group the newest version is tried first.
+    """
+    lite = sorted([n for n in names if "lite" in n.lower()], key=_version_key, reverse=True)
+    big = sorted([n for n in names if "lite" not in n.lower()], key=_version_key, reverse=True)
+    return lite + big
+
+
 def _light_first(names: List[str]) -> List[str]:
-    """Lite class models first: they are cheaper on the free quota and this is
-    a light extraction job. Anything non-lite only runs if the lite ones fail."""
-    lite = [name for name in names if "lite" in name.lower()]
-    rest = [name for name in names if "lite" not in name.lower()]
-    return lite + rest
+    """Kept for callers that only need the lite/big split."""
+    return order_models(names)
+
+
+def models_for(key: str) -> List[str]:
+    """The models this key can actually call, in the order the chain would use."""
+    discovered = gemini.discover_models(key)
+    if discovered:
+        return order_models(discovered)
+    return LITE_MODELS + BIG_MODELS
 
 
 def _call_gemini(brief: str, key: str, timeout: float) -> Tuple[List[Dict[str, Any]], str]:
-    discovered = gemini.discover_models(key)
-    ordered = _light_first(discovered)
-    for candidate in LITE_MODELS + BIG_MODELS:
-        if candidate not in ordered:
-            ordered.append(candidate)
-    models = ordered[:4]
+    # Only models this key can actually call are attempted: a name the key has
+    # no access to is never counted as a provider failure.
+    models = models_for(key)[:4]
 
     prompt = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES)) + "\n\nBRIEF:\n" + brief.strip()
     payload = {

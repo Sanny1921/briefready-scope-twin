@@ -124,6 +124,22 @@ class ProviderChain(unittest.TestCase):
         self.assertEqual(ordered[1], 'gemini-2.0-flash-lite')
         self.assertEqual(ordered[2], 'gemini-3-flash-preview')
 
+    def test_light_first_across_versions(self):
+        ordered = self.providers.order_models([
+            'gemini-3-flash-preview',
+            'gemini-2.5-flash-lite',
+            'gemini-flash-lite-latest',
+            'gemini-2.0-flash',
+            'gemini-3.1-flash-lite-preview',
+        ])
+        self.assertEqual(ordered, [
+            'gemini-3.1-flash-lite-preview',
+            'gemini-2.5-flash-lite',
+            'gemini-flash-lite-latest',
+            'gemini-3-flash-preview',
+            'gemini-2.0-flash',
+        ])
+
     def test_skips_unset_keys(self):
         os.environ.pop('GROQ_API_KEY', None)
         self.assertEqual([p['id'] for p in self.providers.providers()], ['gemini#1', 'gemini#2'])

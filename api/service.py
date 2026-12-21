@@ -128,6 +128,22 @@ def example() -> Dict[str, Any]:
     return {"brief": EXAMPLE_BRIEF, "change": EXAMPLE_CHANGE}
 
 
+def model_catalogue() -> Dict[str, Any]:
+    """What each configured key can call, in the order the chain would use it."""
+    catalogue = []
+    for provider in providers.providers():
+        entry = {"provider": provider["id"], "models": []}
+        if provider["kind"] == "gemini":
+            try:
+                entry["models"] = providers.models_for(provider["key"])
+            except Exception as error:  # noqa: BLE001
+                entry["error"] = _short(error)
+        else:
+            entry["models"] = ["groq:" + m for m in providers.GROQ_MODELS]
+        catalogue.append(entry)
+    return {"providers": catalogue}
+
+
 def health() -> Dict[str, Any]:
     chain = providers.describe()
     return {

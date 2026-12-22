@@ -183,8 +183,12 @@ function Overview({ analysis, onSelect }) {
 function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, onOpenReport, onOpenBrief }) {
   const [confirming, setConfirming] = useState(false)
   const impact = sim.impact
-  const newCount = sim.twin.requirements.filter((req) => String(req.id).startsWith('N')).length
-  const baselineCount = sim.twin.requirements.length - newCount
+  // The baseline is the project as it stands now; counting N-prefixed ids
+  // would go wrong once an applied change has put those ids in the baseline.
+  const baselineCount = analysis.metrics.total
+  const afterCount = sim.twin.requirements.length
+  const newCount = Math.max(0, afterCount - baselineCount)
+  const nothingNew = !impact.requested_requirement && impact.proposed_requirements.length === 0
   const effort = impact.effort
 
   return (
@@ -201,7 +205,7 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
         <Compare
           label="Requirements"
           before={baselineCount}
-          after={sim.twin.requirements.length}
+          after={afterCount}
           delta={`+${newCount}`}
         />
         <Compare
@@ -217,6 +221,24 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
           delta={`+${effort.delta.low}–${effort.delta.high} h`}
         />
       </div>
+
+      {impact.duplicates && impact.duplicates.length ? (
+        <div className="s-sec">
+          <div className="s-sec-label">Already in the brief · {impact.duplicates.length}</div>
+          {impact.duplicates.map((dup) => (
+            <div className="s-dep" key={`${dup.existing_id}-${dup.title}`} style={{ fontSize: 12.5 }}>
+              <span className="id">{dup.existing_id}</span>
+              <span>
+                {dup.title}
+                <em style={{ fontStyle: 'normal', color: 'var(--text-3)' }}> — already in the brief</em>
+              </span>
+            </div>
+          ))}
+          <div className="s-empty" style={{ marginTop: 6 }}>
+            Not added again. This change is already part of the project.
+          </div>
+        </div>
+      ) : null}
 
       <div className="s-sec">
         <div className="s-sec-label">Requested requirement</div>
@@ -347,9 +369,9 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
             type="button"
             className="s-btn s-btn-primary"
             onClick={() => setConfirming(true)}
-            disabled={applying || confirming}
+            disabled={applying || confirming || nothingNew}
           >
-            {applying ? 'Applying…' : 'Apply to project'}
+            {applying ? 'Applying…' : nothingNew ? 'Nothing to apply' : 'Apply to project'}
           </button>
         ) : null}
         <button type="button" className="s-btn s-btn-ghost" onClick={onOpenReport}>

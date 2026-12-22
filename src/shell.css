@@ -1851,3 +1851,18 @@ textarea:focus {
     justify-content: center;
   }
 }
+
+.s-foot-prev {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+  margin-top: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+
+.s-foot-prev .mono {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--text-2);
+}

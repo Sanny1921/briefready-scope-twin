@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 CATEGORIES = [
@@ -601,6 +602,12 @@ def _project_title(brief: str) -> str:
 # Scope Twin simulation
 # ---------------------------------------------------------------------------
 
+def _norm_title(title: str) -> str:
+    """A title reduced to what makes two requirements the same one."""
+    cleaned = re.sub(r"[^a-z0-9 ]+", " ", (title or "").lower())
+    return " ".join(cleaned.split())
+
+
 def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[Dict[str, Any]], engine_name: str) -> Dict[str, Any]:
     """Simulate adding a requirement. The baseline project is never modified."""
     baseline = json.loads(json.dumps(project))
@@ -608,14 +615,31 @@ def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[D
     existing_ids = {r["id"] for r in requirements}
     next_index = len(requirements) + 1
 
+    # A requirement that is already in the baseline is not added again: the
+    # same change simulated twice must not double the project.
+    by_title: Dict[str, Dict[str, Any]] = {_norm_title(r["title"]): r for r in requirements}
+    duplicates: List[Dict[str, str]] = []
+
     added: List[Dict[str, Any]] = []
     requested_index = 0
     for item in extracted_change:
+        title = item.get("title", "New requirement")
+        key = _norm_title(title)
+        if key and key in by_title:
+            existing = by_title[key]
+            duplicates.append(
+                {
+                    "title": title,
+                    "existing_id": existing["id"],
+                    "existing_title": existing["title"],
+                }
+            )
+            continue
         rid = "N%d" % next_index
         next_index += 1
         req = make_requirement(
             rid=rid,
-            title=item.get("title", "New requirement"),
+            title=title,
             category=item.get("category", "Other"),
             status=item.get("status", "unclear"),
             confidence=item.get("confidence", 0.6),
@@ -625,14 +649,17 @@ def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[D
             proposed=requested_index > 0,
         )
         requested_index += 1
+        by_title[key] = req
         added.append(req)
         requirements.append(req)
 
     # Deterministic dependency inference over the twin, then keep only the
     # edges that involve a new requirement. Proposed downstream requirements
     # hang off the requested requirement rather than the whole baseline.
-    apply_dependencies(requirements)
+    # With nothing added (every proposal was already in the brief) the links
+    # stay exactly as the baseline has them, so a no-op apply is a no-op.
     if added:
+        apply_dependencies(requirements)
         requested_id = added[0]["id"]
         for req in added[1:]:
             req["depends_on"] = [requested_id]
@@ -728,6 +755,7 @@ def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[D
         "impact": {
             "requested_requirement": added[0] if added else None,
             "proposed_requirements": added[1:],
+            "duplicates": duplicates,
             "dependencies_added": new_edges,
             "dependency_count": len(new_edges),
             "existing_affected": [by_id[rid] for rid in affected_ids if rid in by_id],
@@ -758,7 +786,13 @@ def _id_sort_key(rid: str) -> Tuple[str, int]:
 
 def updated_brief(twin: Dict[str, Any]) -> Dict[str, Any]:
     requirements = twin["requirements"]
-    edges = infer_dependencies(requirements)
+    # Keep the links the judge just approved: the twin carries its own
+    # depends_on, so the applied brief matches the report rather than
+    # recomputing a different set behind their back.
+    if any(r.get("depends_on") for r in requirements):
+        edges = graph_edges(requirements)
+    else:
+        edges = infer_dependencies(requirements)
     effort = compute_effort(requirements)
     confirmed = [r for r in requirements if r["status"] == "confirmed" and not r.get("proposed")]
     unclear = [r for r in requirements if r["status"] == "unclear"]

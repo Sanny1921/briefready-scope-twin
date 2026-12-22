@@ -61,6 +61,9 @@ export default function App() {
   const [simError, setSimError] = useState(null)
 
   const [applied, setApplied] = useState(null)
+  // The baseline that Apply replaced, kept for this session so the rail can
+  // show what the project looked like before the change.
+  const [previousBaseline, setPreviousBaseline] = useState(null)
   const [applying, setApplying] = useState(false)
   const [notice, setNotice] = useState(null)
   const [stage, setStage] = useState(null)
@@ -232,6 +235,9 @@ export default function App() {
     setApplying(true)
     try {
       const result = await api.apply(sim.twin)
+      if (analysis) {
+        setPreviousBaseline({ fingerprint: analysis.fingerprint, count: analysis.metrics.total })
+      }
       setApplied(result)
       setAnalysis((prev) =>
         prev
@@ -246,12 +252,15 @@ export default function App() {
           : prev,
       )
       setNotice('Change applied. The working project and the updated brief both include it now.')
+      // On a phone the report sits over the composer: close it so the next
+      // change can be typed without hunting for the handle.
+      setMobileOpen(false)
     } catch (error) {
       setSimError(error.message)
     } finally {
       setApplying(false)
     }
-  }, [sim])
+  }, [sim, analysis])
 
   const discard = useCallback(() => {
     if (!sim) return
@@ -278,6 +287,7 @@ export default function App() {
     setSimError(null)
     setApplied(null)
     setApplying(false)
+    setPreviousBaseline(null)
     setNotice(null)
     setStage(null)
     setSelectedId(null)
@@ -371,6 +381,7 @@ export default function App() {
       <div className="s-body">
         <AppRail
           analysis={analysis}
+          previousBaseline={previousBaseline}
           sim={sim}
           applied={applied}
           selectedId={selectedId}

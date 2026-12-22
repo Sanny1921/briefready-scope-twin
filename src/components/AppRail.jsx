@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
 const STEPS = [
-  'Paste the brief',
-  'Check the requirements',
-  'See what needs what',
-  'Add one requirement',
-  'Apply or discard',
+  { label: 'Paste the brief', short: 'Brief' },
+  { label: 'Check the requirements', short: 'Requirements' },
+  { label: 'See what needs what', short: 'Graph' },
+  { label: 'Add one requirement', short: 'Add' },
+  { label: 'Apply or discard', short: 'Apply' },
 ]
 
 const DOT = {
@@ -32,12 +32,18 @@ export default function AppRail({ analysis, sim, applied, selectedId, onSelect }
       </div>
 
       <ol className="s-steps" aria-label="Progress through the workflow">
-        {STEPS.map((label, index) => {
+        {STEPS.map((step, index) => {
           const state = index < active ? 'done' : index === active ? 'active' : 'upcoming'
           return (
-            <li key={label} className="s-step" data-state={state} aria-current={state === 'active' ? 'step' : undefined}>
+            <li
+              key={step.label}
+              className="s-step"
+              data-state={state}
+              aria-current={state === 'active' ? 'step' : undefined}
+            >
               <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
-              <span>{label}</span>
+              <span className="s-step-full">{step.label}</span>
+              <span className="s-step-short">{step.short}</span>
             </li>
           )
         })}

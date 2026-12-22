@@ -11,7 +11,7 @@ import ScopeTwin from './components/ScopeTwin.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Footer from './components/Footer.jsx'
-import { api, EXAMPLE_BRIEF, EXAMPLE_CHANGE } from './api'
+import { api, EXAMPLE_BRIEF } from './api'
 
 function graphFrom(project, dependencies) {
   return {
@@ -49,13 +49,18 @@ function metricsFrom(project, dependencies) {
   }
 }
 
+const STORAGE_KEY = 'briefready:last-run:v1'
+const DONE_LABEL =
+  'Your analysis has been completed. Scroll down to see the requirements and the dependency graph.'
+
 export default function App() {
-  const [brief, setBrief] = useState(EXAMPLE_BRIEF)
+  // Nothing runs on load. The box starts empty and a run only happens on a tap.
+  const [brief, setBrief] = useState('')
   const [analysis, setAnalysis] = useState(null)
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
 
-  const [change, setChange] = useState(EXAMPLE_CHANGE)
+  const [change, setChange] = useState('')
   const [sim, setSim] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simError, setSimError] = useState(null)
@@ -67,8 +72,48 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
 
   const analyseToken = useRef(0)
+  const runningRef = useRef(false)
+  const briefRef = useRef('')
+
+  useEffect(() => {
+    briefRef.current = brief
+  }, [brief])
+
+  // Restore the last finished run from saved state. No request, no model call.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY)
+      if (!raw) return
+      const saved = JSON.parse(raw)
+      if (!saved || !saved.analysis) return
+      setAnalysis(saved.analysis)
+      setApplied(saved.applied || null)
+      setBrief(saved.brief || '')
+      briefRef.current = saved.brief || ''
+      setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
+    } catch (error) {
+      // A corrupt or unavailable store just means a clean start.
+    }
+  }, [])
+
+  // Keep the last finished run so a refresh shows it without asking the model again.
+  useEffect(() => {
+    if (!analysis) return
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ brief: briefRef.current, analysis, applied }),
+      )
+    } catch (error) {
+      // Storage full or blocked: the app still works, it just will not restore.
+    }
+  }, [analysis, applied])
 
   const runAnalyse = useCallback(async (text) => {
+    // One run per tap: ignore a second tap while one is in flight.
+    if (runningRef.current) return
+    if (!text || !text.trim()) return
+    runningRef.current = true
     const token = analyseToken.current + 1
     analyseToken.current = token
     const alive = () => analyseToken.current === token
@@ -87,7 +132,6 @@ export default function App() {
       const rules = await api.stage(text, 'rules')
       if (!alive()) return
       setAnalysis(rules)
-      setAnalysing(false)
 
       // Step 2 (real request): the provider chain. Step 3 (real request): the
       // engine over whatever the AI returned. The status line reports each one
@@ -131,6 +175,8 @@ export default function App() {
             setTimeout(() => ask(attempt + 1), 4000)
             return
           }
+          runningRef.current = false
+          setAnalysing(false)
           setStage({
             key: 'done',
             label: 'Your analysis is ready from the rules pass. Scroll down to see the requirements.',
@@ -146,10 +192,12 @@ export default function App() {
 
         const full = await api.stage(text, 'engine', { requirements: ai.requirements, engine: ai.engine })
         if (!alive()) return
+        runningRef.current = false
+        setAnalysing(false)
         setAnalysis(full)
         setStage({
           key: 'done',
-          label: 'Your analysis has been completed. Scroll down to see the requirements and the dependency graph.',
+          label: DONE_LABEL,
           startedAt,
           endedAt: Date.now(),
           done: true,
@@ -160,6 +208,7 @@ export default function App() {
       ask(1)
     } catch (error) {
       if (!alive()) return
+      runningRef.current = false
       setAnalyseError(error.message)
       setAnalysing(false)
       setStage({
@@ -173,10 +222,6 @@ export default function App() {
       })
     }
   }, [])
-
-  useEffect(() => {
-    runAnalyse(EXAMPLE_BRIEF)
-  }, [runAnalyse])
 
   const simulate = useCallback(async () => {
     if (!analysis) return
@@ -247,10 +292,7 @@ export default function App() {
           brief={brief}
           onChange={setBrief}
           onAnalyse={() => runAnalyse(brief)}
-          onExample={() => {
-            setBrief(EXAMPLE_BRIEF)
-            runAnalyse(EXAMPLE_BRIEF)
-          }}
+          onExample={() => setBrief(EXAMPLE_BRIEF)}
           loading={analysing}
           engine={analysis ? analysis.engine : null}
           stage={stage}

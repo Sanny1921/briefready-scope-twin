@@ -33,7 +33,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, basel
             onChange={(event) => onChange(event.target.value)}
             placeholder="Describe one new requirement..."
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !loading) onSimulate()
+              if (event.key === 'Enter' && !loading && change.trim().length >= 4) onSimulate()
             }}
           />
           <button

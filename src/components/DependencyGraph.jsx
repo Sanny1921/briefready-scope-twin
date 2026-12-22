@@ -180,10 +180,31 @@ const FILTERS = [
   { key: 'proposed', label: 'Proposed' },
 ]
 
-export default function DependencyGraph({ graph, affectedIds = [], newIds = [], onSelect }) {
+export default function DependencyGraph({
+  graph,
+  affectedIds = [],
+  newIds = [],
+  onSelect,
+  bare = false,
+  externalSelected = null,
+}) {
   const [compact, setCompact] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth < 640))
   const [filter, setFilter] = useState('all')
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(externalSelected)
+
+  // Keep the graph highlight in step with the rail and the inspector.
+  useEffect(() => {
+    setSelected(externalSelected)
+  }, [externalSelected])
+
+  // Refit whenever the graph itself changes, so an applied change never
+  // pushes new requirements off the visible canvas.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (flowRef.current) flowRef.current.fitView({ padding: bare ? 0.14 : 0.1 })
+    }, 90)
+    return () => clearTimeout(id)
+  }, [graph.nodes.length, graph.edges.length, bare])
   const flowRef = useRef(null)
   const pressRef = useRef({ x: 0, y: 0 })
   const draggedRef = useRef(false)
@@ -339,18 +360,18 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           data: route,
           style: {
             stroke: connected
-              ? 'rgba(13,148,136,0.95)'
+              ? 'rgba(245,179,1,0.95)'
               : isNew
-                ? 'rgba(37,99,235,0.75)'
+                ? 'rgba(245,179,1,0.55)'
                 : dim
-                  ? 'rgba(148,163,184,0.22)'
-                  : 'rgba(100,116,139,0.5)',
+                  ? 'rgba(148,163,184,0.18)'
+                  : 'rgba(130,142,158,0.5)',
             strokeWidth: connected ? 2.4 : isNew ? 2 : 1.4,
             opacity: dim ? 0.5 : 1,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: connected ? 'rgba(13,148,136,0.95)' : isNew ? 'rgba(37,99,235,0.8)' : 'rgba(100,116,139,0.6)',
+            color: connected ? 'rgba(245,179,1,0.95)' : isNew ? 'rgba(245,179,1,0.6)' : 'rgba(130,142,158,0.6)',
             width: 14,
             height: 14,
           },
@@ -391,19 +412,28 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
   const compactTopInset = Math.max(80, -LANE_TOP + routing.longCount * LANE_STEP + 26)
 
   return (
-    <section className="section section-canvas" aria-labelledby="graph-heading">
-      <div className="section-head">
-        <div>
-          <div className="eyebrow">Step 3 · See what needs what</div>
-          <h2 className="h-section" id="graph-heading">
-            What needs what
-          </h2>
-          <p className="section-desc">
-            Arrows point from a prerequisite to the requirement that needs it. Select a requirement to highlight what
-            connects to it.
-          </p>
+    <section
+      className={bare ? 's-graph' : 'section section-canvas'}
+      aria-labelledby="graph-heading"
+      style={bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : undefined}
+    >
+      {bare ? null : (
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Step 3 · See what needs what</div>
+            <h2 className="h-section" id="graph-heading">
+              What needs what
+            </h2>
+            <p className="section-desc">
+              Arrows point from a prerequisite to the requirement that needs it. Select a requirement to highlight what
+              connects to it.
+            </p>
+          </div>
         </div>
-        <div className="row" role="group" aria-label="Highlight requirements by status">
+      )}
+
+      <div className="graph-toolbar">
+        <div className="row" role="group" aria-label="Highlight requirements by status" style={{ gap: 6 }}>
           {FILTERS.map((item) => (
             <button
               key={item.key}
@@ -417,9 +447,6 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="graph-toolbar">
         <div className="legend">
           <span className="legend-item">
             <span className="legend-dot" style={{ background: 'var(--confirmed)' }} aria-hidden="true" /> Confirmed
@@ -455,11 +482,15 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
         className="graph-canvas"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        style={{
-          height: compact
-            ? 'min(560px, 66vh)'
-            : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)`,
-        }}
+        style={
+          bare
+            ? { flex: 1, minHeight: 0, height: 'auto' }
+            : {
+                height: compact
+                  ? 'min(560px, 66vh)'
+                  : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)`,
+              }
+        }
       >
         <ReactFlow
           nodes={nodes}
@@ -489,15 +520,17 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           minZoom={compact ? 0.4 : 0.3}
           maxZoom={1.6}
         >
-          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.11)" />
+          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(255,255,255,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
       </div>
 
-      <div className="graph-foot">
-        {graph.edges.length} dependency links across {graph.nodes.length} requirements. Drag the canvas to pan, scroll
-        or pinch to zoom.
-      </div>
+      {bare ? null : (
+        <div className="graph-foot">
+          {graph.edges.length} dependency links across {graph.nodes.length} requirements. Drag the canvas to pan, scroll
+          or pinch to zoom.
+        </div>
+      )}
     </section>
   )
 }

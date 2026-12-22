@@ -1,0 +1,92 @@
+const STEPS = [
+  'Paste the brief',
+  'Check the requirements',
+  'See what needs what',
+  'Add one requirement',
+  'Apply or discard',
+]
+
+const DOT = {
+  confirmed: 'var(--confirmed)',
+  unclear: 'var(--unclear)',
+  missing: 'var(--missing)',
+  proposed: 'var(--proposed)',
+}
+
+export default function AppRail({ analysis, sim, applied, selectedId, onSelect }) {
+  const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
+
+  return (
+    <aside className="s-rail" aria-label="Project and requirements">
+      <div className="s-rail-block">
+        <div className="s-label">Project</div>
+        <div className="s-project">{analysis ? analysis.project.title : 'No brief yet'}</div>
+        <div className="s-project-meta">
+          {analysis
+            ? `${analysis.project.brief.length} characters · ${analysis.metrics.total} requirements`
+            : 'Paste a brief to start'}
+        </div>
+      </div>
+
+      <ol className="s-steps" aria-label="Progress through the workflow">
+        {STEPS.map((label, index) => {
+          const state = index < active ? 'done' : index === active ? 'active' : 'upcoming'
+          return (
+            <li key={label} className="s-step" data-state={state} aria-current={state === 'active' ? 'step' : undefined}>
+              <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
+              <span>{label}</span>
+            </li>
+          )
+        })}
+      </ol>
+
+      {analysis ? (
+        <>
+          <div className="s-rail-block" style={{ borderBottom: 0, paddingBottom: 4 }}>
+            <div className="s-label">Requirements</div>
+          </div>
+          <ul className="s-reqs">
+            {analysis.project.requirements.map((req) => (
+              <li key={req.id}>
+                <button
+                  type="button"
+                  className="s-req"
+                  data-active={selectedId === req.id}
+                  onClick={() => onSelect(req.id)}
+                  title={req.title}
+                >
+                  <span className="id">{req.id}</span>
+                  <span className="t">{req.title}</span>
+                  <i
+                    style={{ background: DOT[req.proposed ? 'proposed' : req.status] || DOT.proposed }}
+                    aria-label={req.proposed ? 'proposed' : req.status}
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      <div className="s-rail-foot">
+        <div className="s-label">Baseline locked</div>
+        <div className="s-foot-value">{analysis ? analysis.fingerprint : '—'}</div>
+        <div className="s-foot-effort">
+          {analysis ? (
+            <>
+              {analysis.effort.low}–{analysis.effort.high} <small>h</small>
+            </>
+          ) : (
+            '—'
+          )}
+        </div>
+        <div className="s-foot-note">Illustrative effort</div>
+        <div className="s-credit">
+          BriefReady · CodeWarriors India 2026
+          <br />
+          Team POINTLESS.EXE
+        </div>
+      </div>
+    </aside>
+  )
+}

@@ -120,7 +120,9 @@ function RequirementDetail({ requirement, titles, onClear }) {
 
 function Overview({ analysis, onSelect }) {
   const { metrics, effort } = analysis
-  const first = analysis.project.requirements[0]
+  // A brief the rules pass cannot read yet comes back with zero requirements,
+  // so there may be nothing to inspect. That must render, not throw.
+  const first = analysis.project.requirements[0] || null
   return (
     <>
       <div className="s-insp-head">Project scope</div>
@@ -172,9 +174,13 @@ function Overview({ analysis, onSelect }) {
       </div>
 
       <div className="s-acts">
-        <button type="button" className="s-btn s-btn-ghost" onClick={() => onSelect(first.id)}>
-          Inspect {first.id}
-        </button>
+        {first ? (
+          <button type="button" className="s-btn s-btn-ghost" onClick={() => onSelect(first.id)}>
+            Inspect {first.id}
+          </button>
+        ) : (
+          <div className="s-empty">No requirement has been read from this text yet.</div>
+        )}
       </div>
     </>
   )

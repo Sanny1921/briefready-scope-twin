@@ -1,8 +1,9 @@
 import { DEFAULT_CHANGE } from '../api'
+import Failure from './Failure.jsx'
 
 const EXAMPLE_REQUIREMENTS = ['Send an SMS when the order is ready', 'Customers can cancel an order before pickup']
 
-export default function ScopeTwin({ change, onChange, onSimulate, loading, error }) {
+export default function ScopeTwin({ change, onChange, onSimulate, loading, error, onRetry, onStartOver }) {
   const ready = change.trim().length >= 4 && !loading
   // The field opens with the example requirement in it. The alternates stay
   // in view until the field holds something that is not that default, and
@@ -61,9 +62,21 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
           </button>
         </div>
       </div>
+      {loading ? (
+        <p className="helper" style={{ marginTop: 8 }}>
+          Simulating the change usually takes a few seconds. Your project is not touched until you apply it.
+        </p>
+      ) : null}
+
       {error ? (
-        <div className="error-box" role="alert" style={{ marginTop: 8, padding: '8px 10px', fontSize: 12 }}>
-          {error}
+        <div style={{ marginTop: 8 }}>
+          <Failure
+            compact
+            title="The change was not simulated"
+            sentence={error.sentence}
+            onRetry={onRetry}
+            onStartOver={onStartOver}
+          />
         </div>
       ) : null}
     </div>

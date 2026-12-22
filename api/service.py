@@ -71,6 +71,18 @@ def _extract(brief: str, allow_llm: bool = True):
     return extract_rules.detect_requirements(brief), info
 
 
+def _with_gaps(requirements: List[Dict[str, Any]], brief: str) -> List[Dict[str, Any]]:
+    """Add the deterministic gaps: implied essentials, then the scope baseline.
+
+    Both are Missing by construction, so a short brief still shows the whole
+    expected scope with a question on everything the brief never said.
+    """
+    merged = list(requirements)
+    merged.extend(extract_rules.implied_gaps(merged, brief))
+    merged.extend(extract_rules.scope_gaps(merged, brief))
+    return merged
+
+
 def _clean_brief(brief: Any) -> str:
     brief = " ".join(str(brief or "").split())
     if len(brief) < 12:
@@ -89,7 +101,7 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
     brief = _clean_brief(brief)
     if mode == "rules":
         requirements, info = _extract(brief, allow_llm=False)
-        result = engine.analyse(brief, requirements, info["name"])
+        result = engine.analyse(brief, _with_gaps(requirements, brief), info["name"])
         result["engine"] = info
         return result
     if mode == "ai":
@@ -106,7 +118,7 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
         info.setdefault("detail", "Dependencies, effort and risk were computed by the Python engine.")
         # Deterministic safety net: essentials the brief never names are still gaps,
         # whichever extractor produced the list.
-        requirements = list(requirements) + extract_rules.implied_gaps(requirements, brief)
+        requirements = _with_gaps(requirements, brief)
         result = engine.analyse(brief, requirements, name)
         result["engine"] = info
         return result
@@ -121,7 +133,7 @@ def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:
         brief = brief[:MAX_BRIEF_CHARS]
 
     requirements, info = _extract(brief, allow_llm=allow_llm)
-    requirements = list(requirements) + extract_rules.implied_gaps(requirements, brief)
+    requirements = _with_gaps(requirements, brief)
     result = engine.analyse(brief, requirements, info["name"])
     result["engine"] = info
     return result

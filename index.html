@@ -30,6 +30,19 @@
         </div>
       </div>
     </div>
+    <script>
+      // If the app never takes over, say so instead of leaving a spinner on a
+      // white page. This is the last resort for a failed load.
+      setTimeout(function () {
+        var html = document.documentElement
+        if (html.getAttribute('data-app-ready') === '1') return
+        var box = document.querySelector('.boot-text')
+        if (!box) return
+        box.innerHTML =
+          '<b>BriefReady</b> <span>could not finish loading.</span> ' +
+          '<a href="" style="color:#192b45;text-decoration:underline">Reload the page</a>'
+      }, 12000)
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

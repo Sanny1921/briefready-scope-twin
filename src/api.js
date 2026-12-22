@@ -1,15 +1,29 @@
 const BASE = import.meta.env.VITE_API_BASE || ''
 
-async function post(path, body) {
+// How long a call may take before it is stopped. The analyse chain runs three
+// steps and a model call, so it gets the most room; the rest are quick.
+const TIMEOUTS = { '/api/analyze': 75000, '/api/simulate': 30000, '/api/apply': 30000, '/api/health': 10000 }
+
+function fail(code, message) {
+  const error = new Error(message)
+  error.code = code
+  return error
+}
+
+async function call(path, options) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const limit = TIMEOUTS[path] || 30000
+  const timer = controller ? setTimeout(() => controller.abort(), limit) : null
   let response
   try {
-    response = await fetch(`${BASE}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  } catch (networkError) {
-    throw new Error('Could not reach the BriefReady service. Check your connection and try again.')
+    response = await fetch(`${BASE}${path}`, { ...options, signal: controller ? controller.signal : undefined })
+  } catch (error) {
+    if (error && (error.name === 'AbortError' || error.code === 20)) {
+      throw fail('timeout', 'The request took too long')
+    }
+    throw fail('network', 'The request could not be sent')
+  } finally {
+    if (timer) clearTimeout(timer)
   }
 
   let payload = null
@@ -20,11 +34,33 @@ async function post(path, body) {
   }
 
   if (!response.ok) {
-    const message = (payload && payload.error) || `Request failed (${response.status})`
-    throw new Error(message)
+    const message = (payload && payload.error) || ''
+    throw fail('server', message || 'The service could not complete this request')
   }
-  if (!payload) {
-    throw new Error('The service returned an empty response.')
+  if (!payload || typeof payload !== 'object') {
+    throw fail('shape', 'The service returned an empty response')
+  }
+  return payload
+}
+
+async function post(path, body) {
+  const payload = await call(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  // A response that arrives but cannot be used is a failure of its own kind: it
+  // is caught here, in words the screen can explain, instead of crashing a
+  // render three steps later.
+  if (path === '/api/analyze') {
+    const usable = payload.project || payload.requirements
+    if (!usable) throw fail('shape', 'The analysis response was not usable')
+  }
+  if (path === '/api/simulate') {
+    if (!payload.twin || !payload.impact) throw fail('shape', 'The simulation response was not usable')
+  }
+  if (path === '/api/apply') {
+    if (!payload.project || !payload.brief) throw fail('shape', 'The applied response was not usable')
   }
   return payload
 }
@@ -32,18 +68,10 @@ async function post(path, body) {
 export const api = {
   analyse: (brief, options = {}) => post('/api/analyze', { brief, fast: Boolean(options.fast) }),
   stage: (brief, mode, extra = {}) => post('/api/analyze', { brief, mode, ...extra }),
-  plan: async () => {
-    const response = await fetch(`${BASE}/api/models`)
-    if (!response.ok) throw new Error('plan unavailable')
-    return response.json()
-  },
+  plan: async () => call('/api/models', {}),
   simulate: (project, change) => post('/api/simulate', { project, change }),
   apply: (twin) => post('/api/apply', { twin }),
-  health: async () => {
-    const response = await fetch(`${BASE}/api/health`)
-    if (!response.ok) throw new Error('health check failed')
-    return response.json()
-  },
+  health: async () => call('/api/health', {}),
 }
 
 export const EXAMPLE_BRIEF = [

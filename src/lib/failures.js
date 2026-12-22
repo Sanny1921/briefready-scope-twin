@@ -1,0 +1,68 @@
+// Plain-English failure descriptions for every call and screen.
+//
+// Nothing here shows a code, a stack or an internal term. The technical error
+// stays in the console (logged by the caller) so it can still be debugged.
+
+const NETWORK = 'Check your connection, then try again.'
+
+const SENTENCES = {
+  analyse: {
+    network: 'The brief could not be sent for analysis. ' + NETWORK,
+    timeout: 'The analysis took longer than we allow and was stopped. Nothing you typed is lost. Try again.',
+    shape: 'The analysis came back in a form this screen could not read. Try again, and if it repeats, start over.',
+    server: 'The analysis could not run on this brief. Try again in a moment.',
+    unknown: 'The analysis could not finish. Nothing you typed is lost. Try again.',
+  },
+  simulate: {
+    network: 'The change could not be sent. ' + NETWORK,
+    timeout: 'Simulating the change took longer than we allow and was stopped. Your project is unchanged. Try again.',
+    shape: 'The simulated result came back in a form this screen could not read. Try again.',
+    server: 'The change could not be simulated. Your project is unchanged. Try again.',
+    unknown: 'The change could not be simulated. Your project is unchanged. Try again.',
+  },
+  apply: {
+    network: 'The change could not be sent. ' + NETWORK,
+    timeout: 'Applying the change took longer than we allow and was stopped. Your project is unchanged. Try again.',
+    shape: 'The applied result came back in a form this screen could not read. Try again.',
+    server: 'The change could not be applied. Your project is unchanged. Try again.',
+    unknown: 'The change could not be applied. Your project is unchanged. Try again.',
+  },
+  restore: {
+    unknown: 'Your saved work on this device could not be read, so the project could not be restored. Start over to begin with a clean brief.',
+  },
+  crash: {
+    unknown: 'Something in this screen broke. Your brief is saved on this device, so nothing you typed is lost.',
+  },
+  page: {
+    unknown: 'The page could not finish loading. Check your connection, then reload.',
+  },
+}
+
+function kindOf(error) {
+  const code = error && error.code
+  if (code === 'timeout' || code === 'network' || code === 'shape' || code === 'server') return code
+  return 'unknown'
+}
+
+export function describe(kind, error) {
+  const table = SENTENCES[kind] || SENTENCES.analyse
+  const key = kindOf(error)
+  const sentence = table[key] || table.unknown
+  // A server message written for people ("The brief is too short to analyse…")
+  // is the most useful sentence there is, so it wins when it is plainly prose.
+  const serverText = error && error.code === 'server' ? String(error.message || '').trim() : ''
+  const usable = serverText && serverText.length < 160 && !/error|undefined|null|stack|http \d/i.test(serverText)
+  return {
+    kind,
+    code: key,
+    sentence: usable ? serverText : sentence,
+    canRetry: kind !== 'restore' && kind !== 'page',
+    canStartOver: true,
+  }
+}
+
+// Log the technical detail for us, keep it off the screen.
+export function logFailure(where, error) {
+  if (typeof console === 'undefined') return
+  console.error('[BriefReady] ' + where + ' failed:', error)
+}

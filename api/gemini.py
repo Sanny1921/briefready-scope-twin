@@ -67,6 +67,8 @@ Rules:
 6. "confidence" is 0-1: how sure you are that this requirement belongs in scope.
 7. Keep titles short and concrete (3-6 words), no numbering.
 8. Return 3 to 12 requirements. Do not return an empty list.
+9. A one-line brief is normal, and it is the case this tool exists for. For a short brief, return the full scope a project of that kind needs, not only the words it happens to contain: the pages, the flow and the basics a client of that kind always needs (for an agency site that means home, services, work, about, contact, an enquiry form, mobile and search basics). Mark each of those "missing" with "Implied by: " evidence unless the brief actually says it. Never mark something "confirmed" that the brief does not say.
+10. "assumptions" for a "missing" or "unclear" requirement is the one question that would settle it, phrased as a question the client can answer.
 Return JSON only."""
 
 
@@ -227,16 +229,21 @@ def _validate(payload: Dict[str, Any], brief: str) -> List[Dict[str, Any]]:
             assumptions = []
         assumptions = [str(a).strip() for a in assumptions if str(a).strip()]
 
+        status = _normalise_status(item.get("status"))
         if evidence and not evidence.lower().startswith("implied by"):
             if " ".join(evidence.lower().split()) not in normalised_brief:
                 confidence = min(confidence, 0.5)
                 assumptions.append("Evidence was paraphrased rather than quoted from the brief")
+                # Confirmed is only for what the brief actually says. If the
+                # quote is not in the brief, the item cannot be confirmed.
+                if status == "confirmed":
+                    status = "unclear"
 
         results.append(
             {
                 "title": title,
                 "category": _normalise_category(item.get("category")),
-                "status": _normalise_status(item.get("status")),
+                "status": status,
                 "confidence": max(0.05, min(0.99, confidence)),
                 "evidence": evidence,
                 "assumptions": assumptions,

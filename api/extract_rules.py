@@ -333,6 +333,206 @@ def implied_gaps(requirements: List[Dict[str, Any]], brief: str = "") -> List[Di
     return gaps
 
 
+# ---------------------------------------------------------------------------
+# Scope baseline: what a project of this kind always needs.
+#
+# A one-line brief is normal. It says what the client wants, not everything the
+# project needs, so the baseline names the rest and leaves each one Missing with
+# the question that settles it. Nothing here is ever Confirmed: only the brief
+# itself can confirm a requirement.
+# ---------------------------------------------------------------------------
+
+SCOPE_TYPES: List[Dict[str, Any]] = [
+    {
+        "key": "agency",
+        "detect": [
+            r"\b(web (development|design) (agency|company)|digital agency|design agency|agency|design studio|creative studio|studio|consultancy|consultant|freelanc(e|er|ing))\b",
+        ],
+        "items": [
+            {"title": "Home page", "category": "Content & Pages", "match": [r"home ?page", r"landing page", r"front page"],
+             "question": "What should the home page lead with: your work, your services, or a reason to get in touch?"},
+            {"title": "Services page", "category": "Content & Pages", "match": [r"services?", r"what we do", r"offerings?"],
+             "question": "Which services should be listed, and how many?"},
+            {"title": "Portfolio or work page", "category": "Content & Pages", "match": [r"portfolio", r"case stud", r"our work", r"projects?", r"showcase"],
+             "question": "How many projects should be shown at launch, and who writes each one up?"},
+            {"title": "About page", "category": "Content & Pages", "match": [r"about", r"team", r"who we are"],
+             "question": "What belongs on the about page: the team, the story, credentials?"},
+            {"title": "Contact page", "category": "Content & Pages", "match": [r"contact"],
+             "question": "What contact details should be published, and where is the business based?"},
+            {"title": "Enquiry form", "category": "Content & Pages", "match": [r"enquir", r"inquir", r"contact form", r"get in touch"],
+             "question": "Where should enquiries land, and which fields are required?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Which phones and browsers must the site work on?"},
+            {"title": "SEO basics", "category": "Content & Pages", "match": [r"seo", r"search engine", r"meta", r"ranking"],
+             "question": "Which pages must rank in search, and for what terms?"},
+            {"title": "Copy and images", "category": "Other", "match": [r"copy", r"content", r"images?", r"photos?"],
+             "question": "Who writes the copy and supplies the images?"},
+            {"title": "Hosting and domain", "category": "Infrastructure", "match": [r"hosting", r"domain", r"deploy"],
+             "question": "Who owns the domain, and where should the site be hosted?"},
+            {"title": "Analytics", "category": "Reporting & Analytics", "match": [r"analytics", r"reporting", r"stats"],
+             "question": "Which numbers do you want to see each month?"},
+        ],
+    },
+    {
+        "key": "portfolio",
+        "detect": [r"\b(portfolio|personal (site|website)|my work|freelanc(e|er))\b"],
+        "items": [
+            {"title": "Home page", "category": "Content & Pages", "match": [r"home ?page", r"landing page"],
+             "question": "What should the home page say first about you?"},
+            {"title": "Work samples", "category": "Content & Pages", "match": [r"portfolio", r"work", r"projects?", r"samples?"],
+             "question": "How many pieces of work should be shown, and who writes the descriptions?"},
+            {"title": "Case study pages", "category": "Content & Pages", "match": [r"case stud", r"project page"],
+             "question": "Does each project need its own page, or one page with everything?"},
+            {"title": "About page", "category": "Content & Pages", "match": [r"about", r"bio"],
+             "question": "What should the about page cover: background, skills, availability?"},
+            {"title": "Contact page", "category": "Content & Pages", "match": [r"contact", r"get in touch"],
+             "question": "How should people reach you, and should the email be public?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Which phones and browsers must the site work on?"},
+            {"title": "SEO basics", "category": "Content & Pages", "match": [r"seo", r"search engine", r"meta"],
+             "question": "Which pages must rank in search, and for what terms?"},
+        ],
+    },
+    {
+        "key": "food",
+        "detect": [r"\b(bakery|bakehouse|cafe|caf|restaurant|food|menu|cakes?|pastr(y|ies)|kitchen)\b"],
+        "items": [
+            {"title": "Menu or product page", "category": "Content & Pages", "match": [r"menu", r"products?", r"cakes?", r"items?"],
+             "question": "How many items are on the menu at launch, and how often does it change?"},
+            {"title": "Opening hours and location", "category": "Content & Pages", "match": [r"hours", r"location", r"address", r"find us"],
+             "question": "What are the opening hours and the address customers should see?"},
+            {"title": "Product photos", "category": "Content & Pages", "match": [r"photos?", r"images?", r"pictures?"],
+             "question": "Who supplies and shoots the product photos?"},
+            {"title": "Order handling", "category": "Other", "match": [r"order", r"pickup", r"delivery", r"pre-?order"],
+             "question": "How are orders taken and confirmed: form, phone, WhatsApp or a payment flow?"},
+            {"title": "Contact page", "category": "Content & Pages", "match": [r"contact"],
+             "question": "What contact details should be published?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Most customers arrive on a phone: which ones must work?"},
+            {"title": "Local search listing", "category": "Content & Pages", "match": [r"seo", r"google (maps|business)", r"local search"],
+             "question": "Should the shop appear on Google Maps and local search?"},
+        ],
+    },
+    {
+        "key": "shop",
+        "detect": [r"\b(e-?commerce|online (shop|store)|shop|store|sell (online|products)|checkout|cart|retail)\b"],
+        "items": [
+            {"title": "Product catalogue", "category": "Product Catalog", "match": [r"products?", r"catalog", r"listings?"],
+             "question": "How many products at launch, and who maintains them?"},
+            {"title": "Product detail page", "category": "Product Catalog", "match": [r"product page", r"detail page"],
+             "question": "What must each product page show: photos, sizes, stock, delivery time?"},
+            {"title": "Shopping cart", "category": "Shopping Cart", "match": [r"cart", r"basket", r"bag"],
+             "question": "Should the cart survive a closed browser, and can guests buy without an account?"},
+            {"title": "Checkout", "category": "Checkout", "match": [r"checkout", r"place (an )?order"],
+             "question": "Which delivery addresses and taxes apply at checkout?"},
+            {"title": "Payments", "category": "Payments", "match": [r"payments?", r"pay", r"gateway", r"upi", r"card"],
+             "question": "Which payment methods and provider, and who absorbs the fees?"},
+            {"title": "Delivery and returns", "category": "Other", "match": [r"delivery", r"shipping", r"returns?"],
+             "question": "What are the delivery charges, areas and return rules?"},
+            {"title": "Order confirmation email", "category": "Notifications", "match": [r"confirmation", r"receipt", r"emails?"],
+             "question": "What does the customer receive after ordering, and from which address?"},
+            {"title": "Product admin", "category": "Admin & Back Office", "match": [r"admin", r"back ?office", r"manage products"],
+             "question": "Who adds and edits products, and do they need a login?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Which phones and browsers must the shop work on?"},
+            {"title": "SEO basics", "category": "Content & Pages", "match": [r"seo", r"search engine", r"meta"],
+             "question": "Which product or category pages must rank in search?"},
+        ],
+    },
+    {
+        "key": "app",
+        "detect": [r"\b(app|platform|saas|dashboard|tool|portal|system|software)\b"],
+        "items": [
+            {"title": "Sign-up and sign-in", "category": "Authentication", "match": [r"auth", r"log ?in", r"sign ?in", r"sign ?up", r"account"],
+             "question": "Who creates an account, and with which sign-in method?"},
+            {"title": "Main screens", "category": "Other", "match": [r"screen", r"dashboard", r"main"],
+             "question": "What are the two or three screens a user lives in?"},
+            {"title": "Notifications", "category": "Notifications", "match": [r"notif", r"email", r"alert"],
+             "question": "Which events should notify the user, and over which channel?"},
+            {"title": "Admin access", "category": "Admin & Back Office", "match": [r"admin", r"back ?office"],
+             "question": "Who needs admin access, and what can they change?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Does it have to work on a phone, or is desktop enough?"},
+            {"title": "Support and help", "category": "Other", "match": [r"support", r"help", r"faq"],
+             "question": "How does a stuck user get help?"},
+        ],
+    },
+    {
+        "key": "website",
+        "detect": [r"\b(website|web site|site|webpage|web page|landing page)\b"],
+        "items": [
+            {"title": "Home page", "category": "Content & Pages", "match": [r"home ?page", r"landing page"],
+             "question": "What should the home page lead with?"},
+            {"title": "About page", "category": "Content & Pages", "match": [r"about"],
+             "question": "What belongs on the about page?"},
+            {"title": "Services or offer page", "category": "Content & Pages", "match": [r"services?", r"offerings?", r"what we do"],
+             "question": "What is being offered, and how many offers are there?"},
+            {"title": "Contact page", "category": "Content & Pages", "match": [r"contact"],
+             "question": "What contact details should be published?"},
+            {"title": "Enquiry form", "category": "Content & Pages", "match": [r"enquir", r"inquir", r"contact form", r"form"],
+             "question": "Where should enquiries land, and which fields are required?"},
+            {"title": "Mobile layout", "category": "Content & Pages", "match": [r"mobile", r"responsive", r"phone"],
+             "question": "Which phones and browsers must the site work on?"},
+            {"title": "SEO basics", "category": "Content & Pages", "match": [r"seo", r"search engine", r"meta"],
+             "question": "Which pages must rank in search, and for what terms?"},
+            {"title": "Hosting and domain", "category": "Infrastructure", "match": [r"hosting", r"domain", r"deploy"],
+             "question": "Who owns the domain, and where should the site be hosted?"},
+            {"title": "Analytics", "category": "Reporting & Analytics", "match": [r"analytics", r"reporting", r"stats"],
+             "question": "Which numbers do you want to see each month?"},
+        ],
+    },
+]
+
+
+def _covered(item: Dict[str, Any], requirements: List[Dict[str, Any]]) -> bool:
+    for req in requirements:
+        haystack = " ".join(
+            str(req.get(key, "")) for key in ("title", "evidence", "category")
+        ).lower()
+        for pattern in item.get("match", []):
+            if re.search(pattern, haystack):
+                return True
+    return False
+
+
+def scope_gaps(requirements: List[Dict[str, Any]], brief: str = "") -> List[Dict[str, Any]]:
+    """What a project of this kind always needs, that the brief never said.
+
+    Returns Missing requirements only: each carries the question that would
+    settle it, and evidence pointing at the line that implies it.
+    """
+    text = " ".join(str(brief or "").split()).lower()
+    if not text:
+        return []
+    best: Optional[Dict[str, Any]] = None
+    best_score = 0
+    for kind in SCOPE_TYPES:
+        score = sum(1 for pattern in kind["detect"] if re.search(pattern, text))
+        if score > best_score:
+            best, best_score = kind, score
+    if best is None:
+        return []
+    sentences = _sentences(brief)
+    evidence = "Implied by: %s" % (sentences[0] if sentences else str(brief).strip()[:120])
+    gaps: List[Dict[str, Any]] = []
+    for item in best["items"]:
+        if _covered(item, requirements):
+            continue
+        gaps.append(
+            {
+                "title": item["title"],
+                "category": item["category"],
+                "status": "missing",
+                "confidence": 0.45,
+                "evidence": evidence,
+                "assumptions": [item["question"]],
+                "question": item["question"],
+                "source": "implied",
+            }
+        )
+    return gaps[:12]
+
+
 def detect_change(change_text: str) -> List[Dict[str, Any]]:
     """Extract the requested requirement from a single change sentence."""
     text = " ".join(str(change_text or "").split())

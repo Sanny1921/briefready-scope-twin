@@ -38,6 +38,9 @@ function whenStylesReady(run, capMs = 8000) {
 }
 
 whenStylesReady(() => {
+  // Tells the boot screen in index.html that the app really took over, so it
+  // can say so if it never does.
+  document.documentElement.dataset.appReady = '1'
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <ErrorBoundary>

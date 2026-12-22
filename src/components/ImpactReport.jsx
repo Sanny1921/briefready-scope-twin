@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
 import EffortChart from './EffortChart.jsx'
+import Failure from './Failure.jsx'
 
 function Compare({ label, before, after, delta }) {
   return (
@@ -31,7 +32,7 @@ function MiniCard({ label, value, sub, children }) {
   )
 }
 
-export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0 }) {
+export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0, error, onRetry }) {
   const impact = sim.impact
   const [confirming, setConfirming] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -269,6 +270,16 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
           )}
         </div>
 
+            {error ? (
+              <div style={{ marginBottom: 10 }}>
+                <Failure
+                  compact
+                  title="The change was not applied"
+                  sentence={error.sentence}
+                  onRetry={onRetry}
+                />
+              </div>
+            ) : null}
         <div className="row" style={{ marginTop: 16 }}>
           <button
             type="button"

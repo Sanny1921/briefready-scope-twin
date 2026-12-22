@@ -26,6 +26,7 @@ CATEGORIES = [
     "Reporting & Analytics",
     "Data & Integration",
     "Infrastructure",
+    "Content & Pages",
     "Other",
 ]
 
@@ -88,6 +89,13 @@ WORK_ITEMS: Dict[str, List[Dict[str, Any]]] = {
     ],
     "Infrastructure": [
         {"key": "infra_core", "label": "Environments, deployment and monitoring", "hours": 12},
+    ],
+    "Content & Pages": [
+        {"key": "page_templates", "label": "Page templates and shared layout", "hours": 12},
+        {"key": "page_copy", "label": "Copy and content entry", "hours": 6},
+        {"key": "seo_basics", "label": "Titles, descriptions and crawl basics", "hours": 5},
+        {"key": "mobile_layout", "label": "Phone and tablet layout", "hours": 8},
+        {"key": "enquiry_form", "label": "Enquiry form and delivery of submissions", "hours": 6},
     ],
     "Other": [
         {"key": "other_core", "label": "Requirement implementation", "hours": 10},
@@ -188,6 +196,10 @@ DECISION_RULES: Dict[str, List[str]] = {
     "Notifications": [
         "Which events must notify the customer, and over which channel?",
     ],
+    "Content & Pages": [
+        "Who writes the copy and supplies the images?",
+        "How many pages are in scope at launch?",
+    ],
     "Other": [
         "What does done look like for this requirement?",
     ],
@@ -246,6 +258,7 @@ def make_requirement(
     source: str = "brief",
     depends_on: Optional[List[str]] = None,
     proposed: bool = False,
+    question: Optional[str] = None,
 ) -> Dict[str, Any]:
     category = category if category in CATEGORIES else "Other"
     status = status if status in STATUSES else "unclear"
@@ -261,6 +274,7 @@ def make_requirement(
         "source": source,
         "depends_on": sorted(set(depends_on or [])),
         "proposed": proposed,
+        "question": _clean(question) if question else "",
         "work_items": items,
         "effort": {
             "low": _round_hours(sum(i["hours"] for i in items) * 0.85),
@@ -490,7 +504,8 @@ def clarification_questions(requirements: List[Dict[str, Any]]) -> List[Dict[str
     for req in requirements:
         if req["status"] == "confirmed":
             continue
-        question = "Confirm what \u201c%s\u201d must do: %s" % (
+        specific = (req.get("question") or "").strip()
+        question = specific or "Confirm what \u201c%s\u201d must do: %s" % (
             req["title"],
             "it is not stated in the brief" if req["status"] == "missing" else "the brief is not specific enough",
         )
@@ -551,6 +566,7 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
                 evidence=item.get("evidence", ""),
                 assumptions=item.get("assumptions", []),
                 source=item.get("source", "brief"),
+                question=item.get("question"),
             )
         )
 

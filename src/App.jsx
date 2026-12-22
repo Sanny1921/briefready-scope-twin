@@ -9,6 +9,7 @@ import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
+import { describe, logFailure } from './lib/failures'
 
 function graphFrom(project, dependencies) {
   return {
@@ -54,6 +55,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null)
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
+  const [restoreError, setRestoreError] = useState(null)
 
   const [change, setChange] = useState(DEFAULT_CHANGE)
   const [sim, setSim] = useState(null)
@@ -91,7 +93,10 @@ export default function App() {
       briefRef.current = saved.brief || ''
       setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
     } catch (error) {
-      // A corrupt or unavailable store just means a clean start.
+      // A corrupt or unreadable store is worth saying out loud: the user may be
+      // expecting their last project back.
+      logFailure('restore', error)
+      setRestoreError(describe('restore', error))
     }
   }, [])
 
@@ -198,8 +203,9 @@ export default function App() {
       ask(1)
     } catch (error) {
       if (!alive()) return
+      logFailure('analyse', error)
       runningRef.current = false
-      setAnalyseError(error.message)
+      setAnalyseError(describe('analyse', error))
       setAnalysing(false)
       setStage({
         key: 'error',
@@ -224,7 +230,8 @@ export default function App() {
       setSim(result)
       setSelectedId(null)
     } catch (error) {
-      setSimError(error.message)
+      logFailure('simulate', error)
+      setSimError(describe('simulate', error))
     } finally {
       setSimulating(false)
     }
@@ -256,7 +263,8 @@ export default function App() {
       // change can be typed without hunting for the handle.
       setMobileOpen(false)
     } catch (error) {
-      setSimError(error.message)
+      logFailure('apply', error)
+      setSimError(describe('apply', error))
     } finally {
       setApplying(false)
     }
@@ -285,6 +293,7 @@ export default function App() {
     setSim(null)
     setSimulating(false)
     setSimError(null)
+    setRestoreError(null)
     setApplied(null)
     setApplying(false)
     setPreviousBaseline(null)
@@ -415,6 +424,8 @@ export default function App() {
                 onSimulate={simulate}
                 loading={simulating}
                 error={simError}
+                onRetry={simulate}
+                onStartOver={reset}
               />
             </>
           ) : (
@@ -429,6 +440,9 @@ export default function App() {
                   engine={analysis ? analysis.engine : null}
                   stage={stage}
                   error={analyseError}
+                  onRetry={() => runAnalyse(brief)}
+                  onStartOver={reset}
+                  savedError={restoreError}
                 />
               </div>
             </div>
@@ -473,6 +487,8 @@ export default function App() {
             applying={applying}
             onApply={apply}
             onDiscard={discard}
+            error={simError}
+            onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
           />
         </Sheet>

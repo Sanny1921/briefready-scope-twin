@@ -1,6 +1,7 @@
 import PipelineStatus from './PipelineStatus.jsx'
+import Failure from './Failure.jsx'
 
-export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage }) {
+export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage, onRetry, onStartOver, savedError }) {
   return (
     <section className="section section-write" aria-labelledby="brief-heading">
       <div className="section-head">
@@ -55,10 +56,31 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
           </div>
         </div>
 
-        {error ? (
-          <div className="error-box" role="alert" style={{ marginTop: 12 }}>
-            {error}
+        {savedError ? (
+          <div style={{ marginTop: 12 }}>
+            <Failure
+              title="Your saved project could not be opened"
+              sentence={savedError.sentence}
+              onStartOver={onStartOver}
+            />
           </div>
+        ) : null}
+
+        {error ? (
+          <div style={{ marginTop: 12 }}>
+            <Failure
+              title="The brief was not analysed"
+              sentence={error.sentence}
+              onRetry={onRetry}
+              onStartOver={onStartOver}
+            />
+          </div>
+        ) : null}
+
+        {loading ? (
+          <p className="helper" style={{ marginTop: 10 }}>
+            Reading the brief usually takes five to ten seconds. You can leave this page open.
+          </p>
         ) : null}
 
         {engine && (!stage || stage.done) ? (

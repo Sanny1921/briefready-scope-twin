@@ -124,7 +124,7 @@ function Overview({ analysis, onSelect }) {
   return (
     <>
       <div className="s-insp-head">Project scope</div>
-      <div className="s-insp-title">{analysis.project.title}</div>
+      <div className="s-insp-title s-insp-title-lg">{analysis.project.title}</div>
       <div className="s-empty" style={{ marginTop: 6 }}>
         Select a requirement in the graph to see the words it came from, what it needs and what it unlocks.
       </div>

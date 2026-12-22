@@ -1,0 +1,391 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BriefReady — Scope Twin API",
+    "version": "1.0.0",
+    "summary": "Turn a project brief into requirements, a dependency graph and a change-impact simulation.",
+    "description": "BriefReady reads a project brief, returns requirements marked confirmed, unclear or missing with the evidence they came from, links them into a dependency graph, and simulates the impact of one proposed new requirement without changing the baseline. No authentication, no cookies, no server-side state: the project travels in the request body. Effort figures are illustrative ranges in engineering hours.",
+    "license": { "name": "See the repository", "identifier": "NOASSERTION" }
+  },
+  "servers": [
+    { "url": "https://briefready-scope-twin-1ccv.vercel.app", "description": "Production" },
+    { "url": "http://127.0.0.1:8000", "description": "Local dev server (python3 dev.py)" }
+  ],
+  "tags": [
+    { "name": "analysis", "description": "Read a brief." },
+    { "name": "simulation", "description": "Simulate and apply one new requirement." },
+    { "name": "service", "description": "Status and model chain." }
+  ],
+  "paths": {
+    "/api/analyze": {
+      "post": {
+        "tags": ["analysis"],
+        "summary": "Turn a brief into requirements, a graph, effort, risks and questions.",
+        "operationId": "analyze",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AnalyzeRequest" },
+              "example": {
+                "brief": "We run a small bakery. Customers should be able to see our cakes, add them to a basket and order for pickup. People should be able to make an account and see past orders. Please share a timeline and a price."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The full analysis. Pass `.project` to /api/simulate.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Analysis" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/simulate": {
+      "post": {
+        "tags": ["simulation"],
+        "summary": "Simulate one new requirement against a project. The baseline is never modified.",
+        "operationId": "simulate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SimulateRequest" },
+              "example": {
+                "project": { "title": "Bakery site", "brief": "…", "requirements": [{ "id": "R1", "title": "User authentication" }] },
+                "change": "Customers should be able to pay online before pickup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The impact report and the twin project. Pass `.twin` to /api/apply.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Simulation" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/apply": {
+      "post": {
+        "tags": ["simulation"],
+        "summary": "Merge a simulated twin into the project and return the updated brief.",
+        "operationId": "apply",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["twin"],
+                "properties": { "twin": { "type": "object", "additionalProperties": true } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated project, its new fingerprint and the updated brief.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Applied" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": ["service"],
+        "summary": "Service status, the extraction chain, and a worked example brief and change.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    },
+    "/api/models": {
+      "get": {
+        "tags": ["service"],
+        "summary": "The model chain each configured key would call, in order.",
+        "operationId": "models",
+        "responses": {
+          "200": {
+            "description": "Providers and the planned chain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": { "type": "string" },
+                          "models": { "type": "array", "items": { "type": "string" } },
+                          "error": { "type": "string" }
+                        }
+                      }
+                    },
+                    "plan": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid input.",
+        "content": {
+          "application/json": {
+            "schema": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
+            "examples": {
+              "shortBrief": { "value": { "error": "The brief is too short to analyse. Paste at least one sentence." } },
+              "shortChange": { "value": { "error": "Describe the requirement you want to add." } },
+              "noProject": { "value": { "error": "Analyse a brief before simulating a change." } },
+              "nothingToApply": { "value": { "error": "Nothing to apply." } },
+              "badJson": { "value": { "error": "Request body must be valid JSON." } },
+              "notAnObject": { "value": { "error": "Request body must be a JSON object." } },
+              "tooLarge": { "value": { "error": "Request body is too large." } }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "AnalyzeRequest": {
+        "type": "object",
+        "required": ["brief"],
+        "properties": {
+          "brief": { "type": "string", "minLength": 12, "maxLength": 6000, "description": "The project brief. Whitespace is collapsed before the length check." },
+          "fast": { "type": "boolean", "default": false, "description": "Skip the model and answer from the deterministic rules pass." },
+          "mode": { "type": "string", "enum": ["rules", "ai", "engine"], "description": "Run one pipeline stage instead of the whole analysis." },
+          "requirements": { "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Only with mode=engine: the requirements from the previous stage." },
+          "engine": { "type": "object", "additionalProperties": true, "description": "Only with mode=engine: the engine info from the previous stage." }
+        }
+      },
+      "Requirement": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "R1, R2, … for the baseline; N6, N7, … for what a simulation adds." },
+          "title": { "type": "string" },
+          "category": { "type": "string" },
+          "status": { "type": "string", "enum": ["confirmed", "unclear", "missing"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "type": "string" },
+          "assumptions": { "type": "array", "items": { "type": "string" } },
+          "source": { "type": "string", "enum": ["brief", "requested", "proposed"] },
+          "depends_on": { "type": "array", "items": { "type": "string" } },
+          "proposed": { "type": "boolean" },
+          "work_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": { "type": "string" },
+                "label": { "type": "string" },
+                "hours": { "type": "number" },
+                "requirement_id": { "type": "string" }
+              }
+            }
+          },
+          "effort": {
+            "type": "object",
+            "properties": { "low": { "type": "number" }, "high": { "type": "number" } }
+          }
+        }
+      },
+      "Analysis": {
+        "type": "object",
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "fingerprint": { "type": "string" },
+          "graph": {
+            "type": "object",
+            "properties": {
+              "nodes": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": { "type": "string", "description": "The prerequisite." },
+                    "to": { "type": "string", "description": "The requirement that needs it." },
+                    "reason": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "total": { "type": "integer" },
+              "confirmed": { "type": "integer" },
+              "unclear": { "type": "integer" },
+              "missing": { "type": "integer" },
+              "dependencies": { "type": "integer" },
+              "blockers": { "type": "array", "items": { "type": "string" } },
+              "cycles": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+              "order": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "effort": { "$ref": "#/components/schemas/Effort" },
+          "risks": { "type": "array", "items": { "$ref": "#/components/schemas/Risk" } },
+          "decisions": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "questions": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "engine": { "$ref": "#/components/schemas/Engine" }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "brief": { "type": "string" },
+          "requirements": { "type": "array", "items": { "$ref": "#/components/schemas/Requirement" } },
+          "engine": { "type": "string", "description": "rules or ai." }
+        }
+      },
+      "Effort": {
+        "type": "object",
+        "properties": {
+          "lines": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "total_hours": { "type": "number" },
+          "low": { "type": "number" },
+          "high": { "type": "number" },
+          "note": { "type": "string", "description": "Illustrative estimate in engineering hours. Shared work is counted once." }
+        }
+      },
+      "Risk": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "reason": { "type": "string" },
+          "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+          "source_requirement": { "type": "string" }
+        }
+      },
+      "Engine": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "enum": ["rules", "ai"] },
+          "ai": { "type": "boolean" },
+          "provider": { "type": ["string", "null"] },
+          "model": { "type": ["string", "null"] },
+          "label": { "type": "string" },
+          "detail": { "type": "string" },
+          "fast": { "type": "boolean" }
+        }
+      },
+      "SimulateRequest": {
+        "type": "object",
+        "required": ["project", "change"],
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "change": { "type": "string", "minLength": 4, "maxLength": 400, "description": "One new requirement." }
+        }
+      },
+      "Simulation": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string" },
+              "requested": { "type": ["object", "null"], "additionalProperties": true },
+              "added": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "impact": {
+            "type": "object",
+            "properties": {
+              "requested_requirement": { "type": ["object", "null"], "additionalProperties": true },
+              "proposed_requirements": { "type": "array", "items": { "$ref": "#/components/schemas/Requirement" } },
+              "duplicates": {
+                "type": "array",
+                "description": "A change that matches an existing requirement by normalised title is listed here and nothing is added.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": { "type": "string" },
+                    "existing_id": { "type": "string" },
+                    "existing_title": { "type": "string" }
+                  }
+                }
+              },
+              "dependencies_added": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "dependency_count": { "type": "integer" },
+              "existing_affected": { "type": "array", "items": { "$ref": "#/components/schemas/Requirement" } },
+              "transitively_affected": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "effort": {
+                "type": "object",
+                "properties": {
+                  "before": { "type": "object", "additionalProperties": true },
+                  "after": { "type": "object", "additionalProperties": true },
+                  "delta": {
+                    "type": "object",
+                    "properties": { "low": { "type": "number" }, "high": { "type": "number" } }
+                  },
+                  "lines": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+                  "note": { "type": "string" }
+                }
+              },
+              "risks": { "type": "array", "items": { "$ref": "#/components/schemas/Risk" } },
+              "decisions": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "questions": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            }
+          },
+          "twin": { "$ref": "#/components/schemas/Project" },
+          "twin_fingerprint": { "type": "string" },
+          "baseline_fingerprint": { "type": "string" },
+          "baseline_unchanged": { "type": "boolean", "description": "True when the baseline was not touched. It never is." },
+          "engine": { "$ref": "#/components/schemas/Engine" }
+        }
+      },
+      "Applied": {
+        "type": "object",
+        "properties": {
+          "project": { "$ref": "#/components/schemas/Project" },
+          "fingerprint": { "type": "string" },
+          "brief": {
+            "type": "object",
+            "description": "The updated brief in structured form.",
+            "properties": {
+              "title": { "type": "string" },
+              "requirements": { "type": "array", "items": { "$ref": "#/components/schemas/Requirement" } },
+              "groups": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "effort": { "$ref": "#/components/schemas/Effort" },
+              "dependencies": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "questions": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+              "risks": { "type": "array", "items": { "$ref": "#/components/schemas/Risk" } },
+              "fingerprint": { "type": "string" }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "ai_providers": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "ai_provider_count": { "type": "integer" },
+          "gemini_key_present": { "type": "boolean" },
+          "last_extraction": { "type": "object", "additionalProperties": true },
+          "example": {
+            "type": "object",
+            "properties": { "brief": { "type": "string" }, "change": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}

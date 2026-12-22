@@ -236,10 +236,15 @@ export default function DependencyGraph({
   // Refit whenever the graph itself changes, so an applied change never
   // pushes new requirements off the visible canvas.
   useEffect(() => {
-    const id = setTimeout(() => {
+    const fit = () => {
       if (flowRef.current) flowRef.current.fitView({ padding: bare ? 0.06 : 0.1 })
-    }, 90)
-    return () => clearTimeout(id)
+    }
+    const first = setTimeout(fit, 90)
+    const second = setTimeout(fit, 400)
+    return () => {
+      clearTimeout(first)
+      clearTimeout(second)
+    }
   }, [graph.nodes.length, graph.edges.length, bare])
   const flowRef = useRef(null)
   const pressRef = useRef({ x: 0, y: 0 })
@@ -565,7 +570,11 @@ export default function DependencyGraph({
           defaultViewport={compact ? { x: 20, y: compactTopInset, zoom: 1 } : undefined}
           onInit={(instance) => {
             flowRef.current = instance
-            if (!compact) setTimeout(() => instance.fitView({ padding: 0.1 }), 60)
+            const fit = () => instance.fitView({ padding: bare ? 0.06 : 0.1 })
+            if (bare || !compact) {
+              setTimeout(fit, 60)
+              setTimeout(fit, 320)
+            }
           }}
           onNodeClick={onNodeClick}
           proOptions={{ hideAttribution: true }}
@@ -580,7 +589,7 @@ export default function DependencyGraph({
           zoomOnDoubleClick
           preventScrolling
           translateExtent={translateExtent}
-          minZoom={compact ? 0.4 : 0.3}
+          minZoom={bare ? 0.2 : compact ? 0.4 : 0.3}
           maxZoom={1.6}
         >
           <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(255,255,255,0.10)" />

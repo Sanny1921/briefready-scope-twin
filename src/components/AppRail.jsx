@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const STEPS = [
   'Paste the brief',
   'Check the requirements',
@@ -15,6 +17,7 @@ const DOT = {
 
 export default function AppRail({ analysis, sim, applied, selectedId, onSelect }) {
   const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
+  const [pickerOpen, setPickerOpen] = useState(false)
 
   return (
     <aside className="s-rail" aria-label="Project and requirements">
@@ -42,17 +45,29 @@ export default function AppRail({ analysis, sim, applied, selectedId, onSelect }
 
       {analysis ? (
         <>
-          <div className="s-rail-block" style={{ borderBottom: 0, paddingBottom: 4 }}>
+          <div className="s-rail-block s-req-head" style={{ borderBottom: 0, paddingBottom: 4 }}>
             <div className="s-label">Requirements</div>
+            <button
+              type="button"
+              className="s-reqs-toggle"
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((value) => !value)}
+            >
+              {analysis.project.requirements.length} requirements
+              <span aria-hidden="true">{pickerOpen ? '▴' : '▾'}</span>
+            </button>
           </div>
-          <ul className="s-reqs">
+          <ul className="s-reqs" data-open={pickerOpen}>
             {analysis.project.requirements.map((req) => (
               <li key={req.id}>
                 <button
                   type="button"
                   className="s-req"
                   data-active={selectedId === req.id}
-                  onClick={() => onSelect(req.id)}
+                  onClick={() => {
+                    onSelect(req.id)
+                    setPickerOpen(false)
+                  }}
                   title={req.title}
                 >
                   <span className="id">{req.id}</span>

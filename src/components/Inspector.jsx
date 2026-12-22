@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
 
 function Confidence({ value, color = 'var(--confirmed)' }) {
@@ -369,24 +369,92 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
   )
 }
 
+function Panel({ open, onClose, resetKey, children }) {
+  const [dy, setDy] = useState(0)
+  const startY = useRef(null)
+  const asideRef = useRef(null)
+
+  // A new subject (another requirement, a simulation, an applied change) starts
+  // at the top of the sheet instead of wherever the last one was scrolled.
+  useEffect(() => {
+    if (asideRef.current) asideRef.current.scrollTop = 0
+  }, [resetKey])
+
+  const onPointerDown = (event) => {
+    startY.current = event.clientY
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  const onPointerMove = (event) => {
+    if (startY.current === null) return
+    setDy(Math.max(0, event.clientY - startY.current))
+  }
+
+  const onPointerUp = (event) => {
+    if (startY.current === null) return
+    const distance = Math.max(dy, event.clientY - startY.current)
+    startY.current = null
+    setDy(0)
+    if (distance > 90 && onClose) onClose()
+  }
+
+  return (
+    <aside
+      ref={asideRef}
+      className={`s-insp${open ? ' is-open' : ''}`}
+      aria-label="Inspector"
+      style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined}
+    >
+      <div
+        className="s-grab"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        role="presentation"
+      >
+        <span aria-hidden="true" />
+      </div>
+      {children}
+    </aside>
+  )
+}
+
 export default function Inspector(props) {
-  const { analysis, requirement, titles, sim, applied, applying, onApply, onDiscard, onOpenReport, onOpenBrief, onSelect, onClear } = props
+  const {
+    analysis,
+    requirement,
+    titles,
+    sim,
+    applied,
+    applying,
+    onApply,
+    onDiscard,
+    onOpenReport,
+    onOpenBrief,
+    onSelect,
+    onClear,
+    open = false,
+    onClose,
+  } = props
 
   if (!analysis) {
     return (
-      <aside className="s-insp" aria-label="Inspector">
+      <Panel open={open} onClose={onClose} resetKey="empty">
         <div className="s-insp-head">Inspector</div>
         <div className="s-insp-title">Nothing to inspect yet</div>
         <div className="s-empty" style={{ marginTop: 8 }}>
           Paste a brief in the middle. BriefReady reads it, marks each requirement Confirmed, Unclear or Missing, and
           shows the dependency graph here. Selecting a requirement opens its evidence in this panel.
         </div>
-      </aside>
+      </Panel>
     )
   }
 
+  const resetKey = `${sim ? 'sim' : requirement ? requirement.id : 'overview'}:${applied ? 'applied' : 'open'}`
+
   return (
-    <aside className="s-insp" aria-label="Inspector">
+    <Panel open={open} onClose={onClose} resetKey={resetKey}>
       {sim ? (
         <ImpactSummary
           sim={sim}
@@ -403,6 +471,6 @@ export default function Inspector(props) {
       ) : (
         <Overview analysis={analysis} onSelect={onSelect} />
       )}
-    </aside>
+    </Panel>
   )
 }

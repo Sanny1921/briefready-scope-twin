@@ -66,6 +66,7 @@ export default function App() {
   const [stage, setStage] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [sheet, setSheet] = useState(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -281,6 +282,7 @@ export default function App() {
     setStage(null)
     setSelectedId(null)
     setSheet(null)
+    setMobileOpen(false)
   }, [])
 
   const focusChange = useCallback(() => {
@@ -290,6 +292,18 @@ export default function App() {
       input.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
   }, [])
+
+  // On a phone the inspector is a bottom sheet: open it whenever there is
+  // something new to read, and let the handle drag it away.
+  useEffect(() => {
+    if (selectedId || sim) setMobileOpen(true)
+  }, [selectedId, sim])
+
+  // On a phone the inspector is a bottom sheet: open it whenever there is
+  // something new to read, and let the handle drag it away.
+  useEffect(() => {
+    if (selectedId || sim) setMobileOpen(true)
+  }, [selectedId, sim])
 
   useEffect(() => {
     if (!notice) return undefined
@@ -398,8 +412,16 @@ export default function App() {
           onOpenBrief={() => setSheet('brief')}
           onSelect={setSelectedId}
           onClear={() => setSelectedId(null)}
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
         />
       </div>
+
+      {!mobileOpen && (sim || selectedId) ? (
+        <button type="button" className="s-reopen" onClick={() => setMobileOpen(true)}>
+          {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
+        </button>
+      ) : null}
 
       {notice ? (
         <div className="s-toast" role="status">

@@ -3,7 +3,7 @@ export default function Header({ title, fingerprint, hasRun, onReset, onSimulate
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-          <path d="M2.5 4h9M2.5 7h6M2.5 10h7.5" stroke="#1a1205" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M2.5 4h9M2.5 7h6M2.5 10h7.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </span>
       <span className="s-brand">BriefReady</span>

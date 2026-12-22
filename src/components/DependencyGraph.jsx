@@ -606,28 +606,28 @@ export default function DependencyGraph({
           data: route,
           style: {
             stroke: connected
-              ? 'rgba(245,179,1,0.95)'
+              ? 'rgba(244,119,22,0.95)'
               : isLong
                 ? isNew
-                  ? 'rgba(245,179,1,0.2)'
-                  : 'rgba(130,142,158,0.26)'
+                  ? 'rgba(244,119,22,0.28)'
+                  : 'rgba(25,46,80,0.18)'
                 : isNew
-                  ? 'rgba(245,179,1,0.42)'
+                  ? 'rgba(244,119,22,0.45)'
                   : dim
-                    ? 'rgba(148,163,184,0.16)'
-                    : 'rgba(130,142,158,0.42)',
+                    ? 'rgba(25,46,80,0.12)'
+                    : 'rgba(25,46,80,0.32)',
             strokeWidth: connected ? 2.4 : isLong ? 1.1 : isNew ? 1.5 : 1.2,
             opacity: dim ? 0.45 : 1,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: connected
-              ? 'rgba(245,179,1,0.95)'
+              ? 'rgba(244,119,22,0.95)'
               : isLong
-                ? 'rgba(160,168,180,0.35)'
+                ? 'rgba(25,46,80,0.30)'
                 : isNew
-                  ? 'rgba(245,179,1,0.5)'
-                  : 'rgba(130,142,158,0.6)',
+                  ? 'rgba(244,119,22,0.5)'
+                  : 'rgba(25,46,80,0.45)',
             width: 14,
             height: 14,
           },
@@ -798,7 +798,7 @@ export default function DependencyGraph({
           minZoom={vertical ? 0.7 : bare ? 0.2 : 0.3}
           maxZoom={vertical ? 2 : 1.6}
         >
-          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(255,255,255,0.10)" />
+          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
         {nothingMatches ? (

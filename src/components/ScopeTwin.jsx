@@ -40,11 +40,17 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
               if (event.key === 'Enter' && ready) onSimulate()
             }}
           />
-          <button type="button" className="s-btn s-btn-primary" onClick={onSimulate} disabled={!ready}>
-            {loading ? 'Simulating…' : 'Simulate impact'}
+          <button
+            type="button"
+            className="s-btn s-btn-primary"
+            onClick={onSimulate}
+            disabled={!ready}
+            aria-label={loading ? 'Simulating impact' : 'Simulate impact'}
+          >
+            <span className="s-btn-label">{loading ? 'Simulating…' : 'Simulate impact'}</span>
             {loading ? null : (
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M2 6h7M6 3l3 3-3 3" stroke="#1a1205" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M2 6h7M6 3l3 3-3 3" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             )}
           </button>

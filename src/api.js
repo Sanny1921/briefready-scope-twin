@@ -55,3 +55,8 @@ export const EXAMPLE_BRIEF = [
   'Please share a timeline and a price.',
 ].join('\n')
 export const EXAMPLE_CHANGE = 'Include subscription payments with recurring billing.'
+
+// The Scope Twin opens with a real requirement already in the field, so a
+// judge can tap Simulate impact without inventing one. It is ordinary text in
+// the input: clearing it and typing something else replaces it entirely.
+export const DEFAULT_CHANGE = 'Customers should be able to pay online before pickup'

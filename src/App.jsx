@@ -8,7 +8,7 @@ import ScopeTwin from './components/ScopeTwin.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
-import { api, EXAMPLE_BRIEF } from './api'
+import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
 
 function graphFrom(project, dependencies) {
   return {
@@ -55,7 +55,7 @@ export default function App() {
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
 
-  const [change, setChange] = useState('')
+  const [change, setChange] = useState(DEFAULT_CHANGE)
   const [sim, setSim] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simError, setSimError] = useState(null)

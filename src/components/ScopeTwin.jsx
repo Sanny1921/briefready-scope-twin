@@ -1,9 +1,14 @@
-const EXAMPLE_REQUIREMENTS = ['Pay online before pickup', 'SMS when the order is ready']
+import { DEFAULT_CHANGE } from '../api'
+
+const EXAMPLE_REQUIREMENTS = ['Send an SMS when the order is ready', 'Customers can cancel an order before pickup']
 
 export default function ScopeTwin({ change, onChange, onSimulate, loading, error }) {
   const ready = change.trim().length >= 4 && !loading
-  // Examples are a writing aid: they fill the field and nothing else.
-  const showExamples = change.trim().length === 0 && !loading
+  // The field opens with the example requirement in it. The alternates stay
+  // in view until the field holds something that is not that default, and
+  // they only ever fill the field - nothing runs from here.
+  const typed = change.trim().length > 0 && change.trim() !== DEFAULT_CHANGE
+  const showExamples = !loading && !typed
 
   return (
     <div className="s-bar">

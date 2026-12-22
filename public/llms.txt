@@ -1,0 +1,40 @@
+# BriefReady
+
+BriefReady turns a project brief written in prose into a structured requirement set, a dependency graph, and an impact simulation for one proposed new requirement. It is a static React app with a small JSON API; there is no login and no database.
+
+## Flow
+
+1. Paste the brief, or use the example brief, then press "Analyse brief".
+   POST /api/analyze  {"brief": "<text>"}
+   returns: project {title, brief, requirements[]}, graph {nodes[], edges[]}, metrics {total, dependencies}, effort {low, high, lines[]}, fingerprint, engine.
+
+2. Read the requirements. Each requirement has: id (R1, R2, ...), title, category, status (confirmed | unclear | missing), confidence (0-1), evidence (the words from the brief), assumptions[], depends_on[] (ids of prerequisites), work_items[].
+
+3. See the dependency graph. Each edge is {from, to} where from is the prerequisite and to is the requirement that needs it.
+
+4. Add one requirement and press "Simulate impact".
+   POST /api/simulate  {"project": {...}, "change": "<one requirement>"}
+   This never modifies the baseline project.
+
+5. Apply or discard the simulated change.
+   POST /api/apply  {"twin": {...}}
+   returns the new project, its new fingerprint and the updated brief.
+
+## What a simulated change returns
+
+impact: requested_requirement, proposed_requirements[], duplicates[] (a requirement already in the brief, not added again), dependencies_added[], dependency_count, existing_affected[], transitively_affected[], effort {before, after, delta, lines[]}, risks[], decisions[], questions[].
+twin: the candidate project (baseline plus the change). twin_fingerprint. baseline_unchanged: true when the baseline is untouched.
+
+## Routes
+
+/            the application (single page)
+/llms.txt    this file (text/plain)
+/AGENTS.md   the same facts written as agent instructions
+/api/analyze, /api/simulate, /api/apply, /api/health   POST with JSON, same origin
+
+## Rules the product holds to
+
+- Nothing runs without an explicit action: no API call on load, on focus or on refresh. A simulation starts only from the Simulate impact button or Enter in its field.
+- Effort is illustrative, always a range in engineering hours, and shared work is counted once.
+- Applying is explicit. The baseline is replaced by the applied project, the previous fingerprint is shown afterwards, and there is no server-side history.
+- Requirements that already exist in the baseline are not added twice; the impact report lists them as already in the brief.

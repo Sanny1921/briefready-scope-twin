@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://briefready-scope-twin-1ccv.vercel.app/sitemap.xml

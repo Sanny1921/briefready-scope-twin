@@ -5,10 +5,11 @@ import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
 import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
+import Guide from './components/Guide.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
-import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
+import { api, EXAMPLE_BRIEF } from './api'
 
 function graphFrom(project, dependencies) {
   return {
@@ -55,7 +56,7 @@ export default function App() {
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
 
-  const [change, setChange] = useState(DEFAULT_CHANGE)
+  const [change, setChange] = useState('')
   const [sim, setSim] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simError, setSimError] = useState(null)
@@ -458,6 +459,8 @@ export default function App() {
           {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
         </button>
       ) : null}
+
+      <Guide />
 
       {notice ? (
         <div className="s-toast" role="status">

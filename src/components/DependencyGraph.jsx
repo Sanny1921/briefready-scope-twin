@@ -315,10 +315,11 @@ export default function DependencyGraph({
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(externalSelected)
 
-  // The shell turns into a phone layout at 820px, so the graph follows it there.
+  // The shell turns into a phone layout at 820px. The graph itself stays a
+  // left-to-right flow at every width: on a phone the canvas is panned across
+  // instead of restacked into one tall column.
   const compact = vw <= 820
-  const vertical = compact
-  const vNodeWidth = Math.min(340, Math.max(250, vw - 36))
+  const vertical = false
 
   // Keep the graph highlight in step with the rail and the inspector.
   useEffect(() => {
@@ -327,18 +328,22 @@ export default function DependencyGraph({
 
   const flowRef = useRef(null)
 
+  useEffect(() => () => {
+    if (inertiaRef.current) cancelAnimationFrame(inertiaRef.current)
+  }, [])
+
   // Phone: open at full readable zoom at the top of the flow, never shrunk to
   // fit. Desktop: fit the whole picture, and refit when the graph changes.
   const startViewport = useMemo(
-    () => ({ x: Math.max(10, Math.round((vw - vNodeWidth) / 2)), y: 12, zoom: 1 }),
-    [vw, vNodeWidth],
+    () => ({ x: 14, y: 14, zoom: compact ? 0.8 : 1 }),
+    [compact],
   )
 
   useEffect(() => {
     const fit = () => {
       const instance = flowRef.current
       if (!instance) return
-      if (vertical) instance.setViewport(startViewport)
+      if (compact) instance.setViewport(startViewport)
       else instance.fitView({ padding: bare ? 0.06 : 0.1 })
     }
     const first = setTimeout(fit, 90)
@@ -347,7 +352,7 @@ export default function DependencyGraph({
       clearTimeout(first)
       clearTimeout(second)
     }
-  }, [graph.nodes.length, graph.edges.length, bare, vertical, startViewport])
+  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport])
 
   useEffect(() => {
     const onResize = () => {
@@ -360,23 +365,17 @@ export default function DependencyGraph({
   }, [])
   const pressRef = useRef({ x: 0, y: 0 })
   const draggedRef = useRef(false)
-
-  useEffect(() => {
-    const onResize = () => {
-      const nextCompact = window.innerWidth < 640
-      setCompact(nextCompact)
-      if (flowRef.current && !nextCompact) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
-    }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+  const lastMoveRef = useRef({ x: 0, y: 0, t: 0 })
+  const velRef = useRef({ x: 0, y: 0 })
+  const inertiaRef = useRef(0)
+  const pointerCountRef = useRef(0)
 
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
   const layoutInfo = useMemo(
-    () => (vertical ? layoutGraphVertical(graph.nodes, graph.edges, vNodeWidth) : layoutGraph(graph.nodes, graph.edges)),
-    [graph, vertical, vNodeWidth],
+    () => layoutGraph(graph.nodes, graph.edges),
+    [graph],
   )
 
   // Stable order: same brief, same lanes, same picture on every load.
@@ -659,15 +658,66 @@ export default function DependencyGraph({
   }, [layoutInfo, vertical, longLanes])
 
   const onPointerDown = (event) => {
+    pointerCountRef.current += 1
     pressRef.current = { x: event.clientX, y: event.clientY }
     draggedRef.current = false
+    lastMoveRef.current = { x: event.clientX, y: event.clientY, t: performance.now() }
+    velRef.current = { x: 0, y: 0 }
+    if (inertiaRef.current) {
+      cancelAnimationFrame(inertiaRef.current)
+      inertiaRef.current = 0
+    }
   }
 
   const onPointerMove = (event) => {
     if (!event.buttons) return
+    const now = performance.now()
+    const last = lastMoveRef.current
+    const dt = now - last.t
+    if (dt > 0) {
+      velRef.current = {
+        x: 0.7 * velRef.current.x + 0.3 * ((event.clientX - last.x) / dt),
+        y: 0.7 * velRef.current.y + 0.3 * ((event.clientY - last.y) / dt),
+      }
+    }
+    lastMoveRef.current = { x: event.clientX, y: event.clientY, t: now }
     const dx = event.clientX - pressRef.current.x
     const dy = event.clientY - pressRef.current.y
     if (Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) draggedRef.current = true
+  }
+
+  // A flick keeps the canvas moving and settles, like a native scroll view.
+  // Reduced motion turns it off: panning still works, it just stops dead.
+  const onPointerUp = () => {
+    pointerCountRef.current = Math.max(0, pointerCountRef.current - 1)
+    const flow = flowRef.current
+    const { x: vx, y: vy } = velRef.current
+    velRef.current = { x: 0, y: 0 }
+    // A pinch is not a flick: only a one-finger drag gets momentum, and the
+    // fling is capped so a fast gesture cannot throw the canvas off screen.
+    if (!flow || !draggedRef.current || pointerCountRef.current > 0) return
+    const speed = Math.hypot(vx, vy)
+    if (speed < 0.25) return
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const scale = Math.min(1, 3 / speed)
+    let { x, y, zoom } = flow.getViewport()
+    let stepX = vx * scale * 14
+    let stepY = vy * scale * 14
+    let travelled = 0
+    const step = () => {
+      stepX *= 0.92
+      stepY *= 0.92
+      x += stepX
+      y += stepY
+      travelled += Math.hypot(stepX, stepY)
+      flow.setViewport({ x, y, zoom })
+      if (Math.hypot(stepX, stepY) > 0.4 && travelled < 420) {
+        inertiaRef.current = requestAnimationFrame(step)
+      } else {
+        inertiaRef.current = 0
+      }
+    }
+    inertiaRef.current = requestAnimationFrame(step)
   }
 
   const onNodeClick = (_event, node) => {
@@ -679,13 +729,10 @@ export default function DependencyGraph({
 
   const compactTopInset = Math.max(80, -LANE_TOP + longLanes * LANE_STEP + 26)
 
-  const sectionClass = [bare ? 's-graph' : 'section section-canvas', vertical ? 'is-vertical' : '']
+  const sectionClass = [bare ? 's-graph' : 'section section-canvas']
     .filter(Boolean)
     .join(' ')
-  const sectionStyle = {
-    ...(bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null),
-    ...(vertical ? { '--vnode-w': `${vNodeWidth}px` } : null),
-  }
+  const sectionStyle = bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null
 
   return (
     <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle}>
@@ -754,6 +801,8 @@ export default function DependencyGraph({
         className={`graph-canvas${nothingMatches ? ' is-empty' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         style={
           bare
             ? { flex: 1, minHeight: 0, height: 'auto' }
@@ -769,12 +818,12 @@ export default function DependencyGraph({
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          fitView={!vertical}
+          fitView={!compact}
           fitViewOptions={{ padding: 0.1, minZoom: 0.2 }}
-          defaultViewport={vertical ? startViewport : compact ? { x: 20, y: compactTopInset, zoom: 1 } : undefined}
+          defaultViewport={compact ? startViewport : undefined}
           onInit={(instance) => {
             flowRef.current = instance
-            if (vertical) {
+            if (compact) {
               setTimeout(() => instance.setViewport(startViewport), 60)
               return
             }
@@ -795,12 +844,22 @@ export default function DependencyGraph({
           zoomOnDoubleClick
           preventScrolling
           translateExtent={translateExtent}
-          minZoom={vertical ? 0.7 : bare ? 0.2 : 0.3}
-          maxZoom={vertical ? 2 : 1.6}
+          minZoom={compact ? 0.35 : bare ? 0.2 : 0.3}
+          maxZoom={1.6}
         >
           <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
+        {compact ? (
+          <button
+            type="button"
+            className="graph-reset"
+            onClick={() => flowRef.current && flowRef.current.setViewport(startViewport)}
+            aria-label="Reset the graph view"
+          >
+            Reset view
+          </button>
+        ) : null}
         {nothingMatches ? (
           <div className="graph-empty" role="status">
             No requirement is {FILTERS.find((item) => item.key === filter)?.label.toLowerCase()} in this brief yet.

@@ -7,7 +7,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         <div>
           <div className="eyebrow">Step 1 · Paste the brief</div>
           <h2 className="h-section" id="brief-heading">
-            Start with your client&apos;s <em>brief</em>
+            Start with your client&apos;s brief
           </h2>
           <p className="section-desc">
             Paste the original project requirements to identify scope, gaps and dependencies.

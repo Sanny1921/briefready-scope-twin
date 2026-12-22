@@ -301,6 +301,38 @@ def detect_requirements(brief: str) -> List[Dict[str, Any]]:
     return found
 
 
+def implied_gaps(requirements: List[Dict[str, Any]], brief: str = "") -> List[Dict[str, Any]]:
+    """Essentials a brief leaves unnamed, from the deterministic rule set.
+
+    Used as a safety net: whether or not a model flags gaps, a brief that needs
+    money collected and never names a payment provider always shows that gap.
+    """
+    categories = {str(r.get("category", "")) for r in requirements}
+    titles = {str(r.get("title", "")).strip().lower() for r in requirements}
+    sentences = _sentences(brief)
+    evidence = "Implied by: %s" % (sentences[0] if sentences else str(brief).strip()[:120])
+    gaps: List[Dict[str, Any]] = []
+    for rule in IMPLIED_RULES:
+        if not any(cat in categories for cat in rule["when_any"]):
+            continue
+        if any(cat in categories for cat in rule["unless"]):
+            continue
+        if rule["title"].strip().lower() in titles:
+            continue
+        gaps.append(
+            {
+                "title": rule["title"],
+                "category": rule["category"],
+                "status": "missing",
+                "confidence": rule["confidence"],
+                "evidence": evidence,
+                "assumptions": [rule["assumption"]],
+                "source": "implied",
+            }
+        )
+    return gaps
+
+
 def detect_change(change_text: str) -> List[Dict[str, Any]]:
     """Extract the requested requirement from a single change sentence."""
     text = " ".join(str(change_text or "").split())

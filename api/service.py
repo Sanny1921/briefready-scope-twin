@@ -104,6 +104,9 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
         info.setdefault("ai", name == "ai")
         info.setdefault("label", "AI extraction" if name == "ai" else "Rule-based extraction")
         info.setdefault("detail", "Dependencies, effort and risk were computed by the Python engine.")
+        # Deterministic safety net: essentials the brief never names are still gaps,
+        # whichever extractor produced the list.
+        requirements = list(requirements) + extract_rules.implied_gaps(requirements, brief)
         result = engine.analyse(brief, requirements, name)
         result["engine"] = info
         return result
@@ -118,6 +121,7 @@ def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:
         brief = brief[:MAX_BRIEF_CHARS]
 
     requirements, info = _extract(brief, allow_llm=allow_llm)
+    requirements = list(requirements) + extract_rules.implied_gaps(requirements, brief)
     result = engine.analyse(brief, requirements, info["name"])
     result["engine"] = info
     return result

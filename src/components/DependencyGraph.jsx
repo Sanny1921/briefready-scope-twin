@@ -4,9 +4,13 @@ import '@xyflow/react/dist/style.css'
 
 const NODE_WIDTH = 216
 const NODE_HEIGHT = 118
-const COL_GAP = 88
+const MIN_GAP = 96
 const ROW_GAP = 30
+const LANE_STEP = 18
 const DRAG_THRESHOLD_PX = 6
+const EDGE_RADIUS = 10
+const STUB = 12
+const LANE_TOP = -46
 
 const STATUS_LABEL = {
   confirmed: 'Confirmed',
@@ -15,6 +19,8 @@ const STATUS_LABEL = {
   proposed: 'Proposed',
 }
 
+// One handle per link, spaced down the card edge, so two links never leave or
+// arrive at the same point.
 function ReqNode({ data }) {
   const classes = ['req-node', data.status]
   if (data.proposed) classes.push('proposed')
@@ -22,11 +28,33 @@ function ReqNode({ data }) {
   if (data.dimmed) classes.push('dimmed')
   if (data.selected) classes.push('selected')
   const status = data.proposed ? 'proposed' : data.status
+  const inCount = Math.max(1, data.inCount || 1)
+  const outCount = Math.max(1, data.outCount || 1)
 
   return (
     <div className={classes.join(' ')}>
-      <Handle type="target" position={Position.Left} className="rf-handle" isConnectable={false} />
-      <Handle type="source" position={Position.Right} className="rf-handle" isConnectable={false} />
+      {Array.from({ length: inCount }).map((_, index) => (
+        <Handle
+          key={`t${index}`}
+          id={`t${index}`}
+          type="target"
+          position={Position.Left}
+          className="rf-handle"
+          isConnectable={false}
+          style={{ top: `${((index + 1) / (inCount + 1)) * 100}%` }}
+        />
+      ))}
+      {Array.from({ length: outCount }).map((_, index) => (
+        <Handle
+          key={`s${index}`}
+          id={`s${index}`}
+          type="source"
+          position={Position.Right}
+          className="rf-handle"
+          isConnectable={false}
+          style={{ top: `${((index + 1) / (outCount + 1)) * 100}%` }}
+        />
+      ))}
       <div className={`req-head status-bg-${status}`}>
         <span className="req-id">{data.id}</span>
         <span className={`req-status status-${status}`}>{STATUS_LABEL[status] || status}</span>
@@ -38,9 +66,6 @@ function ReqNode({ data }) {
 }
 
 const nodeTypes = { req: ReqNode }
-
-const EDGE_GAP = 22
-const EDGE_RADIUS = 12
 
 function roundedPolyline(points, radius) {
   if (points.length < 2) return ''
@@ -67,22 +92,26 @@ function roundedPolyline(points, radius) {
   return d
 }
 
+// Adjacent columns: run through a lane of this link's own inside the gap.
+// Longer spans: arch above the cards on a lane of their own.
 function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data }) {
   const lane = data && data.lane !== undefined ? data.lane : null
+  const channelX = data && data.channelX !== undefined ? data.channelX : (sourceX + targetX) / 2
+  const stubX = data && data.stubX !== undefined ? data.stubX : sourceX + STUB
   const points =
     lane === null
       ? [
           [sourceX, sourceY],
-          [(sourceX + targetX) / 2, sourceY],
-          [(sourceX + targetX) / 2, targetY],
+          [channelX, sourceY],
+          [channelX, targetY],
           [targetX, targetY],
         ]
       : [
           [sourceX, sourceY],
-          [sourceX + EDGE_GAP, sourceY],
-          [sourceX + EDGE_GAP, lane],
-          [targetX - EDGE_GAP, lane],
-          [targetX - EDGE_GAP, targetY],
+          [stubX, sourceY],
+          [stubX, lane],
+          [channelX, lane],
+          [channelX, targetY],
           [targetX, targetY],
         ]
   return (
@@ -98,12 +127,11 @@ function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data
 
 const edgeTypes = { routed: RoutedEdge }
 
-function layout(nodes, edges) {
+function depthMap(nodes, edges) {
   const dependsOn = new Map(nodes.map((node) => [node.id, []]))
   edges.forEach((edge) => {
     if (dependsOn.has(edge.from)) dependsOn.get(edge.from).push(edge.to)
   })
-
   const depth = new Map()
   const visiting = new Set()
   const resolve = (id) => {
@@ -117,24 +145,31 @@ function layout(nodes, edges) {
     return value
   }
   nodes.forEach((node) => resolve(node.id))
+  return depth
+}
 
-  const columns = new Map()
-  return nodes.map((node) => {
-    const column = depth.get(node.id) || 0
-    const row = columns.get(column) || 0
-    columns.set(column, row + 1)
-    return {
-      id: node.id,
-      type: 'req',
-      position: {
-        x: column * (NODE_WIDTH + COL_GAP),
-        y: row * (NODE_HEIGHT + ROW_GAP),
-      },
-      data: node,
-      draggable: false,
-      selectable: true,
-    }
+function layoutGraph(nodes, edges) {
+  const depth = depthMap(nodes, edges)
+  const perGap = new Map()
+  edges.forEach((edge) => {
+    const from = depth.get(edge.to) || 0
+    const to = depth.get(edge.from) || 0
+    if (to - from === 1) perGap.set(from, (perGap.get(from) || 0) + 1)
   })
+  const busiestGap = Math.max(1, ...perGap.values())
+  const gap = Math.max(MIN_GAP, 30 + LANE_STEP * busiestGap)
+  const rows = new Map()
+  const positions = new Map()
+  nodes.forEach((node) => {
+    const column = depth.get(node.id) || 0
+    const row = rows.get(column) || 0
+    rows.set(column, row + 1)
+    positions.set(node.id, {
+      x: column * (NODE_WIDTH + gap),
+      y: row * (NODE_HEIGHT + ROW_GAP),
+    })
+  })
+  return { positions, gap, depth }
 }
 
 const FILTERS = [
@@ -166,6 +201,17 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
+  const layoutInfo = useMemo(() => layoutGraph(graph.nodes, graph.edges), [graph])
+
+  // Stable order: same brief, same lanes, same picture on every load.
+  const orderedEdges = useMemo(
+    () =>
+      [...graph.edges].sort((a, b) =>
+        a.from === b.from ? (a.to < b.to ? -1 : a.to > b.to ? 1 : 0) : a.from < b.from ? -1 : 1,
+      ),
+    [graph],
+  )
+
   const neighbours = useMemo(() => {
     if (!selected) return null
     const set = new Set([selected])
@@ -176,68 +222,131 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
     return set
   }, [selected, graph])
 
+  // How many links touch each card, so every link gets its own handle.
+  const handleCounts = useMemo(() => {
+    const inCount = new Map()
+    const outCount = new Map()
+    orderedEdges.forEach((edge) => {
+      inCount.set(edge.from, (inCount.get(edge.from) || 0) + 1)
+      outCount.set(edge.to, (outCount.get(edge.to) || 0) + 1)
+    })
+    return { inCount, outCount }
+  }, [orderedEdges])
+
   const nodes = useMemo(
     () =>
-      layout(
-        graph.nodes.map((node) => {
-          const status = node.proposed || added.has(node.id) ? 'proposed' : node.status
-          const matches = filter === 'all' || status === filter
-          return {
+      graph.nodes.map((node) => {
+        const status = node.proposed || added.has(node.id) ? 'proposed' : node.status
+        const matches = filter === 'all' || status === filter
+        return {
+          id: node.id,
+          type: 'req',
+          position: layoutInfo.positions.get(node.id) || { x: 0, y: 0 },
+          data: {
             ...node,
             status,
             affected: affected.has(node.id),
             proposed: node.proposed || added.has(node.id),
             dimmed: !matches || (neighbours ? !neighbours.has(node.id) : false),
             selected: selected === node.id,
-          }
-        }),
-        graph.edges,
-      ),
-    [graph, affected, added, filter, neighbours, selected],
+            inCount: handleCounts.inCount.get(node.id) || 1,
+            outCount: handleCounts.outCount.get(node.id) || 1,
+          },
+          draggable: false,
+          selectable: true,
+        }
+      }),
+    [graph, affected, added, filter, neighbours, selected, layoutInfo, handleCounts],
   )
 
-  const translateExtent = useMemo(() => {
-    if (!nodes.length) return undefined
-    const margin = 130
-    const xs = nodes.map((node) => node.position.x)
-    const ys = nodes.map((node) => node.position.y)
-    return [
-      [Math.min(...xs) - margin, Math.min(...ys) - margin],
-      [Math.max(...xs) + NODE_WIDTH + margin, Math.max(...ys) + NODE_HEIGHT + margin],
-    ]
-  }, [nodes])
+  // Routing: each link owns a lane, so no two links share a segment.
+  const routing = useMemo(() => {
+    const { gap, depth } = layoutInfo
+    const columnX = (column) => column * (NODE_WIDTH + gap)
+    const rowY = (id) => (layoutInfo.positions.get(id) || { y: 0 }).y
+    const outIndex = new Map()
+    const inIndex = new Map()
+    const byGap = new Map()
+    const longEdges = []
 
-  const edges = useMemo(() => {
-    const columnOf = new Map(
-      nodes.map((node) => [node.id, Math.round(node.position.x / (NODE_WIDTH + COL_GAP))]),
-    )
-    let laneCount = 0
-    return graph.edges.map((edge) => {
+    orderedEdges.forEach((edge) => {
+      const fromCol = depth.get(edge.to) || 0
+      const toCol = depth.get(edge.from) || 0
+      const span = toCol - fromCol
+      const key = `${edge.from}->${edge.to}`
+      const sourceHandle = `s${outIndex.get(edge.to) || 0}`
+      const targetHandle = `t${inIndex.get(edge.from) || 0}`
+      outIndex.set(edge.to, (outIndex.get(edge.to) || 0) + 1)
+      inIndex.set(edge.from, (inIndex.get(edge.from) || 0) + 1)
+      if (span <= 1) {
+        const list = byGap.get(fromCol) || []
+        list.push({ edge, key, sourceHandle, targetHandle, fromCol })
+        byGap.set(fromCol, list)
+      } else {
+        longEdges.push({ edge, key, sourceHandle, targetHandle, fromCol, toCol })
+      }
+    })
+
+    const result = new Map()
+    // Lanes inside a gap, ordered top to bottom by target then source.
+    byGap.forEach((list, fromCol) => {
+      list.sort((a, b) => {
+        const ay = rowY(a.edge.from)
+        const by = rowY(b.edge.from)
+        if (ay !== by) return ay - by
+        const asy = rowY(a.edge.to)
+        const bsy = rowY(b.edge.to)
+        if (asy !== bsy) return asy - bsy
+        return a.key < b.key ? -1 : 1
+      })
+      list.forEach((item, index) => {
+        const channelX = columnX(fromCol) + NODE_WIDTH + (gap * (index + 1)) / (list.length + 1)
+        result.set(item.key, { sourceHandle: item.sourceHandle, targetHandle: item.targetHandle, channelX })
+      })
+    })
+
+    // Long links arch over the cards, each on its own lane.
+    longEdges
+      .sort((a, b) => (a.toCol !== b.toCol ? a.toCol - b.toCol : rowY(a.edge.from) - rowY(b.edge.from)))
+      .forEach((item, index) => {
+        result.set(item.key, {
+          sourceHandle: item.sourceHandle,
+          targetHandle: item.targetHandle,
+          lane: LANE_TOP - index * LANE_STEP,
+          stubX: columnX(item.fromCol) + NODE_WIDTH + STUB + index * 8,
+          channelX: columnX(item.toCol) - 32 - index * 8,
+        })
+      })
+
+    return { map: result, longCount: longEdges.length }
+  }, [orderedEdges, layoutInfo])
+
+  const edges = useMemo(
+    () =>
+      orderedEdges.map((edge) => {
         const isNew = added.has(edge.from) || added.has(edge.to)
         const connected = selected ? edge.from === selected || edge.to === selected : false
         const dim = Boolean(selected) && !connected
+        const route = routing.map.get(`${edge.from}->${edge.to}`) || {}
         return {
           id: `${edge.from}-${edge.to}`,
           source: edge.to,
           target: edge.from,
+          sourceHandle: route.sourceHandle,
+          targetHandle: route.targetHandle,
           animated: false,
           type: 'routed',
-          data: (() => {
-            const span = (columnOf.get(edge.from) || 0) - (columnOf.get(edge.to) || 0)
-            if (span <= 1) return {}
-            const lane = -40 - laneCount * 16
-            laneCount += 1
-            return { lane }
-          })(),
+          data: route,
           style: {
             stroke: connected
               ? 'rgba(13,148,136,0.95)'
               : isNew
                 ? 'rgba(37,99,235,0.75)'
                 : dim
-                  ? 'rgba(148,163,184,0.28)'
-                  : 'rgba(100,116,139,0.55)',
+                  ? 'rgba(148,163,184,0.22)'
+                  : 'rgba(100,116,139,0.5)',
             strokeWidth: connected ? 2.4 : isNew ? 2 : 1.4,
+            opacity: dim ? 0.5 : 1,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
@@ -246,8 +355,19 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
             height: 14,
           },
         }
-      })
-  }, [graph, added, selected, filter, nodes])
+      }),
+    [orderedEdges, added, selected, routing],
+  )
+
+  const translateExtent = useMemo(() => {
+    if (!layoutInfo.positions.size) return undefined
+    const points = [...layoutInfo.positions.values()]
+    const margin = 190
+    return [
+      [Math.min(...points.map((p) => p.x)) - margin, Math.min(...points.map((p) => p.y)) + LANE_TOP - margin],
+      [Math.max(...points.map((p) => p.x)) + NODE_WIDTH + margin, Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + margin],
+    ]
+  }, [layoutInfo])
 
   const onPointerDown = (event) => {
     pressRef.current = { x: event.clientX, y: event.clientY }
@@ -267,6 +387,8 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
     setSelected(node.id)
     if (onSelect) onSelect(node.id)
   }
+
+  const compactTopInset = Math.max(80, -LANE_TOP + routing.longCount * LANE_STEP + 26)
 
   return (
     <section className="section section-canvas" aria-labelledby="graph-heading">
@@ -345,11 +467,11 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView={!compact}
-          fitViewOptions={{ padding: 0.08, minZoom: 0.2 }}
-          defaultViewport={compact ? { x: 20, y: 112, zoom: 1 } : undefined}
+          fitViewOptions={{ padding: 0.1, minZoom: 0.2 }}
+          defaultViewport={compact ? { x: 20, y: compactTopInset, zoom: 1 } : undefined}
           onInit={(instance) => {
             flowRef.current = instance
-            if (!compact) setTimeout(() => instance.fitView({ padding: 0.08 }), 60)
+            if (!compact) setTimeout(() => instance.fitView({ padding: 0.1 }), 60)
           }}
           onNodeClick={onNodeClick}
           proOptions={{ hideAttribution: true }}

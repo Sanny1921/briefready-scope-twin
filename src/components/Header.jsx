@@ -1,25 +1,50 @@
-export default function Header() {
+export default function Header({ title, fingerprint, hasRun, onReset, onSimulate }) {
   return (
-    <header className="site-header">
-      <div className="wrap header-inner">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M5 6h14M5 12h9M5 18h12" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </span>
-          <div>
-            <div className="brand-name">
-              BriefReady <span className="pill pill-teal">Scope Twin</span>
-            </div>
-            <div className="brand-tag">Simulate before you commit</div>
-          </div>
+    <header className="s-top">
+      <span className="s-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M2.5 4h9M2.5 7h6M2.5 10h7.5" stroke="#1a1205" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      </span>
+      <span className="s-brand">BriefReady</span>
+      <span className="s-chip">Scope Twin</span>
+
+      {hasRun ? (
+        <div className="s-crumb">
+          <span>/</span>
+          <b>{title}</b>
+          <span>/</span>
+          <span>baseline {fingerprint}</span>
         </div>
-        <div className="brand-event">
-          <div className="brand-event-line">CodeWarriors India 2026</div>
-          <div className="brand-event-team">Team POINTLESS.EXE</div>
+      ) : (
+        <div className="s-crumb">
+          <span>/</span>
+          <span>new brief</span>
         </div>
-      </div>
+      )}
+
+      <span className="s-spacer" />
+
+      {hasRun ? (
+        <>
+          <button
+            type="button"
+            className="s-btn s-btn-ghost"
+            style={{ height: 33, padding: '0 13px' }}
+            onClick={onReset}
+          >
+            Start over
+          </button>
+          <button
+            type="button"
+            className="s-btn s-btn-primary"
+            style={{ height: 33, padding: '0 15px' }}
+            onClick={onSimulate}
+          >
+            Simulate a change
+          </button>
+        </>
+      ) : null}
     </header>
   )
 }

@@ -1,0 +1,113 @@
+import { useState } from 'react'
+
+const STEPS = [
+  { label: 'Paste the brief', short: 'Brief' },
+  { label: 'Check the requirements', short: 'Requirements' },
+  { label: 'See what needs what', short: 'Graph' },
+  { label: 'Add one requirement', short: 'Add' },
+  { label: 'Apply or discard', short: 'Apply' },
+]
+
+const DOT = {
+  confirmed: 'var(--confirmed)',
+  unclear: 'var(--unclear)',
+  missing: 'var(--missing)',
+  proposed: 'var(--proposed)',
+}
+
+export default function AppRail({ analysis, sim, applied, selectedId, onSelect }) {
+  const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  return (
+    <aside className="s-rail" aria-label="Project and requirements">
+      <div className="s-rail-block">
+        <div className="s-label">Project</div>
+        <div className="s-project">{analysis ? analysis.project.title : 'No brief yet'}</div>
+        <div className="s-project-meta">
+          {analysis
+            ? `${analysis.project.brief.length} characters · ${analysis.metrics.total} requirements`
+            : 'Paste a brief to start'}
+        </div>
+      </div>
+
+      <ol className="s-steps" aria-label="Progress through the workflow">
+        {STEPS.map((step, index) => {
+          const state = index < active ? 'done' : index === active ? 'active' : 'upcoming'
+          return (
+            <li
+              key={step.label}
+              className="s-step"
+              data-state={state}
+              aria-current={state === 'active' ? 'step' : undefined}
+            >
+              <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
+              <span className="s-step-full">{step.label}</span>
+              <span className="s-step-short">{step.short}</span>
+            </li>
+          )
+        })}
+      </ol>
+
+      {analysis ? (
+        <>
+          <div className="s-rail-block s-req-head" style={{ borderBottom: 0, paddingBottom: 4 }}>
+            <div className="s-label">Requirements</div>
+            <button
+              type="button"
+              className="s-reqs-toggle"
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((value) => !value)}
+            >
+              {analysis.project.requirements.length} requirements
+              <span aria-hidden="true">{pickerOpen ? '▴' : '▾'}</span>
+            </button>
+          </div>
+          <ul className="s-reqs" data-open={pickerOpen}>
+            {analysis.project.requirements.map((req) => (
+              <li key={req.id}>
+                <button
+                  type="button"
+                  className="s-req"
+                  data-active={selectedId === req.id}
+                  onClick={() => {
+                    onSelect(req.id)
+                    setPickerOpen(false)
+                  }}
+                  title={req.title}
+                >
+                  <span className="id">{req.id}</span>
+                  <span className="t">{req.title}</span>
+                  <i
+                    style={{ background: DOT[req.proposed ? 'proposed' : req.status] || DOT.proposed }}
+                    aria-label={req.proposed ? 'proposed' : req.status}
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
+      <div className="s-rail-foot">
+        <div className="s-label">Baseline locked</div>
+        <div className="s-foot-value">{analysis ? analysis.fingerprint : '—'}</div>
+        <div className="s-foot-effort">
+          {analysis ? (
+            <>
+              {analysis.effort.low}–{analysis.effort.high} <small>h</small>
+            </>
+          ) : (
+            '—'
+          )}
+        </div>
+        <div className="s-foot-note">Illustrative effort</div>
+        <div className="s-credit">
+          BriefReady · CodeWarriors India 2026
+          <br />
+          Team POINTLESS.EXE
+        </div>
+      </div>
+    </aside>
+  )
+}

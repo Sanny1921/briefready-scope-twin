@@ -4,13 +4,23 @@ import '@xyflow/react/dist/style.css'
 
 const NODE_WIDTH = 216
 const NODE_HEIGHT = 118
-const MIN_GAP = 96
-const ROW_GAP = 30
-const LANE_STEP = 18
+const MIN_GAP = 88
+const ROW_GAP = 34
+const LANE_STEP = 16
+const MAX_ROWS = 4
+const SUB_GAP = 44
 const DRAG_THRESHOLD_PX = 6
 const EDGE_RADIUS = 10
 const STUB = 12
 const LANE_TOP = -46
+
+// Phone layout runs top to bottom: a 390px portrait screen has no room for a
+// left-to-right flow, so dependency depth becomes a row instead of a column.
+const V_NODE_HEIGHT = 120
+const V_ROW_GAP = 58
+const V_SIB_GAP = 18
+const V_LANE_STEP = 14
+const V_STUB = 14
 
 const STATUS_LABEL = {
   confirmed: 'Confirmed',
@@ -30,6 +40,15 @@ function ReqNode({ data }) {
   const status = data.proposed ? 'proposed' : data.status
   const inCount = Math.max(1, data.inCount || 1)
   const outCount = Math.max(1, data.outCount || 1)
+  // Vertical flow enters from the top and leaves from the bottom, so links
+  // spread across the card's width instead of down its side.
+  const vertical = Boolean(data.vertical)
+  const inPos = vertical ? Position.Top : Position.Left
+  const outPos = vertical ? Position.Bottom : Position.Right
+  const spread = (index, count) =>
+    vertical
+      ? { left: `${((index + 1) / (count + 1)) * 100}%` }
+      : { top: `${((index + 1) / (count + 1)) * 100}%` }
 
   return (
     <div className={classes.join(' ')}>
@@ -38,10 +57,10 @@ function ReqNode({ data }) {
           key={`t${index}`}
           id={`t${index}`}
           type="target"
-          position={Position.Left}
+          position={inPos}
           className="rf-handle"
           isConnectable={false}
-          style={{ top: `${((index + 1) / (inCount + 1)) * 100}%` }}
+          style={spread(index, inCount)}
         />
       ))}
       {Array.from({ length: outCount }).map((_, index) => (
@@ -49,10 +68,10 @@ function ReqNode({ data }) {
           key={`s${index}`}
           id={`s${index}`}
           type="source"
-          position={Position.Right}
+          position={outPos}
           className="rf-handle"
           isConnectable={false}
-          style={{ top: `${((index + 1) / (outCount + 1)) * 100}%` }}
+          style={spread(index, outCount)}
         />
       ))}
       <div className={`req-head status-bg-${status}`}>
@@ -125,7 +144,40 @@ function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data
   )
 }
 
-const edgeTypes = { routed: RoutedEdge }
+// Top-to-bottom counterpart of the router above: a link drops into its own
+// lane inside the gap between two rows, then turns down into the card below.
+// Links that skip a row take a lane at the side of the column instead.
+function VRoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data }) {
+  const info = data || {}
+  const midY = info.laneY !== undefined ? info.laneY : (sourceY + targetY) / 2
+  const points =
+    info.laneX !== undefined
+      ? [
+          [sourceX, sourceY],
+          [sourceX, info.stubY],
+          [info.laneX, info.stubY],
+          [info.laneX, targetY - V_STUB],
+          [targetX, targetY - V_STUB],
+          [targetX, targetY],
+        ]
+      : [
+          [sourceX, sourceY],
+          [sourceX, midY],
+          [targetX, midY],
+          [targetX, targetY],
+        ]
+  return (
+    <path
+      className="react-flow__edge-path"
+      d={roundedPolyline(points, EDGE_RADIUS)}
+      fill="none"
+      style={style}
+      markerEnd={markerEnd}
+    />
+  )
+}
+
+const edgeTypes = { routed: RoutedEdge, vrouted: VRoutedEdge }
 
 function depthMap(nodes, edges) {
   const dependsOn = new Map(nodes.map((node) => [node.id, []]))
@@ -158,18 +210,89 @@ function layoutGraph(nodes, edges) {
   })
   const busiestGap = Math.max(1, ...perGap.values())
   const gap = Math.max(MIN_GAP, 30 + LANE_STEP * busiestGap)
-  const rows = new Map()
-  const positions = new Map()
+
+  // Group by dependency depth: one column per depth, left to right.
+  const columns = new Map()
   nodes.forEach((node) => {
     const column = depth.get(node.id) || 0
-    const row = rows.get(column) || 0
-    rows.set(column, row + 1)
-    positions.set(node.id, {
-      x: column * (NODE_WIDTH + gap),
-      y: row * (NODE_HEIGHT + ROW_GAP),
-    })
+    if (!columns.has(column)) columns.set(column, [])
+    columns.get(column).push(node.id)
   })
-  return { positions, gap, depth }
+
+  const rowHeight = NODE_HEIGHT + ROW_GAP
+  const maxRows = Math.max(
+    1,
+    ...[...columns.values()].map((ids) => Math.min(ids.length, MAX_ROWS)),
+  )
+  const blockHeight = maxRows * rowHeight - ROW_GAP
+
+  const positions = new Map()
+  const xOf = new Map()
+  const widthOf = new Map()
+  let x = 0
+
+  ;[...columns.keys()]
+    .sort((a, b) => a - b)
+    .forEach((column) => {
+      const ids = columns.get(column)
+      // A column with many siblings wraps into sub-columns of at most MAX_ROWS,
+      // so one hub never produces a single endless vertical strip.
+      const subColumns = Math.ceil(ids.length / MAX_ROWS)
+      const rows = Math.min(ids.length, MAX_ROWS)
+      const height = rows * rowHeight - ROW_GAP
+      const top = (blockHeight - height) / 2
+      ids.forEach((id, index) => {
+        const sub = Math.floor(index / MAX_ROWS)
+        const row = index % MAX_ROWS
+        positions.set(id, {
+          x: x + sub * (NODE_WIDTH + SUB_GAP),
+          y: top + row * rowHeight,
+        })
+      })
+      const width = subColumns * NODE_WIDTH + (subColumns - 1) * SUB_GAP
+      xOf.set(column, x)
+      widthOf.set(column, width)
+      x += width + gap
+    })
+
+  return { positions, gap, depth, xOf, widthOf, blockHeight }
+}
+
+function layoutGraphVertical(nodes, edges, nodeWidth) {
+  const depth = depthMap(nodes, edges)
+  const rows = new Map()
+  nodes.forEach((node) => {
+    const row = depth.get(node.id) || 0
+    if (!rows.has(row)) rows.set(row, [])
+    rows.get(row).push(node.id)
+  })
+
+  const positions = new Map()
+  const rowTop = new Map()
+  const rowBottom = new Map()
+  let y = 0
+
+  ;[...rows.keys()]
+    .sort((a, b) => a - b)
+    .forEach((row) => {
+      const ids = rows.get(row)
+      rowTop.set(row, y)
+      ids.forEach((id, index) => {
+        positions.set(id, { x: 0, y: y + index * (V_NODE_HEIGHT + V_SIB_GAP) })
+      })
+      const height = ids.length * (V_NODE_HEIGHT + V_SIB_GAP) - V_SIB_GAP
+      rowBottom.set(row, y + height)
+      y += height + V_ROW_GAP
+    })
+
+  return {
+    positions,
+    depth,
+    rowTop,
+    rowBottom,
+    width: nodeWidth,
+    height: Math.max(0, y - V_ROW_GAP),
+  }
 }
 
 const FILTERS = [
@@ -180,11 +303,61 @@ const FILTERS = [
   { key: 'proposed', label: 'Proposed' },
 ]
 
-export default function DependencyGraph({ graph, affectedIds = [], newIds = [], onSelect }) {
-  const [compact, setCompact] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth < 640))
+export default function DependencyGraph({
+  graph,
+  affectedIds = [],
+  newIds = [],
+  onSelect,
+  bare = false,
+  externalSelected = null,
+}) {
+  const [vw, setVw] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth))
   const [filter, setFilter] = useState('all')
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(externalSelected)
+
+  // The shell turns into a phone layout at 820px, so the graph follows it there.
+  const compact = vw <= 820
+  const vertical = compact
+  const vNodeWidth = Math.min(340, Math.max(250, vw - 36))
+
+  // Keep the graph highlight in step with the rail and the inspector.
+  useEffect(() => {
+    setSelected(externalSelected)
+  }, [externalSelected])
+
   const flowRef = useRef(null)
+
+  // Phone: open at full readable zoom at the top of the flow, never shrunk to
+  // fit. Desktop: fit the whole picture, and refit when the graph changes.
+  const startViewport = useMemo(
+    () => ({ x: Math.max(10, Math.round((vw - vNodeWidth) / 2)), y: 12, zoom: 1 }),
+    [vw, vNodeWidth],
+  )
+
+  useEffect(() => {
+    const fit = () => {
+      const instance = flowRef.current
+      if (!instance) return
+      if (vertical) instance.setViewport(startViewport)
+      else instance.fitView({ padding: bare ? 0.06 : 0.1 })
+    }
+    const first = setTimeout(fit, 90)
+    const second = setTimeout(fit, 400)
+    return () => {
+      clearTimeout(first)
+      clearTimeout(second)
+    }
+  }, [graph.nodes.length, graph.edges.length, bare, vertical, startViewport])
+
+  useEffect(() => {
+    const onResize = () => {
+      const next = window.innerWidth
+      setVw(next)
+      if (flowRef.current && next > 820) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const pressRef = useRef({ x: 0, y: 0 })
   const draggedRef = useRef(false)
 
@@ -201,7 +374,10 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
-  const layoutInfo = useMemo(() => layoutGraph(graph.nodes, graph.edges), [graph])
+  const layoutInfo = useMemo(
+    () => (vertical ? layoutGraphVertical(graph.nodes, graph.edges, vNodeWidth) : layoutGraph(graph.nodes, graph.edges)),
+    [graph, vertical, vNodeWidth],
+  )
 
   // Stable order: same brief, same lanes, same picture on every load.
   const orderedEdges = useMemo(
@@ -245,6 +421,7 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           data: {
             ...node,
             status,
+            vertical,
             affected: affected.has(node.id),
             proposed: node.proposed || added.has(node.id),
             dimmed: !matches || (neighbours ? !neighbours.has(node.id) : false),
@@ -256,13 +433,15 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           selectable: true,
         }
       }),
-    [graph, affected, added, filter, neighbours, selected, layoutInfo, handleCounts],
+    [graph, affected, added, filter, neighbours, selected, layoutInfo, handleCounts, vertical],
   )
 
   // Routing: each link owns a lane, so no two links share a segment.
   const routing = useMemo(() => {
+    if (vertical) return { map: new Map(), longCount: 0 }
     const { gap, depth } = layoutInfo
-    const columnX = (column) => column * (NODE_WIDTH + gap)
+    const columnX = (column) => layoutInfo.xOf.get(column) || 0
+    const columnW = (column) => layoutInfo.widthOf.get(column) || NODE_WIDTH
     const rowY = (id) => (layoutInfo.positions.get(id) || { y: 0 }).y
     const outIndex = new Map()
     const inIndex = new Map()
@@ -300,26 +479,98 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
         return a.key < b.key ? -1 : 1
       })
       list.forEach((item, index) => {
-        const channelX = columnX(fromCol) + NODE_WIDTH + (gap * (index + 1)) / (list.length + 1)
+        const channelX = columnX(fromCol) + columnW(fromCol) + (gap * (index + 1)) / (list.length + 1)
         result.set(item.key, { sourceHandle: item.sourceHandle, targetHandle: item.targetHandle, channelX })
       })
     })
 
-    // Long links arch over the cards, each on its own lane.
+    // Long links arch around the cards on lanes of their own. Half go above the
+    // graph and half below, so one bundle never turns into a wall of lines.
     longEdges
       .sort((a, b) => (a.toCol !== b.toCol ? a.toCol - b.toCol : rowY(a.edge.from) - rowY(b.edge.from)))
       .forEach((item, index) => {
+        const above = index % 2 === 0
+        const rank = Math.floor(index / 2)
         result.set(item.key, {
           sourceHandle: item.sourceHandle,
           targetHandle: item.targetHandle,
-          lane: LANE_TOP - index * LANE_STEP,
-          stubX: columnX(item.fromCol) + NODE_WIDTH + STUB + index * 8,
-          channelX: columnX(item.toCol) - 32 - index * 8,
+          lane: above
+            ? LANE_TOP - rank * LANE_STEP
+            : layoutInfo.blockHeight + 52 + rank * LANE_STEP,
+          stubX: columnX(item.fromCol) + columnW(item.fromCol) + STUB + rank * 8,
+          channelX: columnX(item.toCol) - 32 - rank * 8,
         })
       })
 
     return { map: result, longCount: longEdges.length }
-  }, [orderedEdges, layoutInfo])
+  }, [orderedEdges, layoutInfo, vertical])
+
+  // Vertical routing: the same idea with rows instead of columns. Adjacent
+  // rows get a lane each inside the gap; links that skip a row run down the
+  // side of the column so they never cross the cards.
+  const routingV = useMemo(() => {
+    if (!vertical) return { map: new Map(), longCount: 0 }
+    const { depth, rowTop, rowBottom } = layoutInfo
+    const yOf = (id) => (layoutInfo.positions.get(id) || { y: 0 }).y
+    const outIndex = new Map()
+    const inIndex = new Map()
+    const byGap = new Map()
+    const longEdges = []
+
+    orderedEdges.forEach((edge) => {
+      const fromRow = depth.get(edge.to) || 0
+      const toRow = depth.get(edge.from) || 0
+      const span = toRow - fromRow
+      const key = `${edge.from}->${edge.to}`
+      const sourceHandle = `s${outIndex.get(edge.to) || 0}`
+      const targetHandle = `t${inIndex.get(edge.from) || 0}`
+      outIndex.set(edge.to, (outIndex.get(edge.to) || 0) + 1)
+      inIndex.set(edge.from, (inIndex.get(edge.from) || 0) + 1)
+      if (span <= 1) {
+        const list = byGap.get(fromRow) || []
+        list.push({ edge, key, sourceHandle, targetHandle, fromRow })
+        byGap.set(fromRow, list)
+      } else {
+        longEdges.push({ edge, key, sourceHandle, targetHandle, fromRow, toRow })
+      }
+    })
+
+    const result = new Map()
+    byGap.forEach((list, fromRow) => {
+      list.sort((a, b) => {
+        const ay = yOf(a.edge.to)
+        const by = yOf(b.edge.to)
+        if (ay !== by) return ay - by
+        return a.key < b.key ? -1 : 1
+      })
+      const top = rowBottom.get(fromRow) || 0
+      const nextTop = rowTop.get(fromRow + 1)
+      const bottom = nextTop !== undefined ? nextTop : top + V_ROW_GAP
+      list.forEach((item, index) => {
+        const laneY = top + ((bottom - top) * (index + 1)) / (list.length + 1)
+        result.set(item.key, { sourceHandle: item.sourceHandle, targetHandle: item.targetHandle, laneY })
+      })
+    })
+
+    longEdges
+      .sort((a, b) => (a.toRow !== b.toRow ? a.toRow - b.toRow : yOf(a.edge.from) - yOf(b.edge.from)))
+      .forEach((item, index) => {
+        const right = index % 2 === 0
+        const rank = Math.floor(index / 2)
+        result.set(item.key, {
+          sourceHandle: item.sourceHandle,
+          targetHandle: item.targetHandle,
+          laneX: right ? layoutInfo.width + 26 + rank * V_LANE_STEP : -26 - rank * V_LANE_STEP,
+          stubY: (rowBottom.get(item.fromRow) || 0) + V_STUB + rank * 6,
+        })
+      })
+
+    return { map: result, longCount: longEdges.length }
+  }, [orderedEdges, layoutInfo, vertical])
+
+  const activeRouting = vertical ? routingV : routing
+
+  const longLanes = Math.ceil((vertical ? routingV.longCount : routing.longCount) / 2)
 
   const edges = useMemo(
     () =>
@@ -327,7 +578,10 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
         const isNew = added.has(edge.from) || added.has(edge.to)
         const connected = selected ? edge.from === selected || edge.to === selected : false
         const dim = Boolean(selected) && !connected
-        const route = routing.map.get(`${edge.from}->${edge.to}`) || {}
+        const route = activeRouting.map.get(`${edge.from}->${edge.to}`) || {}
+        // Links that skip a column are drawn quietly until you select a node:
+        // the default view reads as a flow, selection reveals the long links.
+        const isLong = route.lane !== undefined || route.laneX !== undefined
         return {
           id: `${edge.from}-${edge.to}`,
           source: edge.to,
@@ -335,39 +589,61 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           sourceHandle: route.sourceHandle,
           targetHandle: route.targetHandle,
           animated: false,
-          type: 'routed',
+          type: vertical ? 'vrouted' : 'routed',
           data: route,
           style: {
             stroke: connected
-              ? 'rgba(13,148,136,0.95)'
-              : isNew
-                ? 'rgba(37,99,235,0.75)'
-                : dim
-                  ? 'rgba(148,163,184,0.22)'
-                  : 'rgba(100,116,139,0.5)',
-            strokeWidth: connected ? 2.4 : isNew ? 2 : 1.4,
-            opacity: dim ? 0.5 : 1,
+              ? 'rgba(245,179,1,0.95)'
+              : isLong
+                ? isNew
+                  ? 'rgba(245,179,1,0.2)'
+                  : 'rgba(130,142,158,0.26)'
+                : isNew
+                  ? 'rgba(245,179,1,0.42)'
+                  : dim
+                    ? 'rgba(148,163,184,0.16)'
+                    : 'rgba(130,142,158,0.42)',
+            strokeWidth: connected ? 2.4 : isLong ? 1.1 : isNew ? 1.5 : 1.2,
+            opacity: dim ? 0.45 : 1,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: connected ? 'rgba(13,148,136,0.95)' : isNew ? 'rgba(37,99,235,0.8)' : 'rgba(100,116,139,0.6)',
+            color: connected
+              ? 'rgba(245,179,1,0.95)'
+              : isLong
+                ? 'rgba(160,168,180,0.35)'
+                : isNew
+                  ? 'rgba(245,179,1,0.5)'
+                  : 'rgba(130,142,158,0.6)',
             width: 14,
             height: 14,
           },
         }
       }),
-    [orderedEdges, added, selected, routing],
+    [orderedEdges, added, selected, activeRouting, vertical],
   )
 
   const translateExtent = useMemo(() => {
     if (!layoutInfo.positions.size) return undefined
     const points = [...layoutInfo.positions.values()]
     const margin = 190
+    if (vertical) {
+      return [
+        [-margin, -margin],
+        [layoutInfo.width + margin, layoutInfo.height + margin],
+      ]
+    }
     return [
-      [Math.min(...points.map((p) => p.x)) - margin, Math.min(...points.map((p) => p.y)) + LANE_TOP - margin],
-      [Math.max(...points.map((p) => p.x)) + NODE_WIDTH + margin, Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + margin],
+      [
+        Math.min(...points.map((p) => p.x)) - margin,
+        Math.min(...points.map((p) => p.y)) + LANE_TOP - longLanes * LANE_STEP - margin,
+      ],
+      [
+        Math.max(...points.map((p) => p.x)) + NODE_WIDTH + margin,
+        Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + longLanes * LANE_STEP + margin,
+      ],
     ]
-  }, [layoutInfo])
+  }, [layoutInfo, vertical, longLanes])
 
   const onPointerDown = (event) => {
     pressRef.current = { x: event.clientX, y: event.clientY }
@@ -388,22 +664,35 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
     if (onSelect) onSelect(node.id)
   }
 
-  const compactTopInset = Math.max(80, -LANE_TOP + routing.longCount * LANE_STEP + 26)
+  const compactTopInset = Math.max(80, -LANE_TOP + longLanes * LANE_STEP + 26)
+
+  const sectionClass = [bare ? 's-graph' : 'section section-canvas', vertical ? 'is-vertical' : '']
+    .filter(Boolean)
+    .join(' ')
+  const sectionStyle = {
+    ...(bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null),
+    ...(vertical ? { '--vnode-w': `${vNodeWidth}px` } : null),
+  }
 
   return (
-    <section className="section section-canvas" aria-labelledby="graph-heading">
-      <div className="section-head">
-        <div>
-          <div className="eyebrow">Step 3 · See what needs what</div>
-          <h2 className="h-section" id="graph-heading">
-            What needs what
-          </h2>
-          <p className="section-desc">
-            Arrows point from a prerequisite to the requirement that needs it. Select a requirement to highlight what
-            connects to it.
-          </p>
+    <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle}>
+      {bare ? null : (
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Step 3 · See what needs what</div>
+            <h2 className="h-section" id="graph-heading">
+              What needs what
+            </h2>
+            <p className="section-desc">
+              Arrows point from a prerequisite to the requirement that needs it. Select a requirement to highlight what
+              connects to it.
+            </p>
+          </div>
         </div>
-        <div className="row" role="group" aria-label="Highlight requirements by status">
+      )}
+
+      <div className="graph-toolbar">
+        <div className="row" role="group" aria-label="Highlight requirements by status" style={{ gap: 6 }}>
           {FILTERS.map((item) => (
             <button
               key={item.key}
@@ -417,9 +706,6 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="graph-toolbar">
         <div className="legend">
           <span className="legend-item">
             <span className="legend-dot" style={{ background: 'var(--confirmed)' }} aria-hidden="true" /> Confirmed
@@ -455,23 +741,33 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
         className="graph-canvas"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        style={{
-          height: compact
-            ? 'min(560px, 66vh)'
-            : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)`,
-        }}
+        style={
+          bare
+            ? { flex: 1, minHeight: 0, height: 'auto' }
+            : {
+                height: compact
+                  ? 'min(560px, 66vh)'
+                  : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)`,
+              }
+        }
       >
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          fitView={!compact}
+          fitView={!vertical}
           fitViewOptions={{ padding: 0.1, minZoom: 0.2 }}
-          defaultViewport={compact ? { x: 20, y: compactTopInset, zoom: 1 } : undefined}
+          defaultViewport={vertical ? startViewport : compact ? { x: 20, y: compactTopInset, zoom: 1 } : undefined}
           onInit={(instance) => {
             flowRef.current = instance
-            if (!compact) setTimeout(() => instance.fitView({ padding: 0.1 }), 60)
+            if (vertical) {
+              setTimeout(() => instance.setViewport(startViewport), 60)
+              return
+            }
+            const fit = () => instance.fitView({ padding: bare ? 0.06 : 0.1 })
+            setTimeout(fit, 60)
+            setTimeout(fit, 320)
           }}
           onNodeClick={onNodeClick}
           proOptions={{ hideAttribution: true }}
@@ -486,18 +782,20 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           zoomOnDoubleClick
           preventScrolling
           translateExtent={translateExtent}
-          minZoom={compact ? 0.4 : 0.3}
-          maxZoom={1.6}
+          minZoom={vertical ? 0.7 : bare ? 0.2 : 0.3}
+          maxZoom={vertical ? 2 : 1.6}
         >
-          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.11)" />
+          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(255,255,255,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
       </div>
 
-      <div className="graph-foot">
-        {graph.edges.length} dependency links across {graph.nodes.length} requirements. Drag the canvas to pan, scroll
-        or pinch to zoom.
-      </div>
+      {bare ? null : (
+        <div className="graph-foot">
+          {graph.edges.length} dependency links across {graph.nodes.length} requirements. Drag the canvas to pan, scroll
+          or pinch to zoom.
+        </div>
+      )}
     </section>
   )
 }

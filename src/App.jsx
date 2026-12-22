@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Header from './components/Header.jsx'
-import Hero from './components/Hero.jsx'
-import StepRail from './components/StepRail.jsx'
+import AppRail from './components/AppRail.jsx'
 import BriefCard from './components/BriefCard.jsx'
-import RequirementDrawer from './components/RequirementDrawer.jsx'
-import MetricStrip from './components/MetricStrip.jsx'
-import RequirementExplorer from './components/RequirementExplorer.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
+import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
+import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
-import Footer from './components/Footer.jsx'
 import { api, EXAMPLE_BRIEF } from './api'
 
 function graphFrom(project, dependencies) {
@@ -50,11 +47,9 @@ function metricsFrom(project, dependencies) {
 }
 
 const STORAGE_KEY = 'briefready:last-run:v1'
-const DONE_LABEL =
-  'Your analysis has been completed. Scroll down to see the requirements and the dependency graph.'
+const DONE_LABEL = 'Your analysis is complete. Pick a requirement to see the evidence behind it.'
 
 export default function App() {
-  // Nothing runs on load. The box starts empty and a run only happens on a tap.
   const [brief, setBrief] = useState('')
   const [analysis, setAnalysis] = useState(null)
   const [analysing, setAnalysing] = useState(false)
@@ -70,6 +65,8 @@ export default function App() {
   const [notice, setNotice] = useState(null)
   const [stage, setStage] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
+  const [sheet, setSheet] = useState(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -79,7 +76,6 @@ export default function App() {
     briefRef.current = brief
   }, [brief])
 
-  // Restore the last finished run from saved state. No request, no model call.
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -96,7 +92,6 @@ export default function App() {
     }
   }, [])
 
-  // Keep the last finished run so a refresh shows it without asking the model again.
   useEffect(() => {
     if (!analysis) return
     try {
@@ -110,7 +105,6 @@ export default function App() {
   }, [analysis, applied])
 
   const runAnalyse = useCallback(async (text) => {
-    // One run per tap: ignore a second tap while one is in flight.
     if (runningRef.current) return
     if (!text || !text.trim()) return
     runningRef.current = true
@@ -121,6 +115,7 @@ export default function App() {
 
     setAnalysing(true)
     setSelectedId(null)
+    setSheet(null)
     setAnalyseError(null)
     setSim(null)
     setApplied(null)
@@ -128,18 +123,10 @@ export default function App() {
     setStage({ key: 'rules', label: 'Reading the brief', startedAt })
 
     try {
-      // Step 1 (real request): the deterministic extractor, fast enough to render at once.
       const rules = await api.stage(text, 'rules')
       if (!alive()) return
       setAnalysis(rules)
 
-      // Step 2 (real request): the provider chain. Step 3 (real request): the
-      // engine over whatever the AI returned. The status line reports each one
-      // as it happens. Model names stay in the logs and /api/health, never in
-      // the interface.
-      // The lines the user sees while the model works. They rotate on a timer
-      // tied to the real request: the moment the call returns, the rotation
-      // stops and the next real phase takes over.
       const ASKING_LINES = [
         'Asking the model',
         'Model is processing',
@@ -179,7 +166,7 @@ export default function App() {
           setAnalysing(false)
           setStage({
             key: 'done',
-            label: 'Your analysis is ready from the rules pass. Scroll down to see the requirements.',
+            label: 'Analysis ready from the rules pass. The model was not available.',
             startedAt,
             endedAt: Date.now(),
             done: true,
@@ -232,6 +219,7 @@ export default function App() {
     try {
       const result = await api.simulate(analysis.project, change)
       setSim(result)
+      setSelectedId(null)
     } catch (error) {
       setSimError(error.message)
     } finally {
@@ -272,6 +260,57 @@ export default function App() {
     setApplied(null)
   }, [sim])
 
+  const reset = useCallback(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY)
+    } catch (error) {
+      // Nothing to clear.
+    }
+    analyseToken.current += 1
+    runningRef.current = false
+    setBrief('')
+    setAnalysis(null)
+    setAnalysing(false)
+    setAnalyseError(null)
+    setChange('')
+    setSim(null)
+    setSimulating(false)
+    setSimError(null)
+    setApplied(null)
+    setApplying(false)
+    setNotice(null)
+    setStage(null)
+    setSelectedId(null)
+    setSheet(null)
+    setMobileOpen(false)
+  }, [])
+
+  const focusChange = useCallback(() => {
+    const input = document.getElementById('change-input')
+    if (input) {
+      input.focus()
+      input.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [])
+
+  // On a phone the inspector is a bottom sheet: open it whenever there is
+  // something new to read, and let the handle drag it away.
+  useEffect(() => {
+    if (selectedId || sim) setMobileOpen(true)
+  }, [selectedId, sim])
+
+  // On a phone the inspector is a bottom sheet: open it whenever there is
+  // something new to read, and let the handle drag it away.
+  useEffect(() => {
+    if (selectedId || sim) setMobileOpen(true)
+  }, [selectedId, sim])
+
+  useEffect(() => {
+    if (!notice) return undefined
+    const id = setTimeout(() => setNotice(null), 6000)
+    return () => clearTimeout(id)
+  }, [notice])
+
   const affectedIds = useMemo(
     () => (sim ? sim.impact.existing_affected.map((req) => req.id) : []),
     [sim],
@@ -281,86 +320,132 @@ export default function App() {
     [sim],
   )
 
-  return (
-    <div className="min-h-screen">
-      <Header />
-      <Hero />
-      <StepRail active={applied ? 4 : sim ? 3 : analysis ? 1 : 0} />
+  const titles = useMemo(() => {
+    if (!analysis) return {}
+    const map = {}
+    analysis.project.requirements.forEach((req) => {
+      map[req.id] = req.title
+    })
+    return map
+  }, [analysis])
 
-      <main className="wrap space-y-6 pb-8">
-        <BriefCard
-          brief={brief}
-          onChange={setBrief}
-          onAnalyse={() => runAnalyse(brief)}
-          onExample={() => setBrief(EXAMPLE_BRIEF)}
-          loading={analysing}
-          engine={analysis ? analysis.engine : null}
-          stage={stage}
-          error={analyseError}
+  const requirement = analysis && selectedId
+    ? analysis.project.requirements.find((req) => req.id === selectedId) || null
+    : null
+
+  return (
+    <div className="s-app">
+      <Header
+        title={analysis ? analysis.project.title : ''}
+        fingerprint={analysis ? analysis.fingerprint : ''}
+        hasRun={Boolean(analysis)}
+        onReset={reset}
+        onSimulate={focusChange}
+      />
+
+      <div className="s-body">
+        <AppRail
+          analysis={analysis}
+          sim={sim}
+          applied={applied}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
         />
 
-        {analysing && !analysis ? (
-          <div className="section">
-            <div className="section-body row" style={{ gap: 12 }}>
-              <span className="spin" aria-hidden="true" />
-              <span className="helper">Reading the brief, extracting requirements and building the dependency graph…</span>
+        <main className="s-stage">
+          {analysis ? (
+            <>
+              <div className="s-stage-head">
+                <span className="eyebrow">Step 3 · See what needs what</span>
+                <span className="s-stage-title">Dependency graph</span>
+                <span className="s-stage-metrics">
+                  {analysis.metrics.total} requirements · {analysis.metrics.dependencies} links ·{' '}
+                  {analysis.effort.low}–{analysis.effort.high} h
+                </span>
+              </div>
+              <div className="s-canvas">
+                <DependencyGraph
+                  bare
+                  graph={analysis.graph}
+                  affectedIds={affectedIds}
+                  newIds={newIds}
+                  externalSelected={selectedId}
+                  onSelect={setSelectedId}
+                />
+              </div>
+              <ScopeTwin
+                change={change}
+                onChange={setChange}
+                onSimulate={simulate}
+                loading={simulating}
+                error={simError}
+              />
+            </>
+          ) : (
+            <div className="s-compose">
+              <div className="s-compose-inner">
+                <BriefCard
+                  brief={brief}
+                  onChange={setBrief}
+                  onAnalyse={() => runAnalyse(brief)}
+                  onExample={() => setBrief(EXAMPLE_BRIEF)}
+                  loading={analysing}
+                  engine={analysis ? analysis.engine : null}
+                  stage={stage}
+                  error={analyseError}
+                />
+              </div>
             </div>
-          </div>
-        ) : null}
+          )}
+        </main>
 
-        {analysis ? (
-          <>
-            <MetricStrip analysis={analysis} />
-            <RequirementExplorer
-              requirements={analysis.project.requirements}
-              affectedIds={affectedIds}
-              newIds={newIds}
-              onSelect={setSelectedId}
-            />
-            <DependencyGraph
-              graph={analysis.graph}
-              affectedIds={affectedIds}
-              newIds={newIds}
-              onSelect={setSelectedId}
-            />
-            <ScopeTwin
-              change={change}
-              onChange={setChange}
-              onSimulate={simulate}
-              loading={simulating}
-              baselineFingerprint={analysis.fingerprint}
-              error={simError}
-            />
-          </>
-        ) : null}
-
-        {notice ? (
-          <div className="notice" role="status">
-            <span aria-hidden="true">✓</span>
-            <span>{notice}</span>
-          </div>
-        ) : null}
-
-        {sim ? <ImpactReport
+        <Inspector
+          analysis={analysis}
+          requirement={requirement}
+          titles={titles}
           sim={sim}
-          applied={Boolean(applied)}
+          applied={applied}
           applying={applying}
           onApply={apply}
           onDiscard={discard}
-          baselineDeps={analysis ? analysis.metrics.dependencies : 0}
-        /> : null}
-
-        {applied ? <UpdatedBrief applied={applied} /> : null}
-      </main>
-
-      <Footer />
-
-      {selectedId && analysis ? (
-        <RequirementDrawer
-          requirement={analysis.project.requirements.find((req) => req.id === selectedId) || null}
-          titles={Object.fromEntries(analysis.project.requirements.map((req) => [req.id, req.title]))}
-          onClose={() => setSelectedId(null)}
+          onOpenReport={() => setSheet('report')}
+          onOpenBrief={() => setSheet('brief')}
+          onSelect={setSelectedId}
+          onClear={() => setSelectedId(null)}
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
         />
+      </div>
+
+      {!mobileOpen && (sim || selectedId) ? (
+        <button type="button" className="s-reopen" onClick={() => setMobileOpen(true)}>
+          {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
+        </button>
+      ) : null}
+
+      {notice ? (
+        <div className="s-toast" role="status">
+          {notice}
+        </div>
+      ) : null}
+
+      {sheet === 'report' && sim ? (
+        <Sheet title="Scope Twin result" onClose={() => setSheet(null)}>
+          <ImpactReport
+            sim={sim}
+            applied={Boolean(applied)}
+            applying={applying}
+            onApply={apply}
+            onDiscard={discard}
+            baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+          />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'brief' && applied ? (
+        <Sheet title="Updated brief" onClose={() => setSheet(null)}>
+          <UpdatedBrief applied={applied} />
+        </Sheet>
       ) : null}
     </div>
   )

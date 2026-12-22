@@ -15,9 +15,9 @@ function Confidence({ value, color = 'var(--confirmed)' }) {
 
 function Compare({ label, before, after, delta }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
-      <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{label}</span>
-      <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 6 }}>
+    <div style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
         <span style={{ fontFamily: '"IBM Plex Mono", monospace', fontSize: 12, color: 'var(--muted)' }}>{before}</span>
         <span style={{ color: '#5a6472', fontSize: 11 }}>→</span>
         <span style={{ fontFamily: '"IBM Plex Mono", monospace', fontSize: 12.5, color: 'var(--text)' }}>{after}</span>
@@ -30,12 +30,13 @@ function Compare({ label, before, after, delta }) {
               background: 'rgba(245,179,1,0.12)',
               borderRadius: 5,
               padding: '1px 6px',
+              marginLeft: 'auto',
             }}
           >
             {delta}
           </span>
         ) : null}
-      </span>
+      </div>
     </div>
   )
 }
@@ -271,14 +272,43 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
       </div>
 
       <div className="s-sec">
-        <div className="s-sec-label">
-          New risks · {impact.risks.length} · open decisions · {impact.decisions.length}
-        </div>
-        {impact.risks.slice(0, 2).map((risk) => (
-          <div className="s-empty" key={risk.title} style={{ marginTop: 7, color: 'var(--text-2)' }}>
-            <strong style={{ color: 'var(--text)' }}>{risk.title}.</strong> {risk.reason}
+        <div className="s-sec-label">New risks · {impact.risks.length}</div>
+        {impact.risks.length ? (
+          impact.risks.slice(0, 3).map((risk) => (
+            <div className="s-empty" key={risk.title} style={{ marginTop: 8, color: 'var(--text-2)' }}>
+              <strong style={{ color: 'var(--text)' }}>{risk.title}.</strong> {risk.reason}
+            </div>
+          ))
+        ) : (
+          <div className="s-empty" style={{ marginTop: 7 }}>
+            This change adds no new risk from the rule set.
           </div>
-        ))}
+        )}
+        {impact.risks.length > 3 ? (
+          <div className="s-empty" style={{ marginTop: 6 }}>
+            +{impact.risks.length - 3} more in the full report
+          </div>
+        ) : null}
+      </div>
+
+      <div className="s-sec">
+        <div className="s-sec-label">Open decisions · {impact.decisions.length}</div>
+        {impact.decisions.length ? (
+          impact.decisions.slice(0, 4).map((decision) => (
+            <div className="s-empty" key={decision.question} style={{ marginTop: 8, color: 'var(--text-2)' }}>
+              {decision.question}
+            </div>
+          ))
+        ) : (
+          <div className="s-empty" style={{ marginTop: 7 }}>
+            No open question was raised by this change.
+          </div>
+        )}
+        {impact.decisions.length > 4 ? (
+          <div className="s-empty" style={{ marginTop: 6 }}>
+            +{impact.decisions.length - 4} more in the full report
+          </div>
+        ) : null}
       </div>
 
       <div className="s-acts">

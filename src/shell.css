@@ -1898,3 +1898,56 @@ textarea:focus {
     display: none;
   }
 }
+
+
+/* Paper typography direction: font changes only, with existing spacing and colors preserved. */
+:root {
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+h1,
+h2,
+h3,
+.h-display,
+.h-section,
+.h-card,
+.s-brand,
+.s-project,
+.s-stage-title,
+.s-insp-title,
+.s-req .t,
+.req-node .req-title,
+.link-title,
+.document-title,
+.mini-value {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+h1 em,
+h2 em,
+h3 em {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.eyebrow,
+.s-chip,
+.s-crumb,
+.s-label,
+.s-insp-head,
+.s-sec-label,
+.s-bar-label,
+.s-foot-note,
+.s-stage-metrics,
+.s-pill,
+.pill,
+.s-step b,
+.s-req .id,
+.s-foot-value,
+.req-node .req-id,
+.req-node .req-status {
+  font-family: var(--font-mono);
+}

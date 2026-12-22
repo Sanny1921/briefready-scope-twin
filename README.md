@@ -43,6 +43,23 @@ they exist.
 | `POST /api/apply` | `{twin}` | updated project + updated brief |
 | `GET /api/health` | — | service status, whether Gemini is configured |
 
+## For agents, crawlers and search engines
+
+The app is meant to be readable by a machine without a click:
+
+| Path | What it is |
+| --- | --- |
+| `/llms.txt` | The short guide: what BriefReady does, the API at a glance, the rules it holds to. |
+| `/llms-full.txt` | The full contract: every endpoint with a real response body, every field, the error strings, the limits. |
+| `/AGENTS.md` | Step-by-step instructions for an agent driving the app or the API. |
+| `/openapi.json` | The same API as an OpenAPI 3.1 document. |
+| `/robots.txt`, `/sitemap.xml` | Crawler policy (everything public is allowed, AI crawlers included) and the sitemap. |
+| `/api/health` | Live status plus a worked example brief and change. |
+
+`index.html` carries the product description, the Open Graph and Twitter cards, a
+JSON-LD `WebApplication` block and a readable first paint, so a reader that never
+runs JavaScript still gets the page. React replaces it on mount.
+
 ## Run locally
 
 ```bash

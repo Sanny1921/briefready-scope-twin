@@ -379,6 +379,14 @@ export default function App() {
 
   return (
     <div className="s-app">
+      {/*
+        The page needs one heading for search engines and screen readers, and the
+        interface itself is a control panel rather than an article, so the page
+        heading is the product statement, kept off the visual layout.
+      */}
+      <h1 className="sr-only">
+        BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
+      </h1>
       <Header
         title={analysis ? analysis.project.title : ''}
         fingerprint={analysis ? analysis.fingerprint : ''}

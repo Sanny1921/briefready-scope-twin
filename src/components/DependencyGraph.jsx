@@ -431,10 +431,21 @@ export default function DependencyGraph({
           },
           draggable: false,
           selectable: true,
+          // The status chips hide every card that is not that status; the
+          // picture then holds only the requirements you asked to see.
+          hidden: !matches,
         }
       }),
     [graph, affected, added, filter, neighbours, selected, layoutInfo, handleCounts, vertical],
   )
+
+  // Links follow their cards: a link whose ends are both hidden goes too.
+  const visibleIds = useMemo(
+    () => new Set(nodes.filter((node) => !node.hidden).map((node) => node.id)),
+    [nodes],
+  )
+
+  const nothingMatches = filter !== 'all' && visibleIds.size === 0
 
   // Routing: each link owns a lane, so no two links share a segment.
   const routing = useMemo(() => {
@@ -574,7 +585,9 @@ export default function DependencyGraph({
 
   const edges = useMemo(
     () =>
-      orderedEdges.map((edge) => {
+      orderedEdges
+        .filter((edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to))
+        .map((edge) => {
         const isNew = added.has(edge.from) || added.has(edge.to)
         const connected = selected ? edge.from === selected || edge.to === selected : false
         const dim = Boolean(selected) && !connected
@@ -620,7 +633,7 @@ export default function DependencyGraph({
           },
         }
       }),
-    [orderedEdges, added, selected, activeRouting, vertical],
+    [orderedEdges, added, selected, activeRouting, vertical, visibleIds],
   )
 
   const translateExtent = useMemo(() => {
@@ -692,7 +705,7 @@ export default function DependencyGraph({
       )}
 
       <div className="graph-toolbar">
-        <div className="row" role="group" aria-label="Highlight requirements by status" style={{ gap: 6 }}>
+        <div className="row" role="group" aria-label="Show only requirements with this status" style={{ gap: 6 }}>
           {FILTERS.map((item) => (
             <button
               key={item.key}
@@ -738,7 +751,7 @@ export default function DependencyGraph({
       ) : null}
 
       <div
-        className="graph-canvas"
+        className={`graph-canvas${nothingMatches ? ' is-empty' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         style={
@@ -788,6 +801,12 @@ export default function DependencyGraph({
           <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(255,255,255,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
+        {nothingMatches ? (
+          <div className="graph-empty" role="status">
+            No requirement is {FILTERS.find((item) => item.key === filter)?.label.toLowerCase()} in this brief yet.
+            Choose another status, or add a requirement and simulate it.
+          </div>
+        ) : null}
       </div>
 
       {bare ? null : (

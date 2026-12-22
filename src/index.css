@@ -2454,3 +2454,59 @@ table.grid td:first-child {
     font-size: 30px;
   }
 }
+
+/* Graph pan and zoom: quiet controls, grab cursor, gestures stay in the canvas */
+.graph-canvas .react-flow__pane {
+  touch-action: none;
+  cursor: grab;
+}
+
+.graph-canvas .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+
+.graph-canvas .react-flow__controls {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+}
+
+.graph-canvas .react-flow__controls-button,
+.graph-canvas .react-flow__controls button {
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  transition: background 120ms ease;
+}
+
+.graph-canvas .react-flow__controls-button:last-child,
+.graph-canvas .react-flow__controls button:last-child {
+  border-bottom: 0;
+}
+
+.graph-canvas .react-flow__controls-button:hover,
+.graph-canvas .react-flow__controls button:hover {
+  background: var(--surface-2);
+}
+
+.graph-canvas .react-flow__controls-button svg,
+.graph-canvas .react-flow__controls button svg {
+  fill: var(--text-2);
+}
+
+.graph-canvas .react-flow__controls-button:hover svg,
+.graph-canvas .react-flow__controls button:hover svg {
+  fill: var(--text);
+}
+
+@media (max-width: 640px) {
+  .graph-canvas .react-flow__controls-button,
+  .graph-canvas .react-flow__controls button {
+    width: 40px;
+    height: 40px;
+  }
+}

@@ -3,8 +3,10 @@ import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType,
 import '@xyflow/react/dist/style.css'
 
 const NODE_WIDTH = 216
-const X_GAP = 300
-const Y_GAP = 112
+const NODE_HEIGHT = 118
+const COL_GAP = 88
+const ROW_GAP = 30
+const DRAG_THRESHOLD_PX = 6
 
 const STATUS_LABEL = {
   confirmed: 'Confirmed',
@@ -37,7 +39,66 @@ function ReqNode({ data }) {
 
 const nodeTypes = { req: ReqNode }
 
-function layout(nodes, edges, compact = false) {
+const EDGE_GAP = 22
+const EDGE_RADIUS = 12
+
+function roundedPolyline(points, radius) {
+  if (points.length < 2) return ''
+  let d = `M ${points[0][0]},${points[0][1]}`
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const [px, py] = points[i - 1]
+    const [cx, cy] = points[i]
+    const [nx, ny] = points[i + 1]
+    const inLen = Math.hypot(cx - px, cy - py)
+    const outLen = Math.hypot(nx - cx, ny - cy)
+    const r = Math.min(radius, inLen / 2, outLen / 2)
+    if (r < 0.5) {
+      d += ` L ${cx},${cy}`
+      continue
+    }
+    const ax = cx - ((cx - px) / inLen) * r
+    const ay = cy - ((cy - py) / inLen) * r
+    const bx = cx + ((nx - cx) / outLen) * r
+    const by = cy + ((ny - cy) / outLen) * r
+    d += ` L ${ax},${ay} Q ${cx},${cy} ${bx},${by}`
+  }
+  const last = points[points.length - 1]
+  d += ` L ${last[0]},${last[1]}`
+  return d
+}
+
+function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data }) {
+  const lane = data && data.lane !== undefined ? data.lane : null
+  const points =
+    lane === null
+      ? [
+          [sourceX, sourceY],
+          [(sourceX + targetX) / 2, sourceY],
+          [(sourceX + targetX) / 2, targetY],
+          [targetX, targetY],
+        ]
+      : [
+          [sourceX, sourceY],
+          [sourceX + EDGE_GAP, sourceY],
+          [sourceX + EDGE_GAP, lane],
+          [targetX - EDGE_GAP, lane],
+          [targetX - EDGE_GAP, targetY],
+          [targetX, targetY],
+        ]
+  return (
+    <path
+      className="react-flow__edge-path"
+      d={roundedPolyline(points, EDGE_RADIUS)}
+      fill="none"
+      style={style}
+      markerEnd={markerEnd}
+    />
+  )
+}
+
+const edgeTypes = { routed: RoutedEdge }
+
+function layout(nodes, edges) {
   const dependsOn = new Map(nodes.map((node) => [node.id, []]))
   edges.forEach((edge) => {
     if (dependsOn.has(edge.from)) dependsOn.get(edge.from).push(edge.to)
@@ -65,9 +126,13 @@ function layout(nodes, edges, compact = false) {
     return {
       id: node.id,
       type: 'req',
-      position: compact ? { x: row * 18, y: column * 158 + row * 84 } : { x: column * X_GAP, y: row * Y_GAP },
+      position: {
+        x: column * (NODE_WIDTH + COL_GAP),
+        y: row * (NODE_HEIGHT + ROW_GAP),
+      },
       data: node,
-      draggable: true,
+      draggable: false,
+      selectable: true,
     }
   })
 }
@@ -85,11 +150,14 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)
   const flowRef = useRef(null)
+  const pressRef = useRef({ x: 0, y: 0 })
+  const draggedRef = useRef(false)
 
   useEffect(() => {
     const onResize = () => {
-      setCompact(window.innerWidth < 640)
-      if (flowRef.current) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
+      const nextCompact = window.innerWidth < 640
+      setCompact(nextCompact)
+      if (flowRef.current && !nextCompact) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
@@ -124,14 +192,27 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           }
         }),
         graph.edges,
-        compact,
       ),
-    [graph, affected, added, compact, filter, neighbours, selected],
+    [graph, affected, added, filter, neighbours, selected],
   )
 
-  const edges = useMemo(
-    () =>
-      graph.edges.map((edge) => {
+  const translateExtent = useMemo(() => {
+    if (!nodes.length) return undefined
+    const margin = 130
+    const xs = nodes.map((node) => node.position.x)
+    const ys = nodes.map((node) => node.position.y)
+    return [
+      [Math.min(...xs) - margin, Math.min(...ys) - margin],
+      [Math.max(...xs) + NODE_WIDTH + margin, Math.max(...ys) + NODE_HEIGHT + margin],
+    ]
+  }, [nodes])
+
+  const edges = useMemo(() => {
+    const columnOf = new Map(
+      nodes.map((node) => [node.id, Math.round(node.position.x / (NODE_WIDTH + COL_GAP))]),
+    )
+    let laneCount = 0
+    return graph.edges.map((edge) => {
         const isNew = added.has(edge.from) || added.has(edge.to)
         const connected = selected ? edge.from === selected || edge.to === selected : false
         const dim = Boolean(selected) && !connected
@@ -140,7 +221,14 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
           source: edge.to,
           target: edge.from,
           animated: false,
-          type: 'default',
+          type: 'routed',
+          data: (() => {
+            const span = (columnOf.get(edge.from) || 0) - (columnOf.get(edge.to) || 0)
+            if (span <= 1) return {}
+            const lane = -40 - laneCount * 16
+            laneCount += 1
+            return { lane }
+          })(),
           style: {
             stroke: connected
               ? 'rgba(13,148,136,0.95)'
@@ -158,11 +246,24 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
             height: 14,
           },
         }
-      }),
-    [graph, added, selected, filter],
-  )
+      })
+  }, [graph, added, selected, filter, nodes])
+
+  const onPointerDown = (event) => {
+    pressRef.current = { x: event.clientX, y: event.clientY }
+    draggedRef.current = false
+  }
+
+  const onPointerMove = (event) => {
+    if (!event.buttons) return
+    const dx = event.clientX - pressRef.current.x
+    const dy = event.clientY - pressRef.current.y
+    if (Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) draggedRef.current = true
+  }
 
   const onNodeClick = (_event, node) => {
+    // A press that moved is a pan, not a selection.
+    if (draggedRef.current) return
     setSelected(node.id)
     if (onSelect) onSelect(node.id)
   }
@@ -230,22 +331,40 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
 
       <div
         className="graph-canvas"
-        style={{ height: compact ? 'min(420px, 58vh)' : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)` }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        style={{
+          height: compact
+            ? 'min(560px, 66vh)'
+            : `clamp(280px, ${Math.min(480, 200 + graph.nodes.length * 46)}px, 480px)`,
+        }}
       >
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.08, minZoom: compact ? 0.7 : 0.2 }}
+          edgeTypes={edgeTypes}
+          fitView={!compact}
+          fitViewOptions={{ padding: 0.08, minZoom: 0.2 }}
+          defaultViewport={compact ? { x: 20, y: 112, zoom: 1 } : undefined}
           onInit={(instance) => {
             flowRef.current = instance
-            setTimeout(() => instance.fitView({ padding: 0.08, minZoom: compact ? 0.7 : 0.2 }), 60)
+            if (!compact) setTimeout(() => instance.fitView({ padding: 0.08 }), 60)
           }}
           onNodeClick={onNodeClick}
           proOptions={{ hideAttribution: true }}
           nodesConnectable={false}
-          minZoom={compact ? 0.55 : 0.3}
+          nodesDraggable={false}
+          elementsSelectable
+          panOnDrag
+          panOnScroll={false}
+          selectionOnDrag={false}
+          zoomOnScroll
+          zoomOnPinch
+          zoomOnDoubleClick
+          preventScrolling
+          translateExtent={translateExtent}
+          minZoom={compact ? 0.4 : 0.3}
           maxZoom={1.6}
         >
           <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.11)" />
@@ -254,7 +373,8 @@ export default function DependencyGraph({ graph, affectedIds = [], newIds = [], 
       </div>
 
       <div className="graph-foot">
-        {graph.edges.length} dependency links across {graph.nodes.length} requirements.
+        {graph.edges.length} dependency links across {graph.nodes.length} requirements. Drag the canvas to pan, scroll
+        or pinch to zoom.
       </div>
     </section>
   )

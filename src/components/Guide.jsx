@@ -51,8 +51,10 @@ export default function Guide() {
           <ol className="s-guide-list">
             {STEPS.map(([title, body]) => (
               <li key={title}>
-                <b>{title}</b>
-                <span>{body}</span>
+                <div className="s-guide-step">
+                  <b>{title}</b>
+                  <span>{body}</span>
+                </div>
               </li>
             ))}
           </ol>

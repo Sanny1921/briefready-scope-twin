@@ -1996,7 +1996,7 @@ textarea:focus {
   right: 14px;
   bottom: 118px;
   z-index: 46;
-  width: min(380px, calc(100vw - 24px));
+  width: min(420px, calc(100vw - 24px));
   max-height: min(70vh, 560px);
   overflow-y: auto;
   background: var(--surface);
@@ -2038,12 +2038,22 @@ textarea:focus {
 
 .s-guide-list li {
   display: grid;
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 18px minmax(0, 1fr);
   gap: 8px;
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-2);
   counter-increment: guide;
+}
+
+.s-guide-step {
+  display: block;
+  min-width: 0;
+}
+
+.s-guide-step span {
+  display: block;
+  max-width: 46ch;
 }
 
 .s-guide-list li::before {
@@ -2089,5 +2099,7 @@ textarea:focus {
   .s-guide {
     bottom: 192px;
     right: 10px;
+    left: 10px;
+    width: auto;
   }
 }

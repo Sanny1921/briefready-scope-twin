@@ -31,6 +31,9 @@ CATEGORIES = [
 STATUSES = ["confirmed", "unclear", "missing"]
 
 EFFORT_NOTE = "Illustrative estimate in engineering hours. Shared work is counted once."
+# A second requirement inside the same work item is not free: it adds another
+# surface to the same build, so the item grows by this share of its base hours.
+EXTRA_REQUIREMENT_SHARE = 0.35
 
 # ---------------------------------------------------------------------------
 # Work items: the deterministic effort model.
@@ -421,11 +424,21 @@ def compute_effort(requirements: List[Dict[str, Any]]) -> Dict[str, Any]:
                     "key": key,
                     "label": item["label"],
                     "hours": item["hours"],
+                    "base_hours": item["hours"],
                     "requirements": [],
                 },
             )
             if req["id"] not in line["requirements"]:
                 line["requirements"].append(req["id"])
+                # One work item is counted once, but it is not frozen: each
+                # requirement that joins it adds its own share of the work
+                # (another surface, another set of states to handle).
+                extra = len(line["requirements"]) - 1
+                if extra:
+                    line["hours"] = _round_hours(line["base_hours"] * (1 + EXTRA_REQUIREMENT_SHARE * extra))
+
+    for line in lines.values():
+        line.pop("base_hours", None)
 
     ordered = sorted(lines.values(), key=lambda line: (-line["hours"], line["label"]))
     total = sum(line["hours"] for line in ordered)
@@ -640,14 +653,19 @@ def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[D
     effort_lines: List[Dict[str, Any]] = []
     for key, line in after_keys.items():
         if key in before_keys:
+            grew = max(0, line["hours"] - before_keys[key]["hours"])
             effort_lines.append(
                 {
                     "key": key,
                     "label": line["label"],
-                    "hours": 0,
+                    "hours": grew,
                     "total_hours": line["hours"],
                     "state": "shared",
-                    "note": "Shared with the existing baseline, counted once",
+                    "note": (
+                        "Existing work extended by this change"
+                        if grew
+                        else "Shared with the existing baseline, counted once"
+                    ),
                 }
             )
         else:

@@ -329,6 +329,31 @@ export default function App() {
     return map
   }, [analysis])
 
+  // While a simulation is open, the canvas shows the proposed requirements
+  // too, in the Proposed colour, so the impact is visible as a picture and not
+  // only as a list. The baseline itself is untouched.
+  const canvasGraph = useMemo(() => {
+    if (!analysis) return null
+    if (!sim || applied) return analysis.graph
+    const extra = [sim.impact.requested_requirement, ...sim.impact.proposed_requirements].filter(Boolean)
+    const known = new Set(analysis.graph.nodes.map((node) => node.id))
+    const extraNodes = extra
+      .filter((req) => !known.has(req.id))
+      .map((req) => ({
+        id: req.id,
+        title: req.title,
+        status: req.status,
+        category: req.category,
+        proposed: true,
+      }))
+    const knownEdges = new Set(analysis.graph.edges.map((edge) => `${edge.from}>${edge.to}`))
+    const extraEdges = sim.impact.dependencies_added.filter((edge) => !knownEdges.has(`${edge.from}>${edge.to}`))
+    return {
+      nodes: [...analysis.graph.nodes, ...extraNodes],
+      edges: [...analysis.graph.edges, ...extraEdges],
+    }
+  }, [analysis, sim, applied])
+
   const requirement = analysis && selectedId
     ? analysis.project.requirements.find((req) => req.id === selectedId) || null
     : null
@@ -366,7 +391,7 @@ export default function App() {
               <div className="s-canvas">
                 <DependencyGraph
                   bare
-                  graph={analysis.graph}
+                  graph={canvasGraph}
                   affectedIds={affectedIds}
                   newIds={newIds}
                   externalSelected={selectedId}

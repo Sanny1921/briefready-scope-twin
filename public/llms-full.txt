@@ -1,0 +1,692 @@
+# BriefReady — full reference for agents and crawlers
+
+> BriefReady turns a project brief written in prose into a requirement set with a dependency graph, then simulates the impact of one proposed new requirement before anyone commits to it. This document is the complete contract: every endpoint, real response bodies, the meaning of every field, the error strings and the limits.
+
+App: https://briefready-scope-twin-1ccv.vercel.app/ · API: same origin under `/api` · No login, no key, no cookies, no server-side storage.
+
+Short version for a small context: `/llms.txt`. Operating steps for an agent: `/AGENTS.md`. Machine-readable: `/openapi.json`.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [POST /api/analyze](#post-apianalyze)
+- [POST /api/simulate](#post-apisimulate)
+- [POST /api/apply](#post-apiapply)
+- [GET /api/health](#get-apihealth)
+- [GET /api/models](#get-apimodels)
+- [Vocabulary](#vocabulary)
+- [Errors and limits](#errors-and-limits)
+- [Conventions](#conventions)
+
+## How it works
+
+Two extractors, one engine.
+
+- The **AI extractor** (Google Gemini, with a Groq fallback when a key is configured) reads the brief, pulls out requirements, classifies ambiguity and quotes evidence. `engine.name` is `ai` when it ran.
+- The **rule-based extractor** is deterministic Python. It runs always, and it is the whole answer when no model key is configured or the model call fails. `engine.name` is `rules` then, and the UI says so on screen.
+- Everything after extraction is deterministic: dependency rules, graph traversal, cycle detection, change classification, impact propagation, effort (work items shared between requirements counted once), risk rules and clarification questions. The same brief in gives the same result out, model or no model.
+- `POST /api/simulate` classifies the one-line change with the deterministic classifier and builds downstream proposals from a fixed library. It does not call a model.
+
+The UI drives `/api/analyze` in three stages so it can narrate the run: `mode: "rules"` (deterministic extraction plus the engine), `mode: "ai"` (model extraction only), then `mode: "engine"` with the model's requirements (graph, effort, risks, questions). An API client does not need the stages: one plain `POST /api/analyze` with `{"brief": "..."}` returns the whole analysis.
+
+## POST /api/analyze
+
+Turns a brief into requirements, a graph, metrics, effort, risks, decisions and questions.
+
+```
+POST /api/analyze   Content-Type: application/json
+
+{"brief": "<the project brief, 12-6000 characters>", "fast": false}
+```
+
+`fast: true` skips the model and answers from the rules pass. `mode: "rules" | "ai" | "engine"` runs one stage of the pipeline instead; `mode: "engine"` also needs `requirements` and, optionally, `engine` from the previous stage.
+
+A real response, trimmed to one requirement and two edges:
+
+```json
+{
+ "project": {
+  "title": "We run a small bakery in Pune and we…",
+  "brief": "We run a small bakery in Pune and we need a website. Customers should be able to see our cakes and pastries, add them to a basket and place an order for pickup. People should be able to make an account and see their past orders. We want a search box that feels fast and modern, though we can decide how it should work later. We also want a page about the bakery and a contact form. Please share a timeline and a price.",
+  "requirements": [
+   {
+    "id": "R1",
+    "title": "User authentication",
+    "category": "Authentication",
+    "status": "confirmed",
+    "confidence": 0.86,
+    "evidence": "People should be able to make an account and see their past orders.",
+    "assumptions": [
+     "Email and password sign-in is assumed; social or phone sign-in is not stated"
+    ],
+    "source": "brief",
+    "depends_on": [],
+    "proposed": false,
+    "work_items": [
+     {
+      "key": "auth_core",
+      "label": "Account sign-up, sign-in and session handling",
+      "hours": 18,
+      "requirement_id": "R1"
+     },
+     {
+      "key": "auth_recovery",
+      "label": "Password reset and account recovery",
+      "hours": 6,
+      "requirement_id": "R1"
+     }
+    ],
+    "effort": {
+     "low": 20,
+     "high": 28
+    }
+   }
+  ],
+  "engine": "rules"
+ },
+ "fingerprint": "bfc61de9343d",
+ "graph": {
+  "nodes": [
+   {
+    "id": "R1",
+    "title": "User authentication",
+    "category": "Authentication",
+    "status": "confirmed",
+    "confidence": 0.86,
+    "proposed": false
+   },
+   {
+    "id": "R2",
+    "title": "Shopping cart",
+    "category": "Shopping Cart",
+    "status": "confirmed",
+    "confidence": 0.84,
+    "proposed": false
+   }
+  ],
+  "edges": [
+   {
+    "from": "R2",
+    "to": "R1",
+    "reason": "Cart is tied to a signed-in user"
+   },
+   {
+    "from": "R3",
+    "to": "R1",
+    "reason": "Checkout needs a buyer identity"
+   }
+  ]
+ },
+ "metrics": {
+  "total": 5,
+  "confirmed": 3,
+  "unclear": 1,
+  "missing": 1,
+  "dependencies": 5,
+  "blockers": [],
+  "cycles": [],
+  "order": [
+   "R1",
+   "R2",
+   "R3",
+   "R4",
+   "R5"
+  ]
+ },
+ "effort": {
+  "lines": [
+   {
+    "key": "payment_integration",
+    "label": "Payment provider integration and payment state",
+    "hours": 20,
+    "requirements": [
+     "R5"
+    ]
+   },
+   {
+    "key": "auth_core",
+    "label": "Account sign-up, sign-in and session handling",
+    "hours": 18,
+    "requirements": [
+     "R1"
+    ]
+   }
+  ],
+  "total_hours": 91,
+  "low": 77,
+  "high": 105,
+  "note": "Illustrative estimate in engineering hours. Shared work is counted once."
+ },
+ "risks": [
+  {
+   "title": "Payment state drift",
+   "reason": "Orders can diverge from the provider's state without webhook reconciliation.",
+   "severity": "high",
+   "source_requirement": "R5"
+  }
+ ],
+ "decisions": [
+  {
+   "question": "Which sign-in methods are required (email, phone, social)?",
+   "source_requirement": "R1",
+   "category": "Authentication"
+  }
+ ],
+ "questions": [
+  {
+   "question": "Confirm what “Search” must do: the brief is not specific enough",
+   "requirement": "R4",
+   "status": "unclear",
+   "category": "Search"
+  }
+ ],
+ "engine": {
+  "name": "rules",
+  "ai": false,
+  "provider": null,
+  "model": null,
+  "label": "Rule-based extraction",
+  "detail": "Rules pass: the deterministic extractor read the brief in milliseconds. The model pass follows.",
+  "fast": true
+ }
+}
+```
+
+Top-level fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `project` | object | `title`, `brief`, `requirements[]`, `engine`. Pass this object unchanged to `/api/simulate` as `project`. |
+| `fingerprint` | string | 12-character hash of the project. Changes whenever the project does. |
+| `graph` | object | `nodes[]` (`id`, `title`, `category`, `status`, `confidence`, `proposed`) and `edges[]` (`from`, `to`, `reason`). `from` is the prerequisite. |
+| `metrics` | object | `total`, `confirmed`, `unclear`, `missing`, `dependencies`, `blockers[]`, `cycles[]`, `order[]`. |
+| `effort` | object | `lines[]` (`key`, `label`, `hours`, `requirements[]`), `total_hours`, `low`, `high`, `note`. Illustrative engineering hours; shared work counted once. |
+| `risks` | array | `title`, `reason`, `severity` (`high`, `medium`, `low`), `source_requirement`. |
+| `decisions` | array | `question`, `source_requirement`, `category`. |
+| `questions` | array | `question`, `requirement`, `status`, `category`. Clarification questions for the unclear and missing requirements. |
+| `engine` | object | `name` (`rules` or `ai`), `ai` (bool), `provider`, `model`, `label`, `detail`, and `fast` when the fast path was used. |
+
+One requirement:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `R1`, `R2`, … in the baseline; `N6`, `N7`, … for requirements a simulation adds. |
+| `title`, `category` | Short name and the functional area it belongs to. |
+| `status` | `confirmed`, `unclear` or `missing`. |
+| `confidence` | 0 to 1. |
+| `evidence` | The words from the brief this requirement came from, or the proposal that created it. |
+| `assumptions` | What had to be assumed to state it. |
+| `source` | `brief` for a requirement read from the brief, `requested` for the simulated change, `proposed` for what BriefReady adds downstream. |
+| `depends_on` | Ids of its prerequisites. |
+| `proposed` | `true` for a requirement BriefReady suggested rather than read. |
+| `work_items` | `key`, `label`, `hours`, `requirement_id`. The unit effort is counted on. |
+| `effort` | `low` and `high` hours for this requirement alone. |
+
+## POST /api/simulate
+
+Simulates one new requirement against a project. The baseline is not modified: the response carries a `twin` and `baseline_unchanged: true`.
+
+```
+POST /api/simulate   Content-Type: application/json
+
+{"project": <the .project object from /api/analyze>, "change": "<one requirement, 4-400 characters>"}
+```
+
+A real response, trimmed:
+
+```json
+{
+ "change": {
+  "text": "Customers should be able to pay online before pickup",
+  "requested": {
+   "id": "N6",
+   "title": "Payments",
+   "category": "Payments",
+   "status": "confirmed",
+   "confidence": 0.8,
+   "evidence": "Customers should be able to pay online before pickup",
+   "assumptions": [],
+   "source": "requested",
+   "depends_on": [
+    "R1",
+    "R3"
+   ],
+   "proposed": false,
+   "work_items": [
+    {
+     "key": "payment_integration",
+     "label": "Payment provider integration and payment state",
+     "hours": 20,
+     "requirement_id": "N6"
+    }
+   ],
+   "effort": {
+    "low": 17,
+    "high": 23
+   }
+  },
+  "added": [
+   {
+    "id": "N6",
+    "title": "Payments",
+    "category": "Payments",
+    "status": "confirmed",
+    "confidence": 0.8,
+    "evidence": "Customers should be able to pay online before pickup",
+    "assumptions": [],
+    "source": "requested",
+    "depends_on": [
+     "R1",
+     "R3"
+    ],
+    "proposed": false,
+    "work_items": [
+     {
+      "key": "payment_integration",
+      "label": "Payment provider integration and payment state",
+      "hours": 20,
+      "requirement_id": "N6"
+     }
+    ],
+    "effort": {
+     "low": 17,
+     "high": 23
+    }
+   },
+   {
+    "id": "N7",
+    "title": "Payment failure handling",
+    "category": "Payments",
+    "status": "missing",
+    "confidence": 0.4,
+    "evidence": "Proposed by BriefReady from the requested change",
+    "assumptions": [
+     "Retry and user messaging on a declined payment are not stated"
+    ],
+    "source": "proposed",
+    "depends_on": [
+     "N6"
+    ],
+    "proposed": true,
+    "work_items": [
+     {
+      "key": "payment_integration",
+      "label": "Payment provider integration and payment state",
+      "hours": 20,
+      "requirement_id": "N7"
+     }
+    ],
+    "effort": {
+     "low": 17,
+     "high": 23
+    }
+   },
+   {
+    "id": "N8",
+    "title": "Refund flow",
+    "category": "Payments",
+    "status": "missing",
+    "confidence": 0.4,
+    "evidence": "Proposed by BriefReady from the requested change",
+    "assumptions": [
+     "Refund policy and who can issue refunds are not stated"
+    ],
+    "source": "proposed",
+    "depends_on": [
+     "N6"
+    ],
+    "proposed": true,
+    "work_items": [
+     {
+      "key": "payment_integration",
+      "label": "Payment provider integration and payment state",
+      "hours": 20,
+      "requirement_id": "N8"
+     }
+    ],
+    "effort": {
+     "low": 17,
+     "high": 23
+    }
+   }
+  ]
+ },
+ "impact": {
+  "requested_requirement": {
+   "id": "N6",
+   "title": "Payments",
+   "category": "Payments",
+   "status": "confirmed",
+   "confidence": 0.8,
+   "evidence": "Customers should be able to pay online before pickup",
+   "assumptions": [],
+   "source": "requested",
+   "depends_on": [
+    "R1",
+    "R3"
+   ],
+   "proposed": false,
+   "work_items": [
+    {
+     "key": "payment_integration",
+     "label": "Payment provider integration and payment state",
+     "hours": 20,
+     "requirement_id": "N6"
+    }
+   ],
+   "effort": {
+    "low": 17,
+    "high": 23
+   }
+  },
+  "proposed_requirements": [
+   {
+    "id": "N7",
+    "title": "Payment failure handling",
+    "category": "Payments",
+    "status": "missing",
+    "confidence": 0.4,
+    "evidence": "Proposed by BriefReady from the requested change",
+    "assumptions": [
+     "Retry and user messaging on a declined payment are not stated"
+    ],
+    "source": "proposed",
+    "depends_on": [
+     "N6"
+    ],
+    "proposed": true,
+    "work_items": [
+     {
+      "key": "payment_integration",
+      "label": "Payment provider integration and payment state",
+      "hours": 20,
+      "requirement_id": "N7"
+     }
+    ],
+    "effort": {
+     "low": 17,
+     "high": 23
+    }
+   }
+  ],
+  "duplicates": [],
+  "dependencies_added": [
+   {
+    "from": "N6",
+    "to": "R1",
+    "reason": "Payment is tied to a customer account"
+   },
+   {
+    "from": "N6",
+    "to": "R3",
+    "reason": "Payment is collected at checkout"
+   }
+  ],
+  "dependency_count": 4,
+  "existing_affected": [
+   {
+    "id": "R1",
+    "title": "User authentication",
+    "status": "confirmed"
+   },
+   {
+    "id": "R3",
+    "title": "Checkout",
+    "status": "confirmed"
+   },
+   {
+    "id": "R5",
+    "title": "Payment gateway",
+    "status": "missing"
+   }
+  ],
+  "transitively_affected": [],
+  "effort": {
+   "before": {
+    "low": 77,
+    "high": 105,
+    "total_hours": 91
+   },
+   "after": {
+    "low": 95,
+    "high": 129,
+    "total_hours": 112
+   },
+   "delta": {
+    "low": 18,
+    "high": 24
+   },
+   "lines": [
+    {
+     "key": "payment_integration",
+     "label": "Payment provider integration and payment state",
+     "hours": 21,
+     "total_hours": 41,
+     "state": "shared",
+     "note": "Existing work extended by this change"
+    },
+    {
+     "key": "auth_core",
+     "label": "Account sign-up, sign-in and session handling",
+     "hours": 0,
+     "total_hours": 18,
+     "state": "shared",
+     "note": "Shared with the existing baseline, counted once"
+    }
+   ],
+   "note": "Illustrative estimate in engineering hours. Shared work is counted once."
+  },
+  "risks": [
+   {
+    "title": "Payment state drift",
+    "reason": "Orders can diverge from the provider's state without webhook reconciliation.",
+    "severity": "high",
+    "source_requirement": "N6"
+   }
+  ],
+  "decisions": [
+   {
+    "question": "Which payment provider and which payment methods?",
+    "source_requirement": "N6",
+    "category": "Payments"
+   },
+   {
+    "question": "Who absorbs the transaction fee?",
+    "source_requirement": "N6",
+    "category": "Payments"
+   }
+  ],
+  "questions": [
+   {
+    "question": "Confirm what “Payment failure handling” must do: it is not stated in the brief",
+    "requirement": "N7",
+    "status": "missing",
+    "category": "Payments"
+   }
+  ]
+ },
+ "twin": {
+  "title": "We run a small bakery in Pune and we…",
+  "brief": "We run a small bakery in Pune and we need a website. Customers should be able to…",
+  "requirements": "[...]",
+  "engine": "rules"
+ },
+ "twin_fingerprint": "624fbb69d0f7",
+ "baseline_fingerprint": "bfc61de9343d",
+ "baseline_unchanged": true,
+ "engine": {
+  "name": "rules",
+  "ai": false,
+  "provider": null,
+  "model": null,
+  "label": "Rule-based extraction",
+  "detail": "Change classified by the deterministic classifier; dependencies, effort and risk computed by the Python engine."
+ }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `change` | `text` as received, `requested` (the classified requirement, or null), `added[]` (ids added to the twin). |
+| `impact.requested_requirement` | The requirement the change asked for, with the same fields as a baseline requirement. |
+| `impact.proposed_requirements[]` | Downstream requirements BriefReady proposes because of the change. `proposed: true`, `source: proposed`. |
+| `impact.duplicates[]` | `title`, `existing_id`, `existing_title`. A change that matches an existing requirement by normalised title is listed here and **nothing is added**. |
+| `impact.dependencies_added[]` | New edges, `{from, to, reason}`. |
+| `impact.existing_affected[]` | Baseline requirements the change touches, with their full detail. |
+| `impact.transitively_affected[]` | Requirements affected through the graph, one hop further out. |
+| `impact.effort` | `before` and `after` (`lines[]`, `total_hours`, `low`, `high`, `note`), `delta` (`low`, `high`), and `lines[]` where each line is `shared` (counted once, zero added), `extended` or `new`. |
+| `impact.risks[]`, `decisions[]`, `questions[]` | New risks, the decisions the change forces, and clarification questions for what the change leaves unstated. |
+| `twin` | The candidate project: baseline plus the change. Pass it to `/api/apply`. |
+| `twin_fingerprint`, `baseline_fingerprint` | Compare to see what applying would change. |
+| `baseline_unchanged` | `true` when the baseline was not touched. It never is. |
+
+A duplicate, exactly as returned:
+
+```json
+{
+ "change": {
+  "text": "User authentication",
+  "requested": null,
+  "added": []
+ },
+ "impact": {
+  "requested_requirement": null,
+  "proposed_requirements": [],
+  "duplicates": [
+   {
+    "title": "User authentication",
+    "existing_id": "R1",
+    "existing_title": "User authentication"
+   }
+  ]
+ }
+}
+```
+
+## POST /api/apply
+
+Merges a simulated twin into the project. This is the only call that changes anything, and it changes nothing on a server: it returns the new project and an updated brief for the caller to keep.
+
+```
+POST /api/apply   Content-Type: application/json
+
+{"twin": <the .twin object from /api/simulate>}
+```
+
+Returns `project` (`title`, `brief`, `requirements[]`, `engine`), `fingerprint` (the new one) and `brief`: an object with `title`, `requirements[]`, `groups`, `effort`, `dependencies`, `questions`, `risks` and `fingerprint`, which is the updated brief in structured form.
+
+```json
+{
+ "project": {
+  "title": "We run a small bakery in Pune and we…",
+  "brief": "We run a small bakery in Pune and we need a website. Customers should be able to see our cakes and pastries, add them to a basket and place an order for pickup. People should be able to make an account and see their past orders. We want a search box that feels fast and modern, though we can decide how it should work later. We also want a page about the bakery and a contact form. Please share a timeline and a price.",
+  "requirements": "[...]",
+  "engine": "rules"
+ },
+ "fingerprint": "624fbb69d0f7",
+ "brief": {
+  "title": "We run a small bakery in Pune and we…",
+  "requirements": "[...]",
+  "groups": "[...]",
+  "effort": {
+   "low": 95,
+   "high": 129,
+   "total_hours": 112
+  },
+  "dependencies": [
+   {
+    "from": "R2",
+    "to": "R1",
+    "reason": "Cart is tied to a signed-in user"
+   },
+   {
+    "from": "R3",
+    "to": "R1",
+    "reason": "Checkout needs a buyer identity"
+   }
+  ],
+  "questions": [
+   {
+    "question": "Confirm what “Search” must do: the brief is not specific enough",
+    "requirement": "R4",
+    "status": "unclear",
+    "category": "Search"
+   }
+  ],
+  "risks": [
+   {
+    "title": "Payment state drift",
+    "reason": "Orders can diverge from the provider's state without webhook reconciliation.",
+    "severity": "high",
+    "source_requirement": "R5"
+   }
+  ],
+  "fingerprint": "624fbb69d0f7"
+ }
+}
+```
+
+## GET /api/health
+
+Service status, the extraction chain, and a worked example you can copy.
+
+```json
+{
+ "ok": true,
+ "ai_providers": [],
+ "ai_provider_count": 0,
+ "gemini_key_present": false,
+ "last_extraction": {},
+ "example": {
+  "brief": "E-commerce website with user authentication, product listings, shopping cart and checkout.",
+  "change": "Include subscription payments with recurring billing."
+ }
+}
+```
+
+`ai_providers` lists the configured model chain in the order it would be tried; an empty list means the rules extractor is doing the work. `last_extraction` reports the most recent extraction the service ran.
+
+## GET /api/models
+
+What each configured key can call, in chain order: `{"providers": [{"provider", "models"}], "plan": ["<provider>/<model>", ...]}`. Useful for checking which extractor `/api/analyze` will use.
+
+## Vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| Confirmed | The brief states it plainly. `status: confirmed`. |
+| Unclear | The brief mentions it without saying what it must do. `status: unclear`. |
+| Missing | The brief implies it but never states it. `status: missing`. |
+| Proposed | BriefReady suggested it as a consequence of a change; no person has confirmed it. `proposed: true`. |
+| Baseline | The project as analysed. A simulation never changes it. |
+| Twin | The candidate project: baseline plus one simulated change. |
+| Fingerprint | Short hash of the project, for comparing two states. |
+| Effort | Illustrative engineering hours as a range. Shared work items are counted once. Not a quote, not a schedule. |
+
+## Errors and limits
+
+Every error is JSON: `{"error": "<message>"}`.
+
+| Status | Message | Cause |
+| --- | --- | --- |
+| 400 | The brief is too short to analyse. Paste at least one sentence. | Brief under 12 characters; also what a GET to `/api/analyze` returns |
+| 400 | Describe the requirement you want to add. | Change under 4 characters, or unreadable by the classifier |
+| 400 | Analyse a brief before simulating a change. | `project.requirements` missing or empty |
+| 400 | Nothing to apply. | `twin.requirements` missing or empty |
+| 400 | Request body must be valid JSON. | Body did not parse |
+| 400 | Request body must be a JSON object. | Body parsed to an array or scalar |
+| 400 | Request body is too large. | Body over 96 KB |
+| 404 | Not found | Unknown `/api/...` route |
+| 500 | Unexpected server error. | A bug. Not caused by the input. |
+
+Limits: brief 12 to 6000 characters (whitespace collapsed first), change 4 to 400 characters, request body 96 KB.
+
+## Conventions
+
+- JSON in, JSON out, UTF-8. Send `Content-Type: application/json`.
+- `Access-Control-Allow-Origin: *` and `Access-Control-Allow-Methods: GET, POST, OPTIONS` on every response; `OPTIONS` returns 204.
+- `Cache-Control: no-store` on every API response.
+- No authentication, no cookies, no session, no rate limit header. Requests are stateless: the project travels in the body.
+- Every route also answers GET with the same handler, so a GET to a POST route returns that route's input error rather than a 405.
+- The page itself is a static React build; it makes no request until a person presses a button.
+

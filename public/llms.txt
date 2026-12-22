@@ -1,0 +1,53 @@
+# BriefReady — Scope Twin
+
+> BriefReady turns a project brief written in prose into a structured requirement set with a dependency graph, then simulates the impact of one proposed new requirement before anyone commits to it. Static React front end, small JSON API, no accounts, no cookies, no server-side storage.
+
+The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same-origin under `/api`. Everything here is public and needs no key.
+
+## What it does
+
+- Reads a brief and returns requirements, each marked `confirmed`, `unclear` or `missing`, with the words in the brief it came from, the assumptions behind it and a confidence score.
+- Links the requirements into a directed, cycle-checked dependency graph.
+- Simulates one new requirement in an isolated copy: the existing requirements it touches, the dependencies it adds, the downstream requirements it implies, the effort delta with shared work counted once, new risks and open decisions.
+- Applies only when asked. Apply returns the updated project and an updated brief; discard leaves the baseline untouched.
+- Effort figures are illustrative ranges in engineering hours, never commitments.
+
+## Start here
+
+- [Agent guide](/AGENTS.md): how to drive the app step by step, with the exact controls and the failure messages.
+- [Full API reference](/llms-full.txt): every endpoint, the real response bodies, error messages and limits.
+- [OpenAPI description](/openapi.json): the same API as a machine-readable document.
+- [Health](/api/health): service status plus a worked example brief and change you can copy.
+
+## API at a glance
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| POST | `/api/analyze` | `{"brief": "..."}` | `project`, `graph`, `metrics`, `effort`, `risks`, `decisions`, `questions`, `fingerprint`, `engine` |
+| POST | `/api/simulate` | `{"project": {...}, "change": "..."}` | `change`, `impact`, `twin`, `twin_fingerprint`, `baseline_fingerprint`, `baseline_unchanged`, `engine` |
+| POST | `/api/apply` | `{"twin": {...}}` | `project`, `fingerprint`, `brief` |
+| GET | `/api/health` | none | service status, the extraction chain, an example brief and change |
+| GET | `/api/models` | none | the model chain each configured key would call |
+
+JSON in, JSON out. CORS is open (`Access-Control-Allow-Origin: *`), responses are `Cache-Control: no-store`, and the API keeps no state between calls.
+
+## Rules the product holds to
+
+- Nothing runs on page load, on focus or on refresh. An analysis starts from "Analyse brief"; a simulation starts from "Simulate impact" or Enter in its field.
+- A simulation never changes the baseline. `baseline_unchanged` is `true`, and only Apply replaces the project.
+- A requirement that already exists is never added twice: `impact.duplicates` names the existing one and nothing is added.
+- Effort is a range, and work shared between requirements is counted once.
+- No analytics, no third-party scripts, no font CDN; the app loads nothing from another origin.
+
+## Limits
+
+- Brief: 12 to 6000 characters (whitespace is collapsed before the check).
+- Change: 4 to 400 characters.
+- Request body: 96 KB.
+- The UI keeps the last run in the browser only, in `localStorage` under `briefready:last-run:v1`.
+
+## Optional
+
+- [Source on GitHub](https://github.com/Sanny1921/briefready-scope-twin)
+- [README](https://github.com/Sanny1921/briefready-scope-twin/blob/main/README.md)
+- [Worked answers on the build](https://github.com/Sanny1921/briefready-scope-twin/blob/main/ROUND2-ANSWERS.md)

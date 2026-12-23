@@ -53,6 +53,8 @@ the interface.
 - At 820px and below the header keeps the brand, the `SCOPE TWIN` chip and a
   burger button. The burger holds `New brief` and `Projects · N`, and closes on
   an outside tap, Escape, a choice, or when the window widens past 820px.
+- When a project is open, `Add-ons` sits with them: inline on a desktop, and the
+  first item in the burger on a phone.
 - There is no simulate action in the header. The change field at the bottom of
   the workspace (`#change-input` plus `Simulate impact`) is the only way to run a
   simulation, and it sits where the user writes the change.
@@ -102,3 +104,17 @@ the interface.
   counted once, and always labelled illustrative.
 - English interface. One typeface, settled; do not change it.
 - No invented metrics, testimonials or logos.
+
+## Deliverables checklist
+
+- It opens from `Deliverables checklist` in the left rail, under the illustrative
+  effort figure, once a brief has been analysed.
+- It lists one line per work item, grouped by the requirement that asks for it,
+  in status order: Confirmed, then Unclear, Missing and Proposed.
+- A work item shared by two requirements appears once, because it is counted once
+  in the effort.
+- Ticking a box is local to the open checklist. Nothing is saved, sent or applied,
+  and the effort figure does not change.
+- The last group, `Settle these before you commit`, lists the Unclear and Missing
+  requirements with the question that would settle each one.
+- Hours are the same illustrative engineering estimate used everywhere else.

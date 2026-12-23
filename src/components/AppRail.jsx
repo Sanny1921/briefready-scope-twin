@@ -15,7 +15,7 @@ const DOT = {
   proposed: 'var(--proposed)',
 }
 
-export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect }) {
+export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect, onDeliverables }) {
   const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -107,6 +107,11 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
           )}
         </div>
         <div className="s-foot-note">Illustrative effort</div>
+        {analysis && onDeliverables ? (
+          <button type="button" className="s-foot-deliv" onClick={onDeliverables}>
+            Deliverables checklist
+          </button>
+        ) : null}
         {previousBaseline ? (
           <div className="s-foot-prev">
             Previous baseline <span className="mono">{previousBaseline.fingerprint}</span> · {previousBaseline.count} requirements

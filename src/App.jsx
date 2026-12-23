@@ -10,6 +10,7 @@ import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
+import Deliverables from './components/Deliverables.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
@@ -441,6 +442,7 @@ export default function App() {
       <div className="s-body">
         <AppRail
           analysis={analysis}
+          onDeliverables={() => setSheet('deliverables')}
           previousBaseline={previousBaseline}
           sim={sim}
           applied={applied}
@@ -555,6 +557,12 @@ export default function App() {
               return result
             }}
           />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'deliverables' && analysis ? (
+        <Sheet title="Deliverables checklist" onClose={() => setSheet(null)}>
+          <Deliverables analysis={analysis} />
         </Sheet>
       ) : null}
 

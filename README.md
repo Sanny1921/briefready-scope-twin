@@ -16,10 +16,12 @@ modifying the original brief. Apply or discard.
 2. Dependency graph over those requirements (directed, cycle-checked).
 3. Scope Twin: add one requirement → requested requirement, proposed downstream requirements, dependency delta, affected existing items, effort delta (shared work counted once), new risks, unresolved decisions.
 4. Apply → updated project and updated brief with clarification questions. Discard → baseline unchanged.
-5. One seeded example that works end to end with no setup: the e-commerce brief, then "subscription payments with recurring billing".
+5. A deliverables checklist: every work item the scope implies, grouped by the requirement that asks for it, with the unclear and missing requirements listed as what to settle before you commit.
+6. Opens on a blank brief. One click fills the example brief; nothing is analysed until you press Analyse, and one tap runs one analysis.
+7. Every analysed brief is saved in the browser on this device and reopens from Projects. Nothing is stored on a server.
 
 Deck-only and deliberately **not** built: scenario history, multi-project
-workspaces, scenario comparison, the full roadmap. Nothing in the UI claims
+workspaces, scenario comparison, acceptance criteria and the full roadmap. Nothing in the UI claims
 they exist.
 
 ## How it works

@@ -143,20 +143,20 @@ RISK_RULES: Dict[str, List[Dict[str, str]]] = {
         {"title": "Tax on recurring invoices", "reason": "Each renewal is a separate taxable event in most jurisdictions.", "severity": "medium"},
     ],
     "Payments": [
-        {"title": "Provider fees and settlement", "reason": "Fees and settlement timing change unit economics and payout flow.", "severity": "medium"},
-        {"title": "Payment state drift", "reason": "Orders can diverge from the provider's state without webhook reconciliation.", "severity": "high"},
+        {"title": "Provider fees and settlement", "reason": "Fees and settlement timing change what each transaction costs and when the money arrives.", "severity": "medium"},
+        {"title": "Payment state drift", "reason": "The provider's records and your own can drift apart unless every status change is reconciled.", "severity": "high"},
     ],
     "Authentication": [
         {"title": "Account recovery gaps", "reason": "Locked-out users need a recovery path that does not create a support burden.", "severity": "medium"},
     ],
     "Checkout": [
-        {"title": "Checkout abandonment", "reason": "Extra steps in checkout reduce completion rates.", "severity": "low"},
+        {"title": "Checkout abandonment", "reason": "Every extra step at the point of payment loses some of the people who got that far.", "severity": "low"},
     ],
     "Admin & Back Office": [
         {"title": "Privilege scope", "reason": "Admin actions on customer money need role limits and an audit trail.", "severity": "medium"},
     ],
     "Notifications": [
-        {"title": "Deliverability", "reason": "Transactional email needs domain authentication to avoid spam filtering.", "severity": "low"},
+        {"title": "Deliverability", "reason": "Messages need a verified sending domain or number, or they are filtered before they arrive.", "severity": "low"},
     ],
     "Search": [
         {"title": "Relevance quality", "reason": "Search relevance needs tuning and test data before it feels useful.", "severity": "low"},

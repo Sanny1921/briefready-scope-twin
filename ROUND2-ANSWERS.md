@@ -9,7 +9,10 @@ Team POINTLESS.EXE — CodeWarriors India 2026
 ## 1. Features completed (one per line, all working in the live link)
 
 - Paste any project brief and analyse it in one click
-- Seeded example brief loads and analyses itself on first open, no setup, no sign-in
+- Opens on a blank brief with no setup and no sign-in; one click fills an example brief, and nothing is analysed until you press Analyse
+- Every analysed brief is saved in the browser on this device and reopens from Projects
+- Deliverables checklist: every work item the scope implies, grouped by the requirement that asks for it, with the unclear and missing requirements listed to settle before you commit
+- The header holds Projects and New brief, folded into a burger on a phone; the change field at the bottom of the workspace is the only place a simulation starts
 - Requirements extracted from the brief, each with a short title and a category
 - Every requirement marked Confirmed, Unclear or Missing
 - Evidence: the exact phrase from the brief quoted against each requirement
@@ -74,7 +77,7 @@ Hard parts worth mentioning
 - Kept the architecture we promised: React + Vite frontend, Python backend, a real dependency graph, deterministic engines for graph traversal, change detection and impact, and the LLM only for extraction and ambiguity. The deck's promise is what got built.
 - Dropped the database. The proposal had Supabase for projects, scenarios and scenario history. For a single-session demo that is pure overhead: the project travels as JSON, and the baseline guarantee is stronger when nothing is persisted. Scenario history and multi-project workspaces are therefore not in this build, and the UI does not pretend they are.
 - Dropped React Flow's free-form editing. The graph is generated and read-only, because the point of Scope Twin is that dependencies are inferred and explained, not hand-drawn.
-- Dropped the roadmap items (impact intelligence dashboards, scenario comparison, deliverables checklist, acceptance criteria). We would rather ship four screens that work end to end than ten that half work.
+- Dropped the roadmap items (impact intelligence dashboards, scenario comparison, acceptance criteria). The deliverables checklist was on that list at the time and is in the build now. We would rather ship four screens that work end to end than ten that half work.
 - Changed how the impact is presented. The deck showed a before/after diagram. In the product we show the requested requirement, the proposed downstream requirements, the exact dependency edges added, the existing items touched, the effort delta, the risks and the open decisions as separate blocks, because a judge or a client needs to see the reasoning, not just the conclusion.
 - Replaced "apply / save / discard" with "apply / discard" only. Save-to-compare needs the scenario store we removed, so we cut the button instead of shipping a dead one.
 - Made the AI optional by design, which was not in the proposal. The proposal assumed the model always answers; a live demo cannot assume that.
@@ -84,7 +87,7 @@ Hard parts worth mentioning
 ## 4. What does NOT work yet
 
 - The AI extraction step works, but it is quota-bound. Google's free tier meters each model separately, and the light models get a far bigger daily allowance than the big flash models, so the chain walks every light model on both keys before it touches a flash model, and it logs Google's own quota figure when a 429 arrives. When every model in the chain is refused, the app falls back to the deterministic rule-based extractor and says so in the UI. The chain is proven on real requests, not simulated: a live request served by the second key on gemini-3.5-flash-lite returned 5 requirements with quoted evidence, one missing-item flag and an effort range of 81-109 h, and the full Scope Twin flow ran on a model-built project. A paid quota or a second free provider (Groq) removes the fallback.
-- No persistence. Refresh the page and you are back to the seeded example; there is no project list, no saved scenarios, no scenario comparison.
+- No server-side persistence. Analysed briefs are saved in the browser on this device, so a refresh keeps the project list, but there is no account, no cross-device sync, no saved scenario history and no scenario comparison.
 - One project at a time. There is no multi-project workspace.
 - The change input takes one requirement at a time, and it is classified by a deterministic classifier, not by the model. Adding several requirements at once, or editing an existing one, is not supported.
 - Proposed downstream requirements come from a rule library keyed by category, not from the model, so they are sensible but not bespoke. For categories outside the library a new requirement proposes nothing.
@@ -92,6 +95,7 @@ Hard parts worth mentioning
 - Effort numbers are illustrative hour ranges from a fixed table. They are not calibrated to any team, and the UI says so.
 - The graph is not editable, nodes cannot be rearranged into a saved layout, and on a narrow phone the graph needs a pinch-zoom to read comfortably.
 - The updated brief is shown and copyable, but not downloadable as PDF or DOCX.
+- Acceptance criteria are not generated. The deliverables checklist lists the work and the questions to settle, not pass or fail conditions.
 - No accounts, no sharing, no export to Jira/Linear/Notion.
 - The Gemini model list is discovered at runtime, which is resilient but adds about a second to the first AI call on a cold function.
 

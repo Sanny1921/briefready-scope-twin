@@ -6,6 +6,7 @@ import DependencyGraph from './components/DependencyGraph.jsx'
 import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
 import AddOns from './components/AddOns.jsx'
+import AddRequirement from './components/AddRequirement.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
@@ -52,6 +53,10 @@ function metricsFrom(project, dependencies) {
 
 const DONE_LABEL = 'Your analysis is complete. Pick a requirement to see the evidence behind it.'
 
+// Preview switch: ?tryone=1..5 picks where the add-a-requirement control
+// lives. 0 (no param) is the app exactly as main has it.
+const TRY_ONE = Number(new URLSearchParams(window.location.search).get('tryone')) || 0
+
 export default function App() {
   const [brief, setBrief] = useState('')
   const [analysis, setAnalysis] = useState(null)
@@ -90,6 +95,8 @@ export default function App() {
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addonsOpen, setAddonsOpen] = useState(false)
+  const [stageMode, setStageMode] = useState('graph')
+  const [pillOpen, setPillOpen] = useState(false)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -466,6 +473,25 @@ export default function App() {
           applied={applied}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          activeOverride={TRY_ONE === 3 && stageMode === 'add' ? 3 : undefined}
+          onAddStep={TRY_ONE === 3 ? () => setStageMode((mode) => (mode === 'add' ? 'graph' : 'add')) : undefined}
+          forcePickerOpen={TRY_ONE === 4}
+          addSlot={
+            TRY_ONE === 4 ? (
+              <AddRequirement
+                layout="card"
+                title="Add one requirement"
+                change={change}
+                onChange={setChange}
+                onSimulate={simulate}
+                loading={simulating}
+                error={simError}
+                onRetry={simulate}
+                onStartOver={reset}
+                suggestions={analysis?.suggestions || []}
+              />
+            ) : null
+          }
         />
 
         <main className="s-stage">
@@ -484,7 +510,23 @@ export default function App() {
                   </button>
                 ) : null}
               </div>
-              <div className="s-canvas">
+              {TRY_ONE === 3 && stageMode === 'add' ? (
+                <div className="s-addpage">
+                  <AddRequirement
+                    layout="page"
+                    title=""
+                    note="Nothing is applied until you say so."
+                    change={change}
+                    onChange={setChange}
+                    onSimulate={simulate}
+                    loading={simulating}
+                    error={simError}
+                    onRetry={simulate}
+                    onStartOver={reset}
+                  />
+                </div>
+              ) : null}
+              <div className="s-canvas" hidden={TRY_ONE === 3 && stageMode === 'add' ? true : undefined}>
                 <DependencyGraph
                   bare
                   graph={canvasGraph}
@@ -494,16 +536,77 @@ export default function App() {
                   onSelect={setSelectedId}
                 />
               </div>
-              <ScopeTwin
-                change={change}
-                onChange={setChange}
-                onSimulate={simulate}
-                loading={simulating}
-                error={simError}
-                onRetry={simulate}
-                onStartOver={reset}
-                suggestions={analysis.suggestions || []}
-              />
+              {TRY_ONE === 0 ? (
+                <ScopeTwin
+                  change={change}
+                  onChange={setChange}
+                  onSimulate={simulate}
+                  loading={simulating}
+                  error={simError}
+                  onRetry={simulate}
+                  onStartOver={reset}
+                  suggestions={analysis.suggestions || []}
+                />
+              ) : null}
+
+              {TRY_ONE === 1 ? (
+                <div className="s-canvas-foot">
+                  <AddRequirement
+                    layout="compact"
+                    change={change}
+                    onChange={setChange}
+                    onSimulate={simulate}
+                    loading={simulating}
+                    error={simError}
+                    onRetry={simulate}
+                    onStartOver={reset}
+                  />
+                </div>
+              ) : null}
+
+              {TRY_ONE === 5 ? (
+                <div className="s-scroll-add">
+                  <AddRequirement
+                    layout="card"
+                    title="Add one requirement"
+                    note="Try a change and see what it breaks before you keep it."
+                    change={change}
+                    onChange={setChange}
+                    onSimulate={simulate}
+                    loading={simulating}
+                    error={simError}
+                    onRetry={simulate}
+                    onStartOver={reset}
+                  />
+                </div>
+              ) : null}
+
+              {TRY_ONE === 2 ? (
+                <>
+                  <button type="button" className="s-addpill" onClick={() => setPillOpen(true)}>
+                    <span className="s-addpill-plus" aria-hidden="true">
+                      +
+                    </span>
+                    Add a requirement
+                  </button>
+                  {pillOpen ? (
+                    <Sheet title="Add one requirement" onClose={() => setPillOpen(false)}>
+                      <AddRequirement
+                        layout="sheet"
+                        title="Try a change"
+                        note="Nothing is applied until you say so."
+                        change={change}
+                        onChange={setChange}
+                        onSimulate={simulate}
+                        loading={simulating}
+                        error={simError}
+                        onRetry={simulate}
+                        onStartOver={reset}
+                      />
+                    </Sheet>
+                  ) : null}
+                </>
+              ) : null}
             </>
           ) : (
             <div className="s-compose">

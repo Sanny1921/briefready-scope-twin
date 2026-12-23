@@ -17,9 +17,23 @@ const DOT = {
 
 const inr = (value) => '₹' + Math.round(value).toLocaleString('en-IN')
 
-export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect, rate = 1200, onRate }) {
-  const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
-  const [pickerOpen, setPickerOpen] = useState(false)
+export default function AppRail({
+  analysis,
+  previousBaseline,
+  sim,
+  applied,
+  selectedId,
+  onSelect,
+  rate = 1200,
+  onRate,
+  onAddStep,
+  addSlot,
+  activeOverride,
+  forcePickerOpen = false,
+}) {
+  const active = activeOverride ?? (applied ? 4 : sim ? 3 : analysis ? 2 : 0)
+  const [pickerOpen, setPickerOpen] = useState(Boolean(forcePickerOpen))
+  const [addOpen, setAddOpen] = useState(Boolean(forcePickerOpen))
 
   return (
     <aside className="s-rail" aria-label="Project and requirements">
@@ -42,10 +56,21 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
               className="s-step"
               data-state={state}
               aria-current={state === 'active' ? 'step' : undefined}
+              data-clickable={onAddStep && index === 3 ? 'true' : undefined}
             >
-              <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
-              <span className="s-step-full">{step.label}</span>
-              <span className="s-step-short">{step.short}</span>
+              {onAddStep && index === 3 ? (
+                <button type="button" className="s-step-inner" onClick={onAddStep}>
+                  <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
+                  <span className="s-step-full">{step.label}</span>
+                  <span className="s-step-short">{step.short}</span>
+                </button>
+              ) : (
+                <>
+                  <b aria-hidden="true">{state === 'done' ? '✓' : String(index + 1).padStart(2, '0')}</b>
+                  <span className="s-step-full">{step.label}</span>
+                  <span className="s-step-short">{step.short}</span>
+                </>
+              )}
             </li>
           )
         })}
@@ -92,7 +117,23 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
                 </button>
               </li>
             ))}
+            {addSlot ? (
+              <li className="s-req-add-item">
+                <button
+                  type="button"
+                  className="s-req s-req-add-btn"
+                  aria-expanded={addOpen}
+                  onClick={() => setAddOpen((value) => !value)}
+                >
+                  <span className="id" aria-hidden="true">
+                    +
+                  </span>
+                  <span className="t">Add one requirement</span>
+                </button>
+              </li>
+            ) : null}
           </ul>
+          {addSlot && addOpen ? <div className="s-reqs-add">{addSlot}</div> : null}
         </>
       ) : null}
 

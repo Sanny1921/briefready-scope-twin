@@ -24,6 +24,18 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimul
     }
   }, [menuOpen])
 
+  // A window widened past the phone breakpoint has no burger, so the menu it
+  // opened must not stay on screen.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const wide = window.matchMedia('(min-width: 821px)')
+    const onChange = () => {
+      if (wide.matches) setMenuOpen(false)
+    }
+    wide.addEventListener('change', onChange)
+    return () => wide.removeEventListener('change', onChange)
+  }, [])
+
   const pick = (action) => () => {
     setMenuOpen(false)
     action()

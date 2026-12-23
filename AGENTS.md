@@ -52,7 +52,7 @@ the interface.
 - Desktop: `Projects · N`, `New brief` and `Simulate a change` sit inline in the header.
 - At 820px and below the header keeps `Simulate a change` and a burger button.
   The burger holds `New brief` and `Projects · N`, and closes on an outside tap,
-  Escape, or a choice.
+  Escape, a choice, or when the window widens past 820px.
 - `Simulate a change` only moves focus to `#change-input`. It never runs anything.
 
 ## Starting fresh, and what is never lost

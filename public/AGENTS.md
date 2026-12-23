@@ -96,3 +96,22 @@ A 500 returns `{"error": "Unexpected server error."}` and means a bug, not bad i
 - `/llms-full.txt` — every field, real response bodies, limits.
 - `/openapi.json` — the API as OpenAPI 3.1.
 - `/api/health` — live status and a worked example.
+
+## The simulate section and the cost line
+
+- The change field opens empty. Its placeholder is "Describe one new requirement
+  the brief does not cover...", and nothing is prefilled, so nothing can run by
+  accident.
+- `Try one` suggestions come from the analysed brief: the analyse response carries
+  `suggestions`, three additions chosen from the categories the brief produced
+  (`api/engine.py`, `change_suggestions`). They only fill the field.
+- The section has its own heading, `Simulate a change`, and one line saying what
+  it does. It sits at the bottom of the stage on a solid surface with its own
+  stacking context, so the graph never shows through it.
+- The selected-requirement and impact chip lives in the stage head, next to the
+  graph title, never over the graph controls. It appears only when the inspector
+  is closed.
+- Under the effort figure the rail shows an estimated cost: hours x a rate the
+  owner sets (default 1200 per hour, stored in localStorage as
+  `briefready-rate`). The number is only ever that product, and the rate is
+  editable next to it.

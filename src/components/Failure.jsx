@@ -6,7 +6,7 @@ export default function Failure({
   onRetry,
   retryLabel = 'Try again',
   onStartOver,
-  startOverLabel = 'Start over',
+  startOverLabel = 'New brief',
   onReload,
   compact = false,
 }) {

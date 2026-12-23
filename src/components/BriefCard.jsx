@@ -1,7 +1,7 @@
 import PipelineStatus from './PipelineStatus.jsx'
 import Failure from './Failure.jsx'
 
-export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage, onRetry, onStartOver, savedError }) {
+export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage, onRetry, onStartOver }) {
   return (
     <section className="section section-write" aria-labelledby="brief-heading">
       <div className="section-head">
@@ -55,16 +55,6 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
             </button>
           </div>
         </div>
-
-        {savedError ? (
-          <div style={{ marginTop: 12 }}>
-            <Failure
-              title="Your saved project could not be opened"
-              sentence={savedError.sentence}
-              onStartOver={onStartOver}
-            />
-          </div>
-        ) : null}
 
         {error ? (
           <div style={{ marginTop: 12 }}>

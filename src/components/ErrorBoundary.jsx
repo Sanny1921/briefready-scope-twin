@@ -45,15 +45,15 @@ export default class ErrorBoundary extends Component {
             <strong>Something in this screen broke</strong>
           </div>
           <p className="crash-sentence">
-            Your brief is saved on this device, so nothing you typed is lost. Try the screen again, or start
-            over with a clean brief.
+            Every analysed brief is saved on this device, so your projects are still in the list. Try the
+            screen again, or reload the page.
           </p>
           <div className="failure-actions">
             <button type="button" className="failure-btn failure-btn-primary" onClick={this.retry}>
               Try again
             </button>
             <button type="button" className="failure-btn" onClick={this.startOver}>
-              Start over
+              Reload the page
             </button>
           </div>
         </div>

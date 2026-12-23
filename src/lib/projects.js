@@ -12,7 +12,7 @@ function hash(text) {
   return Math.abs(value).toString(36)
 }
 
-function projectId(brief) {
+export function projectId(brief) {
   return 'p' + hash(String(brief || '').slice(0, 4000))
 }
 

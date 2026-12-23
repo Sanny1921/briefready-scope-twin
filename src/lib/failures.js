@@ -27,14 +27,11 @@ const SENTENCES = {
     server: 'The change could not be applied. Your project is unchanged. Try again.',
     unknown: 'The change could not be applied. Your project is unchanged. Try again.',
   },
-  restore: {
-    unknown: 'Your saved work on this device could not be read, so the project could not be restored. Start over to begin with a clean brief.',
-  },
   projects: {
     unknown: 'Your projects could not be saved on this device. The project you are working on stays open in this session.',
   },
   crash: {
-    unknown: 'Something in this screen broke. Your brief is saved on this device, so nothing you typed is lost.',
+    unknown: 'Something in this screen broke. Every analysed brief is saved on this device, so your projects are still in the list.',
   },
   page: {
     unknown: 'The page could not finish loading. Check your connection, then reload.',
@@ -59,7 +56,7 @@ export function describe(kind, error) {
     kind,
     code: key,
     sentence: usable ? serverText : sentence,
-    canRetry: kind !== 'restore' && kind !== 'page',
+    canRetry: kind !== 'page',
     canStartOver: true,
   }
 }

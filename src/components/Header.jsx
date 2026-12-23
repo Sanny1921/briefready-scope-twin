@@ -1,4 +1,4 @@
-export default function Header({ title, fingerprint, hasRun, onReset, onSimulate, onProjects, projectCount }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimulate, onProjects, projectCount }) {
   return (
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
@@ -34,25 +34,24 @@ export default function Header({ title, fingerprint, hasRun, onReset, onSimulate
         Projects{projectCount ? ' · ' + projectCount : ''}
       </button>
 
+      <button
+        type="button"
+        className="s-btn s-btn-ghost s-btn-quiet"
+        style={{ height: 33, padding: '0 13px' }}
+        onClick={onNewBrief}
+      >
+        New brief
+      </button>
+
       {hasRun ? (
-        <>
-          <button
-            type="button"
-            className="s-btn s-btn-ghost"
-            style={{ height: 33, padding: '0 13px' }}
-            onClick={onReset}
-          >
-            Start over
-          </button>
-          <button
-            type="button"
-            className="s-btn s-btn-primary"
-            style={{ height: 33, padding: '0 15px' }}
-            onClick={onSimulate}
-          >
-            Simulate a change
-          </button>
-        </>
+        <button
+          type="button"
+          className="s-btn s-btn-primary"
+          style={{ height: 33, padding: '0 15px' }}
+          onClick={onSimulate}
+        >
+          Simulate a change
+        </button>
       ) : null}
     </header>
   )

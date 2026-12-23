@@ -2737,3 +2737,31 @@ table.grid td:first-child {
   padding: 0 10px;
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------------------
+   Starting fresh: one action, one name, and a question only when work that is
+   not in Projects yet would be lost.
+   --------------------------------------------------------------------------- */
+
+.newbrief {
+  display: grid;
+  gap: 14px;
+}
+
+.newbrief-sentence {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.newbrief-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.newbrief-actions .s-btn {
+  padding: 0 16px;
+}

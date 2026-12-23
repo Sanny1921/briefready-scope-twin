@@ -22,6 +22,9 @@ const V_SIB_GAP = 18
 const V_LANE_STEP = 14
 const V_STUB = 14
 
+// Preview switch: ?card=1..4 picks a card treatment. 0 keeps the card main has.
+const CARD = Number(new URLSearchParams(window.location.search).get('card')) || 0
+
 const STATUS_LABEL = {
   confirmed: 'Confirmed',
   unclear: 'Unclear',
@@ -76,10 +79,21 @@ function ReqNode({ data }) {
       ))}
       <div className={`req-head status-bg-${status}`}>
         <span className="req-id">{data.id}</span>
-        <span className={`req-status status-${status}`}>{STATUS_LABEL[status] || status}</span>
+        <span className="req-status-wrap">
+          <i className="req-dot" aria-hidden="true" />
+          <span className={`req-status status-${status}`}>{STATUS_LABEL[status] || status}</span>
+        </span>
       </div>
       <div className="req-title">{data.title}</div>
       {data.category ? <div className="req-cat">{data.category}</div> : null}
+      {typeof data.confidence === 'number' ? (
+        <div className="req-conf">
+          <span className="req-conf-track">
+            <span className="req-conf-fill" style={{ width: `${Math.round(data.confidence * 100)}%` }} />
+          </span>
+          <span className="req-conf-val">{Math.round(data.confidence * 100)}% sure</span>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -735,7 +749,7 @@ export default function DependencyGraph({
   const sectionStyle = bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null
 
   return (
-    <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle}>
+    <section className={sectionClass} aria-labelledby="graph-heading" data-card={CARD} style={sectionStyle}>
       {bare ? null : (
         <div className="section-head">
           <div>

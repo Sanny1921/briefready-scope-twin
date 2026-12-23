@@ -1,4 +1,34 @@
+import { useEffect, useRef, useState } from 'react'
+
 export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimulate, onProjects, projectCount }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const actionsRef = useRef(null)
+
+  // A phone gets one button that holds the rest, and it closes on its own when
+  // the user taps anywhere else or presses Escape.
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onPointerDown = (event) => {
+      if (actionsRef.current && !actionsRef.current.contains(event.target)) setMenuOpen(false)
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('touchstart', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('touchstart', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  const pick = (action) => () => {
+    setMenuOpen(false)
+    action()
+  }
+
   return (
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
@@ -25,34 +55,60 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimul
 
       <span className="s-spacer" />
 
-      <button
-        type="button"
-        className="s-btn s-btn-ghost"
-        style={{ height: 33, padding: '0 13px' }}
-        onClick={onProjects}
-      >
-        Projects{projectCount ? ' · ' + projectCount : ''}
-      </button>
-
-      <button
-        type="button"
-        className="s-btn s-btn-ghost s-btn-quiet"
-        style={{ height: 33, padding: '0 13px' }}
-        onClick={onNewBrief}
-      >
-        New brief
-      </button>
-
-      {hasRun ? (
+      <div className="s-top-actions" ref={actionsRef}>
         <button
           type="button"
-          className="s-btn s-btn-primary"
-          style={{ height: 33, padding: '0 15px' }}
-          onClick={onSimulate}
+          className="s-btn s-btn-ghost s-top-inline"
+          style={{ height: 33, padding: '0 13px' }}
+          onClick={onProjects}
         >
-          Simulate a change
+          Projects{projectCount ? ' · ' + projectCount : ''}
         </button>
-      ) : null}
+
+        <button
+          type="button"
+          className="s-btn s-btn-ghost s-top-inline"
+          style={{ height: 33, padding: '0 13px' }}
+          onClick={onNewBrief}
+        >
+          New brief
+        </button>
+
+        {hasRun ? (
+          <button
+            type="button"
+            className="s-btn s-btn-primary"
+            style={{ height: 33, padding: '0 15px' }}
+            onClick={onSimulate}
+          >
+            Simulate a change
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          className="s-burger"
+          aria-label="Menu"
+          aria-haspopup="true"
+          aria-expanded={menuOpen ? 'true' : 'false'}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+
+        {menuOpen ? (
+          <div className="s-menu" role="menu">
+            <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onNewBrief)}>
+              New brief
+            </button>
+            <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onProjects)}>
+              Projects{projectCount ? ' · ' + projectCount : ''}
+            </button>
+          </div>
+        ) : null}
+      </div>
     </header>
   )
 }

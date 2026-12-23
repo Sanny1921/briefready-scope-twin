@@ -47,7 +47,15 @@ The app is client-rendered React. The HTML already carries a short description b
 6. **Read the impact.** The report gives the requested requirement, the proposed downstream requirements, the dependencies added, the existing requirements affected, the effort before and after with the delta, new risks and open decisions. A requirement that already exists is listed under "Already in the brief" and is not added again.
 7. **Apply or discard.** "Apply to project" then "Confirm apply" merges the twin into the working project and gives it a new fingerprint; the rail then shows the previous baseline. "Discard simulation" leaves the project exactly as it was.
 
-Reloading the page restores the last run from `localStorage` (`briefready:last-run:v1`), so a fresh tab is not a fresh state. "Start over" in the header clears it.
+The page always opens on a blank brief. Nothing from an earlier visit is loaded into the working area.
+
+The header keeps the actions together. On a desktop `Projects`, `New brief` and `Simulate a change` sit inline; at 820px and below only `Simulate a change` and a burger button remain, and the burger holds `New brief` and `Projects`. `New brief` clears the working area and asks first only when typed text has not been analysed yet.
+
+## Saved projects
+
+Every finished analysis is saved in the browser under `briefready:projects:v1`: the brief, the requirements with their statuses, the effort range and the date. The last 20 are kept, newest first. The Projects list shows each one as a title, a date, a requirement count, the effort range and a one-line summary; **Open** restores it exactly and the app carries on from there, and **Delete** asks before removing it.
+
+This is browser storage only. Nothing is sent to a server, so a saved project does not follow the user to another device or browser, and clearing site data removes it. If the browser refuses storage, the analysis still works and the Projects panel says what could not be read or saved.
 
 ## What you get back
 
@@ -80,7 +88,7 @@ A 500 returns `{"error": "Unexpected server error."}` and means a bug, not bad i
 - Do not simulate twice to "check" a result. The same brief and change give the same answer; the fingerprint is there to compare.
 - Do not press Apply unless a person asked for the change to be committed. Simulate is free and reversible; Apply is not.
 - Do not read effort as a price or a deadline.
-- Do not assume server-side history. There is none: the project lives in the browser for the UI, and in the JSON you pass to `/api/simulate` for the API.
+- Do not assume server-side history. There is none: saved projects live in the browser's `localStorage` for the UI, and in the JSON you pass to `/api/simulate` for the API.
 
 ## Where the rest is written down
 

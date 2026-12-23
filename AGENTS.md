@@ -1,0 +1,102 @@
+# BriefReady — notes for an agent working in this repo
+
+Two guides live in this repository and they are not the same thing:
+
+- **This file** — how the code is built, changed and shipped.
+- **`public/AGENTS.md`** — how an outside agent drives the running app and its API. It is published at `/AGENTS.md`, so keep it accurate for strangers.
+
+Keep this file current in the same commit as every change. A change that alters
+behaviour and leaves this file stale is an unfinished change.
+
+## Stack
+
+- Frontend: React 18 + Vite, plain CSS in `src/index.css` and `src/shell.css`, React Flow for the graph, Recharts for the small charts.
+- Backend: Python standard library only, one file per route in `api/` (Vercel serverless functions). No pip dependencies.
+- Hosting: Vercel, static frontend plus the Python API on one domain.
+
+## Layout
+
+```
+api/            Python engine, extractor, model client, one file per endpoint
+src/            React app, one component per file, styles in index.css / shell.css
+src/lib/        projects.js (saved projects), failures.js (error sentences)
+tests/          engine and API tests (python -m unittest)
+public/         static assets, AGENTS.md, llms.txt, llms-full.txt, openapi.json
+dev.py          local server: built frontend + API on one port
+```
+
+## Commands
+
+```bash
+npm install
+npm run build                          # dist/
+python3 dev.py                         # http://127.0.0.1:8000, frontend + API
+python3 -m unittest discover -s tests  # engine + API tests
+```
+
+A model key in the environment enables the model pass. Without it the
+deterministic extractor runs and the UI says so. The key name never appears in
+the interface.
+
+## How a change ships
+
+- Work on a branch. Keep one preview deployment live for the owner to look at, and
+  add every fix to that same preview.
+- Promote the preview to production once, and only when the owner says go.
+- Never merge or revert `main` without telling the owner first; another teammate
+  pushes to this repository.
+- If a teammate's branch conflicts with the work, say so instead of resolving it.
+
+## Header behaviour
+
+- Desktop: `Projects · N`, `New brief` and `Simulate a change` sit inline in the header.
+- At 820px and below the header keeps `Simulate a change` and a burger button.
+  The burger holds `New brief` and `Projects · N`, and closes on an outside tap,
+  Escape, or a choice.
+- `Simulate a change` only moves focus to `#change-input`. It never runs anything.
+
+## Starting fresh, and what is never lost
+
+- The app always opens on a blank brief. Nothing from an earlier visit is
+  restored into the working area; past work comes back only from the Projects
+  list, by pressing Open.
+- `New brief` is the single action that clears the working area. It asks first
+  only when something not yet in Projects would be lost: typed text that has not
+  been analysed, or an analysis that could not be saved. If the project in front
+  of the user is already saved, it clears without a question.
+- There is no `Start over` anywhere. Error panels use the same words, `New brief`,
+  for the same action.
+
+## Project history
+
+- `src/lib/projects.js`: storage key `briefready:projects:v1`, newest first, last
+  20 kept. The id is a hash of the brief, so analysing the same brief twice
+  updates one entry instead of adding a second.
+- `App.jsx` saves every finished analysis automatically (`stage.key === 'done'`);
+  nothing to press.
+- Reopening a project keeps its original saved date.
+- Local only. There is no server-side store: a Vercel function has nowhere to
+  keep it, so a project does not follow the user to another device.
+- If the browser refuses storage, the app keeps working: the Projects panel says
+  what could not be read or saved, in plain words, with a way to try again.
+
+## Error handling standard
+
+- `src/lib/failures.js` holds one plain sentence per failure kind; `describe(kind, error)`
+  returns it, `logFailure()` sends the technical detail to the console.
+- Never render an exception, stack trace, code, status number or provider name.
+  Say what failed and what to do next, in one sentence.
+- Every error state carries a way forward: `Try again`, `New brief`, or `Reload`.
+- Panels use the shared `Failure` component: light red, readable at 390px.
+  A crash is caught by `ErrorBoundary`, which keeps the frame and never shows raw text.
+
+## Product rules that must not drift
+
+- No model, provider or key names anywhere the user can see. The interface says
+  only what work is happening.
+- Nothing runs on its own: analysis and simulation fire on an explicit tap only,
+  and example controls only fill inputs.
+- Effort is always a range, computed by the work-item model with shared work
+  counted once, and always labelled illustrative.
+- English interface. One typeface, settled; do not change it.
+- No invented metrics, testimonials or logos.

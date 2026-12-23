@@ -441,8 +441,6 @@ export default function App() {
 
       <div className="s-body">
         <AppRail
-          onProjects={() => setSheet('projects')}
-          projectCount={projects.length}
           analysis={analysis}
           previousBaseline={previousBaseline}
           sim={sim}

@@ -25,11 +25,6 @@ export default class ErrorBoundary extends Component {
   }
 
   startOver() {
-    try {
-      window.localStorage.removeItem('briefready:last-run:v1')
-    } catch (error) {
-      // storage blocked: reloading is still enough
-    }
     window.location.reload()
   }
 

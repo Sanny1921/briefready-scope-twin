@@ -15,7 +15,7 @@ const DOT = {
   proposed: 'var(--proposed)',
 }
 
-export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect, onProjects, projectCount }) {
+export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect }) {
   const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -107,9 +107,6 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
           )}
         </div>
         <div className="s-foot-note">Illustrative effort</div>
-        <button type="button" className="s-btn s-btn-ghost s-rail-projects" onClick={onProjects}>
-          Projects{projectCount ? ' · ' + projectCount : ''}
-        </button>
         {previousBaseline ? (
           <div className="s-foot-prev">
             Previous baseline <span className="mono">{previousBaseline.fingerprint}</span> · {previousBaseline.count} requirements

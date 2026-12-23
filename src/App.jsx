@@ -449,6 +449,10 @@ export default function App() {
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
         onAddons={() => setAddonsOpen(true)}
+        onSimulateSection={() => {
+          const node = document.querySelector('.s-bar')
+          if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }}
         onNewBrief={newBrief}
       />
 

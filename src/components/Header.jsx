@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const actionsRef = useRef(null)
 
@@ -117,6 +117,11 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             {showAddons ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
                 Add-ons
+              </button>
+            ) : null}
+            {showAddons && onSimulateSection ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onSimulateSection)}>
+                Simulate a change
               </button>
             ) : null}
             <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onProjects)}>

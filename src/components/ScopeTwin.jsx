@@ -1,24 +1,47 @@
-import { DEFAULT_CHANGE } from '../api'
+import { useEffect, useRef } from 'react'
 import Failure from './Failure.jsx'
 
-const EXAMPLE_REQUIREMENTS = ['Send an SMS when the order is ready', 'Customers can cancel an order before pickup']
-
-export default function ScopeTwin({ change, onChange, onSimulate, loading, error, onRetry, onStartOver }) {
+export default function ScopeTwin({ change, onChange, onSimulate, loading, error, onRetry, onStartOver, suggestions = [] }) {
   const ready = change.trim().length >= 4 && !loading
   // The field opens with the example requirement in it. The alternates stay
   // in view until the field holds something that is not that default, and
   // they only ever fill the field - nothing runs from here.
-  const typed = change.trim().length > 0 && change.trim() !== DEFAULT_CHANGE
-  const showExamples = !loading && !typed
+  const showExamples = !loading && change.trim().length === 0
+  const barRef = useRef(null)
+
+  // The floating controls above the composer (the reopen pill, the toast) sit
+  // clear of it only if they know how tall it is. The composer changes height
+  // when the TRY ONE row appears, wraps, or the phone's safe area changes, so
+  // measure it instead of guessing a number.
+  useEffect(() => {
+    const node = barRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return undefined
+    const publish = () => {
+      document.documentElement.style.setProperty('--composer-h', `${Math.round(node.offsetHeight)}px`)
+    }
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(node)
+    window.addEventListener('resize', publish)
+    window.addEventListener('orientationchange', publish)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', publish)
+      window.removeEventListener('orientationchange', publish)
+    }
+  }, [showExamples, loading, error])
 
   return (
-    <div className="s-bar">
-      <div className="s-bar-label">Add one requirement</div>
+    <section className="s-bar" ref={barRef} aria-labelledby="simulate-heading">
+      <div className="s-bar-head">
+        <h2 id="simulate-heading">Simulate a change</h2>
+        <p>Add one requirement and see what it does to your project before you commit. Nothing changes until you apply it.</p>
+      </div>
       <div className="s-bar-main">
         {showExamples ? (
           <div className="s-bar-examples">
             <span className="s-bar-examples-label">Try one</span>
-            {EXAMPLE_REQUIREMENTS.map((example) => (
+            {suggestions.map((example) => (
               <button
                 key={example}
                 type="button"
@@ -41,7 +64,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
             type="text"
             value={change}
             onChange={(event) => onChange(event.target.value)}
-            placeholder="Describe one new requirement…"
+            placeholder="Describe one new requirement the brief does not cover…"
             onKeyDown={(event) => {
               if (event.key === 'Enter' && ready) onSimulate()
             }}
@@ -79,6 +102,6 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
           />
         </div>
       ) : null}
-    </div>
+    </section>
   )
 }

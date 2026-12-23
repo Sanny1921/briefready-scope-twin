@@ -11,7 +11,7 @@ import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
-import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
+import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 
 function graphFrom(project, dependencies) {
@@ -60,7 +60,21 @@ export default function App() {
   const [projects, setProjects] = useState([])
   const [projectsError, setProjectsError] = useState(null)
 
-  const [change, setChange] = useState(DEFAULT_CHANGE)
+  const [change, setChange] = useState('')
+  // The hourly rate is the owner's to set. The cost line is only ever hours x rate.
+  const updateRate = (value) => {
+    setRate(value)
+    try {
+      window.localStorage.setItem('briefready-rate', String(value))
+    } catch (error) {
+      /* a browser that refuses storage still gets the number on screen */
+    }
+  }
+  const [rate, setRate] = useState(() => {
+    if (typeof window === 'undefined') return 1200
+    const stored = Number(window.localStorage.getItem('briefready-rate'))
+    return Number.isFinite(stored) && stored > 0 ? stored : 1200
+  })
   const [sim, setSim] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simError, setSimError] = useState(null)
@@ -441,6 +455,8 @@ export default function App() {
       <div className="s-body">
         <AppRail
           analysis={analysis}
+          rate={rate}
+          onRate={updateRate}
           previousBaseline={previousBaseline}
           sim={sim}
           applied={applied}
@@ -458,6 +474,11 @@ export default function App() {
                   {analysis.metrics.total} requirements · {analysis.metrics.dependencies} links ·{' '}
                   {analysis.effort.low}–{analysis.effort.high} h
                 </span>
+                {!mobileOpen && (sim || selectedId) ? (
+                  <button type="button" className="s-head-chip" onClick={() => setMobileOpen(true)}>
+                    {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
+                  </button>
+                ) : null}
               </div>
               <div className="s-canvas">
                 <DependencyGraph
@@ -477,6 +498,7 @@ export default function App() {
                 error={simError}
                 onRetry={simulate}
                 onStartOver={reset}
+                suggestions={analysis.suggestions || []}
               />
             </>
           ) : (
@@ -516,12 +538,6 @@ export default function App() {
           onClose={() => setMobileOpen(false)}
         />
       </div>
-
-      {!mobileOpen && (sim || selectedId) ? (
-        <button type="button" className="s-reopen" onClick={() => setMobileOpen(true)}>
-          {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
-        </button>
-      ) : null}
 
       {notice ? (
         <div className="s-toast" role="status">

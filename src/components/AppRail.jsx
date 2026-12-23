@@ -15,7 +15,9 @@ const DOT = {
   proposed: 'var(--proposed)',
 }
 
-export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect }) {
+const inr = (value) => '₹' + Math.round(value).toLocaleString('en-IN')
+
+export default function AppRail({ analysis, previousBaseline, sim, applied, selectedId, onSelect, rate = 1200, onRate }) {
   const active = applied ? 4 : sim ? 3 : analysis ? 2 : 0
   const [pickerOpen, setPickerOpen] = useState(false)
 
@@ -107,6 +109,30 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
           )}
         </div>
         <div className="s-foot-note">Illustrative effort</div>
+        {analysis ? (
+          <div className="s-foot-cost">
+            <div className="s-foot-cost-value">
+              {inr(analysis.effort.low * rate)}–{inr(analysis.effort.high * rate)}
+            </div>
+            <label className="s-foot-rate">
+              <span>at ₹</span>
+              <input
+                type="number"
+                min="1"
+                step="50"
+                inputMode="numeric"
+                value={rate}
+                onChange={(event) => {
+                  const next = Number(event.target.value)
+                  if (onRate && Number.isFinite(next) && next > 0) onRate(next)
+                }}
+                aria-label="Hourly rate used for the cost estimate"
+              />
+              <span>per hour</span>
+            </label>
+            <div className="s-foot-note">Hours × your rate. Change the rate to match what you charge.</div>
+          </div>
+        ) : null}
         {previousBaseline ? (
           <div className="s-foot-prev">
             Previous baseline <span className="mono">{previousBaseline.fingerprint}</span> · {previousBaseline.count} requirements

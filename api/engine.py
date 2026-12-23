@@ -548,6 +548,53 @@ def clarification_questions(requirements: List[Dict[str, Any]]) -> List[Dict[str
 # Analysis
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Change suggestions: derived from the categories the brief actually produced,
+# so the "Try one" lines belong to this brief and not to a demo.
+# ---------------------------------------------------------------------------
+
+SUGGESTION_RULES: Dict[str, List[str]] = {
+    "Payments": ["Let customers pay with UPI at checkout", "Add refunds for a cancelled payment"],
+    "Notifications": ["Send a WhatsApp message when the order is ready", "Remind a customer about an unpaid balance"],
+    "Checkout": ["Let customers pick a delivery slot at checkout", "Add a promo code field at checkout"],
+    "Shopping Cart": ["Let customers save a cart and come back to it later"],
+    "Product Catalog": ["Let customers filter the catalogue by category"],
+    "Authentication": ["Let customers save their address for next time"],
+    "Admin & Back Office": ["Let the owner mark an item out of stock"],
+    "Reporting & Analytics": ["Show the owner a weekly summary of orders"],
+    "Content & Pages": ["Add a gallery page of past work"],
+    "Search": ["Add search across everything the brief lists"],
+    "Data & Integration": ["Sync the data with the tool the team already uses"],
+    "Infrastructure": ["Add a staging copy so changes can be tried safely"],
+    "Subscriptions & Billing": ["Offer a monthly plan next to one-off payments"],
+    "Reviews": ["Let customers leave a review after delivery"],
+    "Other": ["Add a simple contact form with an inbox"],
+}
+
+
+def change_suggestions(requirements: List[Dict[str, Any]], limit: int = 3) -> List[str]:
+    """Three additions that belong to this brief, chosen from its own categories."""
+    picked: List[str] = []
+    seen_categories = set()
+    for req in requirements:
+        category = req.get("category", "Other")
+        if category in seen_categories:
+            continue
+        seen_categories.add(category)
+        for option in SUGGESTION_RULES.get(category, []):
+            if option not in picked:
+                picked.append(option)
+                break
+        if len(picked) >= limit:
+            break
+    for option in SUGGESTION_RULES["Other"]:
+        if len(picked) >= limit:
+            break
+        if option not in picked:
+            picked.append(option)
+    return picked[:limit]
+
+
 def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Dict[str, Any]:
     """Build the analysed project from extracted requirements.
 
@@ -600,6 +647,7 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
         "risks": evaluate_risks(requirements),
         "decisions": open_decisions(requirements),
         "questions": clarification_questions(requirements),
+        "suggestions": change_suggestions(requirements),
     }
 
 

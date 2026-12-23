@@ -1,4 +1,4 @@
-export default function Header({ title, fingerprint, hasRun, onReset, onSimulate }) {
+export default function Header({ title, fingerprint, hasRun, onReset, onSimulate, onAddons }) {
   return (
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
@@ -34,6 +34,14 @@ export default function Header({ title, fingerprint, hasRun, onReset, onSimulate
             onClick={onReset}
           >
             Start over
+          </button>
+          <button
+            type="button"
+            className="s-btn s-btn-ghost s-addons-btn"
+            style={{ height: 33, padding: '0 13px' }}
+            onClick={onAddons}
+          >
+            Add-ons
           </button>
           <button
             type="button"

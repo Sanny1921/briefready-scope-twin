@@ -44,7 +44,7 @@ JSON in, JSON out. CORS is open (`Access-Control-Allow-Origin: *`), responses ar
 - Brief: 12 to 6000 characters (whitespace is collapsed before the check).
 - Change: 4 to 400 characters.
 - Request body: 96 KB.
-- The UI keeps the last run in the browser only, in `localStorage` under `briefready:last-run:v1`.
+- The UI opens on a blank brief and keeps saved projects in the browser only, in `localStorage` under `briefready:projects:v1`.
 
 ## Optional
 

@@ -9,6 +9,8 @@ import AddOns from './components/AddOns.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
+import Projects from './components/Projects.jsx'
+import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 
@@ -48,7 +50,6 @@ function metricsFrom(project, dependencies) {
   }
 }
 
-const STORAGE_KEY = 'briefready:last-run:v1'
 const DONE_LABEL = 'Your analysis is complete. Pick a requirement to see the evidence behind it.'
 
 export default function App() {
@@ -56,7 +57,8 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null)
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
-  const [restoreError, setRestoreError] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [projectsError, setProjectsError] = useState(null)
 
   const [change, setChange] = useState(DEFAULT_CHANGE)
   const [sim, setSim] = useState(null)
@@ -83,36 +85,37 @@ export default function App() {
     briefRef.current = brief
   }, [brief])
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
-      if (!raw) return
-      const saved = JSON.parse(raw)
-      if (!saved || !saved.analysis) return
-      setAnalysis(saved.analysis)
-      setApplied(saved.applied || null)
-      setBrief(saved.brief || '')
-      briefRef.current = saved.brief || ''
-      setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
-    } catch (error) {
-      // A corrupt or unreadable store is worth saying out loud: the user may be
-      // expecting their last project back.
-      logFailure('restore', error)
-      setRestoreError(describe('restore', error))
+  const refreshProjects = useCallback(() => {
+    const result = listProjects()
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-read', result.error)
+      setProjectsError(describe('projects', result.error))
+    } else {
+      setProjectsError(null)
     }
+    return result
   }, [])
 
   useEffect(() => {
-    if (!analysis) return
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ brief: briefRef.current, analysis, applied }),
-      )
-    } catch (error) {
-      // Storage full or blocked: the app still works, it just will not restore.
+    refreshProjects()
+  }, [refreshProjects])
+
+  // The working area always opens empty. Past work lives in Projects and comes
+  // back only when the user presses Open, so opening the site never traps
+  // anyone inside the last brief they analysed.
+
+  // Every finished analysis becomes a saved project. Nothing to press.
+  useEffect(() => {
+    if (!analysis || !analysis.project || analysing) return
+    if (!stage || !stage.done || stage.key !== 'done') return
+    const result = saveProject(analysis, briefRef.current)
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-save', result.error)
+      setProjectsError(describe('projects', result.error))
     }
-  }, [analysis, applied])
+  }, [analysis, analysing, stage])
 
   const runAnalyse = useCallback(async (text) => {
     if (runningRef.current) return
@@ -284,12 +287,35 @@ export default function App() {
     setApplied(null)
   }, [sim])
 
-  const reset = useCallback(() => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY)
-    } catch (error) {
-      // Nothing to clear.
+  const openProject = useCallback((id) => {
+    const found = projects.find((item) => item.id === id)
+    if (!found) return
+    analyseToken.current += 1
+    runningRef.current = false
+    setAnalysis(found.analysis)
+    setBrief(found.brief || found.analysis.project.brief || '')
+    briefRef.current = found.brief || found.analysis.project.brief || ''
+    setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
+    setSim(null)
+    setApplied(null)
+    setSimError(null)
+    setAnalyseError(null)
+    setSelectedId(null)
+    setSheet(null)
+    setNotice('Opened from your saved projects.')
+  }, [projects])
+
+  const deleteProject = useCallback((id) => {
+    const result = removeProject(id)
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-delete', result.error)
+      setProjectsError(describe('projects', result.error))
     }
+    setNotice('Project deleted from this device.')
+  }, [])
+
+  const reset = useCallback(() => {
     analyseToken.current += 1
     runningRef.current = false
     setBrief('')
@@ -300,7 +326,6 @@ export default function App() {
     setSim(null)
     setSimulating(false)
     setSimError(null)
-    setRestoreError(null)
     setApplied(null)
     setApplying(false)
     setPreviousBaseline(null)
@@ -311,13 +336,22 @@ export default function App() {
     setMobileOpen(false)
   }, [])
 
-  const focusChange = useCallback(() => {
-    const input = document.getElementById('change-input')
-    if (input) {
-      input.focus()
-      input.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  // Only work that is not in Projects yet is worth a question before clearing.
+  const unsavedWork = useMemo(() => {
+    const typed = String(brief || '').trim()
+    if (!typed) return null
+    if (!analysis) return 'typed'
+    const saved = projects.some((item) => item.id === projectId(typed))
+    return saved ? null : 'unsaved'
+  }, [brief, analysis, projects])
+
+  const newBrief = useCallback(() => {
+    if (unsavedWork) {
+      setSheet('new-brief')
+      return
     }
-  }, [])
+    reset()
+  }, [unsavedWork, reset])
 
   // On a phone the inspector is a bottom sheet: open it whenever there is
   // something new to read, and let the handle drag it away.
@@ -395,12 +429,13 @@ export default function App() {
         BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
       </h1>
       <Header
+        onProjects={() => setSheet('projects')}
+        projectCount={projects.length}
         title={analysis ? analysis.project.title : ''}
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
-        onReset={reset}
-        onSimulate={focusChange}
         onAddons={() => setAddonsOpen(true)}
+        onNewBrief={newBrief}
       />
 
       <div className="s-body">
@@ -458,7 +493,6 @@ export default function App() {
                   error={analyseError}
                   onRetry={() => runAnalyse(brief)}
                   onStartOver={reset}
-                  savedError={restoreError}
                 />
               </div>
             </div>
@@ -521,6 +555,46 @@ export default function App() {
               return result
             }}
           />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'projects' ? (
+        <Sheet title="Projects" onClose={() => setSheet(null)}>
+          <Projects
+            projects={projects}
+            error={projectsError}
+            onOpen={openProject}
+            onDelete={deleteProject}
+            onRetry={refreshProjects}
+          />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'new-brief' ? (
+        <Sheet title="Start a new brief?" onClose={() => setSheet(null)}>
+          <div className="newbrief">
+            <p className="newbrief-sentence">
+              {unsavedWork === 'typed'
+                ? 'The brief you typed has not been analysed yet, so it will be lost.'
+                : 'This project could not be saved on this device, so it will be lost.'}{' '}
+              Your saved projects stay in the list.
+            </p>
+            <div className="newbrief-actions">
+              <button
+                type="button"
+                className="s-btn s-btn-primary"
+                onClick={() => {
+                  setSheet(null)
+                  reset()
+                }}
+              >
+                Start a new brief
+              </button>
+              <button type="button" className="s-btn s-btn-ghost" onClick={() => setSheet(null)}>
+                Keep working
+              </button>
+            </div>
+          </div>
         </Sheet>
       ) : null}
 

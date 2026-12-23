@@ -1,4 +1,48 @@
-export default function Header({ title, fingerprint, hasRun, onReset, onSimulate, onAddons }) {
+import { useEffect, useRef, useState } from 'react'
+
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const actionsRef = useRef(null)
+
+  // A phone gets one button that holds the rest, and it closes on its own when
+  // the user taps anywhere else or presses Escape.
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onPointerDown = (event) => {
+      if (actionsRef.current && !actionsRef.current.contains(event.target)) setMenuOpen(false)
+    }
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('touchstart', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('touchstart', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  // A window widened past the phone breakpoint has no burger, so the menu it
+  // opened must not stay on screen.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const wide = window.matchMedia('(min-width: 821px)')
+    const onChange = () => {
+      if (wide.matches) setMenuOpen(false)
+    }
+    wide.addEventListener('change', onChange)
+    return () => wide.removeEventListener('change', onChange)
+  }, [])
+
+  const pick = (action) => () => {
+    setMenuOpen(false)
+    action()
+  }
+
+  const showAddons = Boolean(hasRun && onAddons)
+
   return (
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
@@ -25,34 +69,65 @@ export default function Header({ title, fingerprint, hasRun, onReset, onSimulate
 
       <span className="s-spacer" />
 
-      {hasRun ? (
-        <>
+      <div className="s-top-actions" ref={actionsRef}>
+        {showAddons ? (
           <button
             type="button"
-            className="s-btn s-btn-ghost"
-            style={{ height: 33, padding: '0 13px' }}
-            onClick={onReset}
-          >
-            Start over
-          </button>
-          <button
-            type="button"
-            className="s-btn s-btn-ghost s-addons-btn"
+            className="s-btn s-btn-ghost s-top-inline s-addons-btn"
             style={{ height: 33, padding: '0 13px' }}
             onClick={onAddons}
           >
             Add-ons
           </button>
-          <button
-            type="button"
-            className="s-btn s-btn-primary"
-            style={{ height: 33, padding: '0 15px' }}
-            onClick={onSimulate}
-          >
-            Simulate a change
-          </button>
-        </>
-      ) : null}
+        ) : null}
+
+        <button
+          type="button"
+          className="s-btn s-btn-ghost s-top-inline"
+          style={{ height: 33, padding: '0 13px' }}
+          onClick={onProjects}
+        >
+          Projects{projectCount ? ' · ' + projectCount : ''}
+        </button>
+
+        <button
+          type="button"
+          className="s-btn s-btn-ghost s-top-inline"
+          style={{ height: 33, padding: '0 13px' }}
+          onClick={onNewBrief}
+        >
+          New brief
+        </button>
+
+        <button
+          type="button"
+          className="s-burger"
+          aria-label="Menu"
+          aria-haspopup="true"
+          aria-expanded={menuOpen ? 'true' : 'false'}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+
+        {menuOpen ? (
+          <div className="s-menu" role="menu">
+            {showAddons ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
+                Add-ons
+              </button>
+            ) : null}
+            <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onProjects)}>
+              Projects{projectCount ? ' · ' + projectCount : ''}
+            </button>
+            <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onNewBrief)}>
+              New brief
+            </button>
+          </div>
+        ) : null}
+      </div>
     </header>
   )
 }

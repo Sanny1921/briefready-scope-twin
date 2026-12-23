@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimulate, onProjects, projectCount }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const actionsRef = useRef(null)
 
@@ -85,17 +85,6 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onSimul
         >
           New brief
         </button>
-
-        {hasRun ? (
-          <button
-            type="button"
-            className="s-btn s-btn-primary"
-            style={{ height: 33, padding: '0 15px' }}
-            onClick={onSimulate}
-          >
-            Simulate a change
-          </button>
-        ) : null}
 
         <button
           type="button"

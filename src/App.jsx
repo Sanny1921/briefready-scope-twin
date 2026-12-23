@@ -346,14 +346,6 @@ export default function App() {
     reset()
   }, [unsavedWork, reset])
 
-  const focusChange = useCallback(() => {
-    const input = document.getElementById('change-input')
-    if (input) {
-      input.focus()
-      input.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
-  }, [])
-
   // On a phone the inspector is a bottom sheet: open it whenever there is
   // something new to read, and let the handle drag it away.
   useEffect(() => {
@@ -436,7 +428,6 @@ export default function App() {
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
         onNewBrief={newBrief}
-        onSimulate={focusChange}
       />
 
       <div className="s-body">

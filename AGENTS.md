@@ -49,11 +49,13 @@ the interface.
 
 ## Header behaviour
 
-- Desktop: `Projects · N`, `New brief` and `Simulate a change` sit inline in the header.
-- At 820px and below the header keeps `Simulate a change` and a burger button.
-  The burger holds `New brief` and `Projects · N`, and closes on an outside tap,
-  Escape, a choice, or when the window widens past 820px.
-- `Simulate a change` only moves focus to `#change-input`. It never runs anything.
+- Desktop: `Projects · N` and `New brief` sit inline in the header.
+- At 820px and below the header keeps the brand, the `SCOPE TWIN` chip and a
+  burger button. The burger holds `New brief` and `Projects · N`, and closes on
+  an outside tap, Escape, a choice, or when the window widens past 820px.
+- There is no simulate action in the header. The change field at the bottom of
+  the workspace (`#change-input` plus `Simulate impact`) is the only way to run a
+  simulation, and it sits where the user writes the change.
 
 ## Starting fresh, and what is never lost
 

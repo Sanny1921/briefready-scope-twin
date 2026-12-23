@@ -30,6 +30,9 @@ const SENTENCES = {
   restore: {
     unknown: 'Your saved work on this device could not be read, so the project could not be restored. Start over to begin with a clean brief.',
   },
+  projects: {
+    unknown: 'Your projects could not be saved on this device. The project you are working on stays open in this session.',
+  },
   crash: {
     unknown: 'Something in this screen broke. Your brief is saved on this device, so nothing you typed is lost.',
   },

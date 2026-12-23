@@ -8,6 +8,8 @@ import ScopeTwin from './components/ScopeTwin.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
+import Projects from './components/Projects.jsx'
+import { listProjects, removeProject, saveProject } from './lib/projects.js'
 import { api, DEFAULT_CHANGE, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 
@@ -56,6 +58,8 @@ export default function App() {
   const [analysing, setAnalysing] = useState(false)
   const [analyseError, setAnalyseError] = useState(null)
   const [restoreError, setRestoreError] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [projectsError, setProjectsError] = useState(null)
 
   const [change, setChange] = useState(DEFAULT_CHANGE)
   const [sim, setSim] = useState(null)
@@ -81,6 +85,22 @@ export default function App() {
     briefRef.current = brief
   }, [brief])
 
+  const refreshProjects = useCallback(() => {
+    const result = listProjects()
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-read', result.error)
+      setProjectsError(describe('projects', result.error))
+    } else {
+      setProjectsError(null)
+    }
+    return result
+  }, [])
+
+  useEffect(() => {
+    refreshProjects()
+  }, [refreshProjects])
+
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -99,6 +119,18 @@ export default function App() {
       setRestoreError(describe('restore', error))
     }
   }, [])
+
+  // Every finished analysis becomes a saved project. Nothing to press.
+  useEffect(() => {
+    if (!analysis || !analysis.project || analysing) return
+    if (!stage || !stage.done || stage.key !== 'done') return
+    const result = saveProject(analysis, briefRef.current)
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-save', result.error)
+      setProjectsError(describe('projects', result.error))
+    }
+  }, [analysis, analysing, stage])
 
   useEffect(() => {
     if (!analysis) return
@@ -277,6 +309,34 @@ export default function App() {
     setApplied(null)
   }, [sim])
 
+  const openProject = useCallback((id) => {
+    const found = projects.find((item) => item.id === id)
+    if (!found) return
+    analyseToken.current += 1
+    runningRef.current = false
+    setAnalysis(found.analysis)
+    setBrief(found.brief || found.analysis.project.brief || '')
+    briefRef.current = found.brief || found.analysis.project.brief || ''
+    setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
+    setSim(null)
+    setApplied(null)
+    setSimError(null)
+    setAnalyseError(null)
+    setSelectedId(null)
+    setSheet(null)
+    setNotice('Opened from your saved projects.')
+  }, [projects])
+
+  const deleteProject = useCallback((id) => {
+    const result = removeProject(id)
+    setProjects(result.projects)
+    if (!result.ok) {
+      logFailure('projects-delete', result.error)
+      setProjectsError(describe('projects', result.error))
+    }
+    setNotice('Project deleted from this device.')
+  }, [])
+
   const reset = useCallback(() => {
     try {
       window.localStorage.removeItem(STORAGE_KEY)
@@ -388,6 +448,8 @@ export default function App() {
         BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
       </h1>
       <Header
+        onProjects={() => setSheet('projects')}
+        projectCount={projects.length}
         title={analysis ? analysis.project.title : ''}
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
@@ -397,6 +459,8 @@ export default function App() {
 
       <div className="s-body">
         <AppRail
+          onProjects={() => setSheet('projects')}
+          projectCount={projects.length}
           analysis={analysis}
           previousBaseline={previousBaseline}
           sim={sim}
@@ -498,6 +562,18 @@ export default function App() {
             error={simError}
             onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+          />
+        </Sheet>
+      ) : null}
+
+      {sheet === 'projects' ? (
+        <Sheet title="Projects" onClose={() => setSheet(null)}>
+          <Projects
+            projects={projects}
+            error={projectsError}
+            onOpen={openProject}
+            onDelete={deleteProject}
+            onRetry={refreshProjects}
           />
         </Sheet>
       ) : null}

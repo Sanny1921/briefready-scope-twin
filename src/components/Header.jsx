@@ -1,4 +1,4 @@
-export default function Header({ title, fingerprint, hasRun, onReset, onSimulate }) {
+export default function Header({ title, fingerprint, hasRun, onReset, onSimulate, onProjects, projectCount }) {
   return (
     <header className="s-top">
       <span className="s-mark" aria-hidden="true">
@@ -24,6 +24,15 @@ export default function Header({ title, fingerprint, hasRun, onReset, onSimulate
       )}
 
       <span className="s-spacer" />
+
+      <button
+        type="button"
+        className="s-btn s-btn-ghost"
+        style={{ height: 33, padding: '0 13px' }}
+        onClick={onProjects}
+      >
+        Projects{projectCount ? ' · ' + projectCount : ''}
+      </button>
 
       {hasRun ? (
         <>

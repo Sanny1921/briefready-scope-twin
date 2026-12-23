@@ -121,3 +121,11 @@ the interface.
   owner sets (default 1200 per hour, stored in localStorage as
   `briefready-rate`). The number is only ever that product, and the rate is
   editable next to it.
+
+## Layout on a phone
+
+- The page scrolls. The graph is the first section and keeps its own height
+  (66vh, at least 360px), so every card is readable and none is cut.
+- `Simulate a change` is the second section, in normal flow under the graph, not
+  pinned to the viewport. Reaching it is a scroll, never a tap on a bar.
+- `Reset view` sits in the graph toolbar row, not floating over the canvas.

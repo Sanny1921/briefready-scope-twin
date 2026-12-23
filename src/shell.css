@@ -2406,3 +2406,46 @@ textarea:focus {
     padding: 0 10px;
   }
 }
+
+/* ---- phones: the page scrolls, the graph keeps its own height, the
+   simulate section sits under it in normal flow instead of pinning ---- */
+@media (max-width: 820px) {
+  .s-app {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .s-body {
+    display: block;
+    min-height: 0;
+  }
+
+  .s-stage {
+    display: block;
+    min-height: 0;
+  }
+
+  .s-canvas {
+    height: 66vh;
+    min-height: 360px;
+  }
+
+  .s-bar {
+    position: static;
+    border-top: 1px solid var(--line);
+    margin-top: 10px;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .s-toast {
+    position: fixed;
+  }
+}
+
+/* Reset view is a control, not a floating badge: it lives in the toolbar row */
+.graph-toolbar .graph-reset {
+  position: static;
+  margin-left: auto;
+  box-shadow: none;
+}

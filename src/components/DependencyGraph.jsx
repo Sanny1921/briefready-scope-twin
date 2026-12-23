@@ -752,6 +752,16 @@ export default function DependencyGraph({
       )}
 
       <div className="graph-toolbar">
+        {compact ? (
+          <button
+            type="button"
+            className="graph-reset"
+            onClick={() => flowRef.current && flowRef.current.setViewport(startViewport)}
+            aria-label="Reset the graph view"
+          >
+            Reset view
+          </button>
+        ) : null}
         <div className="row" role="group" aria-label="Show only requirements with this status" style={{ gap: 6 }}>
           {FILTERS.map((item) => (
             <button
@@ -850,16 +860,6 @@ export default function DependencyGraph({
           <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.10)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
-        {compact ? (
-          <button
-            type="button"
-            className="graph-reset"
-            onClick={() => flowRef.current && flowRef.current.setViewport(startViewport)}
-            aria-label="Reset the graph view"
-          >
-            Reset view
-          </button>
-        ) : null}
         {nothingMatches ? (
           <div className="graph-empty" role="status">
             No requirement is {FILTERS.find((item) => item.key === filter)?.label.toLowerCase()} in this brief yet.

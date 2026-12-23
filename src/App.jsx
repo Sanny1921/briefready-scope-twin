@@ -5,6 +5,7 @@ import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
 import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
+import AddOns from './components/AddOns.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
@@ -72,6 +73,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [addonsOpen, setAddonsOpen] = useState(false)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -237,27 +239,32 @@ export default function App() {
     }
   }, [analysis, change])
 
+  const applyTwin = useCallback(async (twin) => {
+    const result = await api.apply(twin)
+    if (analysis) {
+      setPreviousBaseline({ fingerprint: analysis.fingerprint, count: analysis.metrics.total })
+    }
+    setApplied(result)
+    setAnalysis((prev) =>
+      prev
+        ? {
+            ...prev,
+            project: result.project,
+            fingerprint: result.fingerprint,
+            graph: graphFrom(result.project, result.brief.dependencies),
+            metrics: metricsFrom(result.project, result.brief.dependencies),
+            effort: result.brief.effort,
+          }
+        : prev,
+    )
+    return result
+  }, [analysis])
+
   const apply = useCallback(async () => {
     if (!sim) return
     setApplying(true)
     try {
-      const result = await api.apply(sim.twin)
-      if (analysis) {
-        setPreviousBaseline({ fingerprint: analysis.fingerprint, count: analysis.metrics.total })
-      }
-      setApplied(result)
-      setAnalysis((prev) =>
-        prev
-          ? {
-              ...prev,
-              project: result.project,
-              fingerprint: result.fingerprint,
-              graph: graphFrom(result.project, result.brief.dependencies),
-              metrics: metricsFrom(result.project, result.brief.dependencies),
-              effort: result.brief.effort,
-            }
-          : prev,
-      )
+      const result = await applyTwin(sim.twin)
       setNotice('Change applied. The working project and the updated brief both include it now.')
       // On a phone the report sits over the composer: close it so the next
       // change can be typed without hunting for the handle.
@@ -268,7 +275,7 @@ export default function App() {
     } finally {
       setApplying(false)
     }
-  }, [sim, analysis])
+  }, [sim, analysis, applyTwin])
 
   const discard = useCallback(() => {
     if (!sim) return
@@ -393,6 +400,7 @@ export default function App() {
         hasRun={Boolean(analysis)}
         onReset={reset}
         onSimulate={focusChange}
+        onAddons={() => setAddonsOpen(true)}
       />
 
       <div className="s-body">
@@ -498,6 +506,20 @@ export default function App() {
             error={simError}
             onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+          />
+        </Sheet>
+      ) : null}
+
+      {addonsOpen && analysis ? (
+        <Sheet title="Add-ons simulation" onClose={() => setAddonsOpen(false)}>
+          <AddOns
+            analysis={analysis}
+            onClose={() => setAddonsOpen(false)}
+            onApplyTwin={async (twin) => {
+              const result = await applyTwin(twin)
+              setNotice('Add-ons applied. The project and the updated brief include them now.')
+              return result
+            }}
           />
         </Sheet>
       ) : null}

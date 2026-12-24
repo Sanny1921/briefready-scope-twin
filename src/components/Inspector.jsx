@@ -153,7 +153,7 @@ function Overview({ analysis, onSelect }) {
         </div>
       </div>
 
-      <div className="s-sec">
+      <div className="s-sec" data-tour="status-mix">
         <div className="s-sec-label">Status mix</div>
         <div className="s-mix">
           <div className="s-mix-row">
@@ -199,7 +199,7 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
 
   return (
     <>
-      <div className="s-insp-head">
+      <div className="s-insp-head" data-tour="baseline">
         {applied ? 'Applied' : 'Step 4 · Simulated'} <b>{sim.baseline_fingerprint}</b>
       </div>
       <div className="s-insp-title">{applied ? 'Change applied to the project' : 'Baseline unchanged'}</div>
@@ -207,7 +207,7 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
         <StatusPill status={applied ? 'confirmed' : 'proposed'} label={applied ? 'Applied' : 'Hypothetical'} />
       </div>
 
-      <div className="s-sec" style={{ marginTop: 14 }}>
+      <div className="s-sec" style={{ marginTop: 14 }} data-tour="impact">
         <Compare
           label="Requirements"
           before={baselineCount}
@@ -374,6 +374,7 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
           <button
             type="button"
             className="s-btn s-btn-primary"
+            data-tour="apply"
             onClick={() => setConfirming(true)}
             disabled={applying || confirming || nothingNew}
           >
@@ -384,11 +385,11 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
           Open the full report
         </button>
         {applied ? (
-          <button type="button" className="s-btn s-btn-ghost" onClick={onOpenBrief}>
+          <button type="button" className="s-btn s-btn-ghost" data-tour="updated-brief" onClick={onOpenBrief}>
             View the updated brief
           </button>
         ) : (
-          <button type="button" className="s-btn s-btn-ghost" onClick={onDiscard} disabled={applying}>
+          <button type="button" className="s-btn s-btn-ghost" data-tour="discard" onClick={onDiscard} disabled={applying}>
             Discard simulation
           </button>
         )}

@@ -32,7 +32,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
   }, [showExamples, loading, error])
 
   return (
-    <section className="s-bar" ref={barRef} aria-labelledby="simulate-heading">
+    <section className="s-bar" ref={barRef} aria-labelledby="simulate-heading" data-tour="simulate">
       <div className="s-bar-head">
         <h2 id="simulate-heading">Simulate a change</h2>
         <p>Add one requirement and see what it does to your project before you commit. Nothing changes until you apply it.</p>
@@ -60,6 +60,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
           </label>
           <input
             id="change-input"
+            data-tour="change-input"
             className="s-input"
             type="text"
             value={change}
@@ -72,6 +73,7 @@ export default function ScopeTwin({ change, onChange, onSimulate, loading, error
           <button
             type="button"
             className="s-btn s-btn-primary"
+            data-tour="simulate-button"
             onClick={onSimulate}
             disabled={!ready}
             aria-label={loading ? 'Simulating impact' : 'Simulate impact'}

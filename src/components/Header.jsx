@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import GuideButton from '../guide/GuideButton.jsx'
+import { useTour } from '../guide/TourContext.jsx'
 
 export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -42,6 +44,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
   }
 
   const showAddons = Boolean(hasRun && onAddons)
+  const { openPanel } = useTour()
 
   return (
     <header className="s-top">
@@ -70,6 +73,8 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
       <span className="s-spacer" />
 
       <div className="s-top-actions" ref={actionsRef}>
+        <GuideButton />
+
         {showAddons ? (
           <button
             type="button"
@@ -114,6 +119,9 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
 
         {menuOpen ? (
           <div className="s-menu" role="menu">
+            <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
+              User guide
+            </button>
             {showAddons ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
                 Add-ons

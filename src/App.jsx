@@ -13,6 +13,12 @@ import Projects from './components/Projects.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
+import { TourProvider } from './guide/TourContext.jsx'
+import TourRoot from './guide/TourRoot.jsx'
+
+// The example the walkthrough offers at the simulate step. It only ever fills
+// the field; the user still presses the button.
+const TOUR_EXAMPLE = 'Add subscription-based payments to the existing e-commerce platform.'
 
 function graphFrom(project, dependencies) {
   return {
@@ -428,11 +434,37 @@ export default function App() {
     }
   }, [analysis, sim, applied])
 
+  // What the walkthrough may do in the app on its own: open or close a panel,
+  // put the example in the change field, and scroll to the section it is
+  // talking about. It never runs an analysis, a simulation or an apply.
+  const guideNav = useMemo(
+    () => ({
+      openInspector: () => setMobileOpen(true),
+      closeInspector: () => setMobileOpen(false),
+      openUpdatedBrief: () => setSheet('brief'),
+      closeSheets: () => setSheet(null),
+      prepareSimulation: () => {
+        const node = document.querySelector('.s-bar')
+        if (node && typeof node.scrollIntoView === 'function') {
+          node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+        setChange((current) => (current.trim() ? current : TOUR_EXAMPLE))
+      },
+    }),
+    [],
+  )
+
+  const guideState = useMemo(
+    () => ({ hasAnalysis: Boolean(analysis), hasSim: Boolean(sim), hasApplied: Boolean(applied) }),
+    [analysis, sim, applied],
+  )
+
   const requirement = analysis && selectedId
     ? analysis.project.requirements.find((req) => req.id === selectedId) || null
     : null
 
   return (
+    <TourProvider state={guideState} nav={guideNav}>
     <div className="s-app">
       {/*
         The page needs one heading for search engines and screen readers, and the
@@ -471,7 +503,7 @@ export default function App() {
         <main className="s-stage">
           {analysis ? (
             <>
-              <div className="s-stage-head">
+              <div className="s-stage-head" data-tour="stage-head">
                 <span className="eyebrow">Step 3 · See what needs what</span>
                 <span className="s-stage-title">Dependency graph</span>
                 <span className="s-stage-metrics">
@@ -484,7 +516,7 @@ export default function App() {
                   </button>
                 ) : null}
               </div>
-              <div className="s-canvas">
+              <div className="s-canvas" data-tour="graph">
                 <DependencyGraph
                   bare
                   graph={canvasGraph}
@@ -620,9 +652,13 @@ export default function App() {
 
       {sheet === 'brief' && applied ? (
         <Sheet title="Updated brief" onClose={() => setSheet(null)}>
-          <UpdatedBrief applied={applied} />
+          <div data-tour="brief-document">
+            <UpdatedBrief applied={applied} />
+          </div>
         </Sheet>
       ) : null}
     </div>
+    <TourRoot />
+    </TourProvider>
   )
 }

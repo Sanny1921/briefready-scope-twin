@@ -3,7 +3,7 @@ import Failure from './Failure.jsx'
 
 export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage, onRetry, onStartOver }) {
   return (
-    <section className="section section-write" aria-labelledby="brief-heading">
+    <section className="section section-write" aria-labelledby="brief-heading" data-tour="brief-section">
       <div className="section-head">
         <div>
           <div className="eyebrow">Step 1 · Paste the brief</div>
@@ -30,6 +30,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         </label>
         <textarea
           id="brief-input"
+          data-tour="brief-input"
           rows={6}
           value={brief}
           onChange={(event) => onChange(event.target.value)}
@@ -39,7 +40,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         <PipelineStatus stage={stage} />
 
         <div className="field-foot">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onExample} disabled={loading}>
+          <button type="button" className="btn btn-ghost btn-sm" data-tour="example-brief" onClick={onExample} disabled={loading}>
             Use example brief
           </button>
           <div className="row" style={{ gap: 12 }}>
@@ -47,6 +48,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
             <button
               type="button"
               className="btn btn-primary"
+              data-tour="analyse"
               onClick={onAnalyse}
               disabled={loading || brief.trim().length < 12}
             >

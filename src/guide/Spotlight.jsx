@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+
+function useViewport() {
+  const [size, setSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+  }))
+  useEffect(() => {
+    const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    window.addEventListener('orientationchange', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('orientationchange', onResize)
+    }
+  }, [])
+  return size
+}
+
+/*
+  The dim that leaves one hole (sometimes two) over the real interface. It is a
+  mask rather than a stack of shadows, so two holes never double-darken the
+  space between them, and the cut-out keeps its rounded corners at any size.
+
+  The dim never takes a click. The point of a spotlight over a working app is
+  that the control under it still works, and the steps that wait for the user
+  to type or press something depend on exactly that.
+*/
+export default function Spotlight({ rects = [], padding = 8, radius = 12 }) {
+  const viewport = useViewport()
+  const holes = rects
+    .map((rect) => {
+      const left = Math.max(0, Math.min(viewport.width, rect.left - padding))
+      const top = Math.max(0, Math.min(viewport.height, rect.top - padding))
+      const width = Math.max(0, Math.min(viewport.width - left, rect.width + padding * 2))
+      const height = Math.max(0, Math.min(viewport.height - top, rect.height + padding * 2))
+      return { left, top, width, height }
+    })
+    // A target that is entirely off screen gets no hole: a zero-height cut-out
+    // is not a spotlight, it is a flicker.
+    .filter((hole) => hole.width > 0 && hole.height > 0)
+
+  return (
+    <div className="guide-spot" aria-hidden="true">
+      <svg className="guide-spot-svg" width={viewport.width} height={viewport.height}>
+        <defs>
+          <mask id="guide-spot-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={viewport.width} height={viewport.height}>
+            <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="#fff" />
+            {holes.map((hole, index) => (
+              <rect
+                key={index}
+                x={hole.left}
+                y={hole.top}
+                width={hole.width}
+                height={hole.height}
+                rx={radius}
+                ry={radius}
+                fill="#000"
+                className="guide-spot-hole"
+              />
+            ))}
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width={viewport.width}
+          height={viewport.height}
+          fill="rgba(10, 20, 36, 0.56)"
+          mask="url(#guide-spot-mask)"
+        />
+      </svg>
+      {holes.map((hole, index) => (
+        <span
+          key={index}
+          className="guide-spot-ring"
+          style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height, borderRadius: radius }}
+        />
+      ))}
+    </div>
+  )
+}

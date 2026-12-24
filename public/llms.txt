@@ -11,6 +11,7 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 - Simulates one new requirement in an isolated copy: the existing requirements it touches, the dependencies it adds, the downstream requirements it implies, the effort delta with shared work counted once, new risks and open decisions.
 - Applies only when asked. Apply returns the updated project and an updated brief; discard leaves the baseline untouched.
 - Effort figures are illustrative ranges in engineering hours, never commitments.
+- Ships an in-app user guide and a first-visit walkthrough over the real controls (`src/guide/` in the repository). It is client-only, needs no backend and never blocks a plain HTTP fetch of the page.
 
 ## Start here
 
@@ -18,6 +19,7 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 - [Full API reference](/llms-full.txt): every endpoint, the real response bodies, error messages and limits.
 - [OpenAPI description](/openapi.json): the same API as a machine-readable document.
 - [Health](/api/health): service status plus a worked example brief and change you can copy.
+- In the app itself: the `Guide` button in the header opens the written guide and the walkthrough. Source path: `src/guide/` (`tourConfig.js` holds the steps, `guideContent.js` the written sections).
 
 ## API at a glance
 

@@ -4,6 +4,18 @@ BriefReady is a web app at https://briefready-scope-twin-1ccv.vercel.app/ that t
 
 There is no login, no API key and no session. Nothing here costs money.
 
+## The on-screen guide
+
+A first visit opens a welcome dialog over the app, and the header's `Guide`
+button opens the written user guide and the walkthrough. None of it changes the
+API, the analysis or the stored projects.
+
+- If a dialog is in the way of a click, press `Explore on My Own` or `Escape`.
+- To start a browser already past it, set `localStorage["briefready:tour:v1"]`
+  to `{"visited":true,"completed":true,"step":0}` before loading the page.
+- The guide is client-only: a plain HTTP fetch of the page returns the full
+  product copy in the boot block, and nothing about the guide sets `noindex`.
+
 ## Fast path: use the API, not the screen
 
 If you can make HTTP requests, skip the interface. Three calls do the whole job, and each one is stateless.

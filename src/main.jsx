@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './fonts.css'
 import './index.css'
 import './shell.css'
+import './guide/guide.css'
 
 // The page must paint from the document alone: the boot screen in index.html is
 // styled by an inline <style>, and the app stylesheet is preloaded instead of

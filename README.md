@@ -60,6 +60,11 @@ The app is meant to be readable by a machine without a click:
 JSON-LD `WebApplication` block and a readable first paint, so a reader that never
 runs JavaScript still gets the page. React replaces it on mount.
 
+The onboarding layer lives in `src/guide/`: a first-visit welcome, a spotlight
+walkthrough over the real controls, a completion modal and a searchable user
+guide behind the header's `Guide` button. It is client-only, needs no backend
+and is remembered in `localStorage` under `briefready:tour:v1`.
+
 ## Run locally
 
 ```bash
@@ -77,6 +82,8 @@ app runs on the rule-based extractor.
 ```
 api/            Python engine, extractor, Gemini client, one file per endpoint
 src/            React app, one component per file
+src/guide/      first-visit tour, spotlight and tooltip, welcome and completion
+                modals, and the searchable user guide (tourConfig.js is the step list)
 tests/          engine and API tests
 dev.py          local server (built frontend + API)
 ```

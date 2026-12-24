@@ -53,7 +53,7 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
 
       {analysis ? (
         <>
-          <div className="s-rail-block s-req-head" style={{ borderBottom: 0, paddingBottom: 4 }}>
+          <div className="s-rail-block s-req-head" style={{ borderBottom: 0, paddingBottom: 4 }} data-tour="requirements">
             <div className="s-label">Requirements</div>
             <button
               type="button"
@@ -99,7 +99,7 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
       <div className="s-rail-foot">
         <div className="s-label">Baseline locked</div>
         <div className="s-foot-value">{analysis ? analysis.fingerprint : '—'}</div>
-        <div className="s-foot-effort">
+        <div className="s-foot-effort" data-tour="effort">
           {analysis ? (
             <>
               {analysis.effort.low}–{analysis.effort.high} <small>h</small>
@@ -110,7 +110,7 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
         </div>
         <div className="s-foot-note">Illustrative effort</div>
         {analysis ? (
-          <div className="s-foot-cost">
+          <div className="s-foot-cost" data-tour="cost">
             <div className="s-foot-cost-value">
               {inr(analysis.effort.low * rate)}–{inr(analysis.effort.high * rate)}
             </div>

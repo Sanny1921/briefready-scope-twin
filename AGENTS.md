@@ -20,6 +20,10 @@ behaviour and leaves this file stale is an unfinished change.
 api/            Python engine, extractor, model client, one file per endpoint
 src/            React app, one component per file, styles in index.css / shell.css
 src/lib/        projects.js (saved projects), failures.js (error sentences)
+src/guide/      the walkthrough and the written user guide: tourConfig.js (the
+                ordered steps), TourContext.jsx (state, storage, targets),
+                Spotlight.jsx, Tooltip.jsx, WelcomeModal.jsx, CompletionModal.jsx,
+                GuidePanel.jsx, guideContent.js, guide.css
 tests/          engine and API tests (python -m unittest)
 public/         static assets, AGENTS.md, llms.txt, llms-full.txt, openapi.json
 dev.py          local server: built frontend + API on one port
@@ -47,9 +51,46 @@ the interface.
   pushes to this repository.
 - If a teammate's branch conflicts with the work, say so instead of resolving it.
 
+## The guide and the walkthrough
+
+- `src/guide/` holds the whole onboarding layer: `tourConfig.js` (one ordered
+  list of steps), `TourContext.jsx` (state, storage, target measurement),
+  `Spotlight.jsx`, `Tooltip.jsx`, `WelcomeModal.jsx`, `CompletionModal.jsx`,
+  `GuidePanel.jsx` (the searchable written guide) and `guide.css`.
+- A step points at a real component through a `data-tour` attribute. Never
+  target a CSS class or an index: the layout changes, the attributes do not.
+  Adding a step means adding a `data-tour` where it belongs.
+- A step can be gated with `when` (only part of the run while true) or
+  `waitOn` (the tour stops and asks for the interaction that produces the
+  screen, instead of inventing one). A step whose component is not there is
+  skipped; there is no dummy interface and no mock result.
+- The dim never takes a click. The highlighted control has to stay usable,
+  because two steps wait for the user to press the real button.
+- The tour never runs an analysis, a simulation or an apply. It may open or
+  close a panel, scroll, and fill the change field with the example, nothing
+  more.
+- Progress and completion live in `localStorage` under `briefready:tour:v1`.
+  The welcome appears once; `Guide` in the header reopens the panel, resumes a
+  paused run or restarts it.
+- `src/guide/guideContent.js` is the written guide. A section for a feature
+  that is not built yet must say so.
+- The welcome is first visit only. The visit is claimed in
+  `localStorage["briefready:tour:v1"]` the moment the welcome is shown, so a
+  reload, a second tab, finishing, skipping or exiting never brings it back;
+  clearing site data makes the next visit a first visit again. Another open tab
+  follows the same key through the `storage` event.
+- The guide is client-only and must stay out of `index.html`. The served HTML
+  keeps the full product copy in the boot block, the head keeps
+  `index, follow`, and nothing in the guide sets `noindex`, hides the app with
+  `aria-hidden` or marks it `inert`. A crawler that never runs JavaScript gets
+  the page; one that does still finds the app text in the DOM under a
+  dismissible dialog.
+
 ## Header behaviour
 
-- Desktop: `Projects · N` and `New brief` sit inline in the header.
+- Desktop: `Guide`, `Projects · N` and `New brief` sit inline in the header.
+- `Guide` is the one control that is always there: it opens the user guide,
+  where the tour starts, resumes or restarts. On a phone it keeps its icon.
 - At 820px and below the header keeps the brand, the `SCOPE TWIN` chip and a
   burger button. The burger holds `New brief` and `Projects · N`, and closes on
   an outside tap, Escape, a choice, or when the window widens past 820px.

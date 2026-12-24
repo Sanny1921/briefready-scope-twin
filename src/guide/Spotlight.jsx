@@ -30,10 +30,17 @@ export default function Spotlight({ rects = [], padding = 8, radius = 12 }) {
   const viewport = useViewport()
   const holes = rects
     .map((rect) => {
-      const left = Math.max(0, Math.min(viewport.width, rect.left - padding))
-      const top = Math.max(0, Math.min(viewport.height, rect.top - padding))
-      const width = Math.max(0, Math.min(viewport.width - left, rect.width + padding * 2))
-      const height = Math.max(0, Math.min(viewport.height - top, rect.height + padding * 2))
+      // The breathing room is taken per side, so a control flush with the edge
+      // of the window gets a ring that still hugs it evenly instead of one
+      // pulled sideways by the clamp.
+      const padLeft = Math.min(padding, Math.max(0, rect.left))
+      const padTop = Math.min(padding, Math.max(0, rect.top))
+      const padRight = Math.min(padding, Math.max(0, viewport.width - rect.right))
+      const padBottom = Math.min(padding, Math.max(0, viewport.height - rect.bottom))
+      const left = Math.max(0, rect.left - padLeft)
+      const top = Math.max(0, rect.top - padTop)
+      const width = Math.max(0, Math.min(viewport.width - left, rect.width + padLeft + padRight))
+      const height = Math.max(0, Math.min(viewport.height - top, rect.height + padTop + padBottom))
       return { left, top, width, height }
     })
     // A target that is entirely off screen gets no hole: a zero-height cut-out

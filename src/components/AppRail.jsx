@@ -65,7 +65,7 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
               <span aria-hidden="true">{pickerOpen ? '▴' : '▾'}</span>
             </button>
           </div>
-          <ul className="s-reqs" data-open={pickerOpen}>
+          <ul className="s-reqs" data-open={pickerOpen} data-tour="requirements-list">
             {analysis.project.requirements.length === 0 ? (
               <li className="s-req-empty">
                 No requirements read yet. The analysis is still running, or the brief needs a sentence more.

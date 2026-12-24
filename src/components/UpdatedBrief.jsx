@@ -86,7 +86,7 @@ export default function UpdatedBrief({ applied }) {
 
   return (
     <section className="section fade-in" aria-labelledby="updated-heading">
-      <div className="document-head">
+      <div className="document-head" data-tour="brief-head">
         <div>
           <div className="eyebrow">Step 5 · Updated brief</div>
           <h2 className="document-title" id="updated-heading">
@@ -109,7 +109,7 @@ export default function UpdatedBrief({ applied }) {
         </div>
       </div>
 
-      <div className="document-body">
+      <div className="document-body" data-tour="brief-groups">
         <div className="mini-grid-3">
           <div className="mini-card">
             <Group title="Confirmed" hint="Stated in the brief, safe to build" requirements={pick(brief.groups.confirmed)} />

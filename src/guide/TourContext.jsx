@@ -6,7 +6,7 @@ const TourContext = createContext(null)
 const WAIT_STATE = { analysis: 'hasAnalysis', sim: 'hasSim', applied: 'hasApplied' }
 
 function readStore() {
-  const empty = { completed: false, visited: false, step: 0 }
+  const empty = { completed: false, visited: false, step: 0, stepId: '' }
   if (typeof window === 'undefined') return empty
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -16,6 +16,7 @@ function readStore() {
       completed: Boolean(parsed.completed),
       visited: Boolean(parsed.visited),
       step: Number.isFinite(parsed.step) && parsed.step >= 0 ? Math.floor(parsed.step) : 0,
+      stepId: typeof parsed.stepId === 'string' ? parsed.stepId : '',
     }
   } catch (error) {
     // A browser that refuses storage still gets the tour, it just forgets.
@@ -35,7 +36,10 @@ function writeStore(patch) {
 export function TourProvider({ state, nav, children }) {
   const stored = useRef(readStore())
   const [status, setStatus] = useState('idle') // idle | welcome | tour | complete
-  const [index, setIndex] = useState(0)
+  // The step the tour is on is held by id, never by position: a step that
+  // leaves the run (its screen is gone) must not shift everything under the
+  // user by one.
+  const [stepId, setStepId] = useState(stored.current.stepId || '')
   const [visited, setVisited] = useState(stored.current.visited)
   const [completed, setCompleted] = useState(stored.current.completed)
   const [resumeStep, setResumeStep] = useState(stored.current.step)
@@ -48,6 +52,20 @@ export function TourProvider({ state, nav, children }) {
     () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true) || step.waitOn),
     [state],
   )
+
+  const index = useMemo(() => {
+    const found = steps.findIndex((item) => item.id === stepId)
+    if (found >= 0) return found
+    // The step we were on is no longer part of the run: continue from the next
+    // step of the full list that still is.
+    const full = TOUR_STEPS.findIndex((item) => item.id === stepId)
+    if (full < 0) return 0
+    for (let k = full + 1; k < TOUR_STEPS.length; k += 1) {
+      const next = steps.findIndex((item) => item.id === TOUR_STEPS[k].id)
+      if (next >= 0) return next
+    }
+    return Math.max(0, steps.length - 1)
+  }, [steps, stepId])
 
   const step = status === 'tour' ? steps[index] || null : null
   const waiting = Boolean(step && step.waitOn && !state[WAIT_STATE[step.waitOn]])
@@ -84,26 +102,24 @@ export function TourProvider({ state, nav, children }) {
   const start = useCallback(
     (fromId) => {
       const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn)
-      let next = 0
-      if (fromId) {
-        const found = list.findIndex((item) => item.id === fromId)
-        if (found >= 0) next = found
-      }
+      const target = (fromId && list.find((item) => item.id === fromId)) || list[0]
+      const next = target ? target.id : ''
       setVisited(true)
       setPanelOpen(false)
-      setIndex(next)
+      setStepId(next)
       setStatus('tour')
-      remember({ visited: true, step: next })
+      remember({ visited: true, step: list.findIndex((item) => item.id === next), stepId: next })
     },
     [state, remember],
   )
 
   const resume = useCallback(() => {
     const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn)
-    const next = Math.min(Math.max(resumeStep, 0), Math.max(list.length - 1, 0))
+    const saved = readStore().stepId
+    const target = (saved && list.find((item) => item.id === saved)) || list[Math.min(resumeStep, Math.max(list.length - 1, 0))]
     setVisited(true)
     setPanelOpen(false)
-    setIndex(next)
+    setStepId(target ? target.id : '')
     setStatus('tour')
   }, [state, resumeStep])
 
@@ -115,37 +131,39 @@ export function TourProvider({ state, nav, children }) {
   }, [remember])
 
   const next = useCallback(() => {
-    setIndex((current) => {
-      if (current + 1 >= steps.length) {
-        setCompleted(true)
-        setStatus('complete')
-        setResumeStep(0)
-        remember({ completed: true, visited: true, step: 0 })
-        return current
-      }
-      const target = current + 1
-      remember({ step: target })
-      setResumeStep(target)
-      return target
-    })
-  }, [steps.length, remember])
+    const current = steps.findIndex((item) => item.id === stepId)
+    const at = current < 0 ? 0 : current
+    if (at + 1 >= steps.length) {
+      setCompleted(true)
+      setStatus('complete')
+      setResumeStep(0)
+      setStepId('')
+      remember({ completed: true, visited: true, step: 0, stepId: '' })
+      return
+    }
+    const target = steps[at + 1]
+    setStepId(target.id)
+    setResumeStep(at + 1)
+    remember({ step: at + 1, stepId: target.id })
+  }, [steps, stepId, remember])
 
   const prev = useCallback(() => {
-    setIndex((current) => {
-      const target = Math.max(0, current - 1)
-      setResumeStep(target)
-      remember({ step: target })
-      return target
-    })
-  }, [remember])
+    const current = steps.findIndex((item) => item.id === stepId)
+    const at = current < 0 ? 0 : current
+    const target = steps[Math.max(0, at - 1)]
+    if (!target) return
+    setStepId(target.id)
+    setResumeStep(Math.max(0, at - 1))
+    remember({ step: Math.max(0, at - 1), stepId: target.id })
+  }, [steps, stepId, remember])
 
   // Leaving mid-run is a pause, not a loss: the step is kept for Resume.
   const exit = useCallback(() => {
     setStatus('idle')
     setResumeStep(index)
     setVisited(true)
-    remember({ visited: true, step: index })
-  }, [index, remember])
+    remember({ visited: true, step: index, stepId })
+  }, [index, stepId, remember])
 
   const skip = useCallback(() => {
     next()

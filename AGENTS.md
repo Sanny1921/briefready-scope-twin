@@ -20,6 +20,10 @@ behaviour and leaves this file stale is an unfinished change.
 api/            Python engine, extractor, model client, one file per endpoint
 src/            React app, one component per file, styles in index.css / shell.css
 src/lib/        projects.js (saved projects), failures.js (error sentences)
+src/guide/      the walkthrough and the written user guide: tourConfig.js (the
+                ordered steps), TourContext.jsx (state, storage, targets),
+                Spotlight.jsx, Tooltip.jsx, WelcomeModal.jsx, CompletionModal.jsx,
+                GuidePanel.jsx, guideContent.js, guide.css
 tests/          engine and API tests (python -m unittest)
 public/         static assets, AGENTS.md, llms.txt, llms-full.txt, openapi.json
 dev.py          local server: built frontend + API on one port
@@ -70,6 +74,17 @@ the interface.
   paused run or restarts it.
 - `src/guide/guideContent.js` is the written guide. A section for a feature
   that is not built yet must say so.
+- The welcome is first visit only. The visit is claimed in
+  `localStorage["briefready:tour:v1"]` the moment the welcome is shown, so a
+  reload, a second tab, finishing, skipping or exiting never brings it back;
+  clearing site data makes the next visit a first visit again. Another open tab
+  follows the same key through the `storage` event.
+- The guide is client-only and must stay out of `index.html`. The served HTML
+  keeps the full product copy in the boot block, the head keeps
+  `index, follow`, and nothing in the guide sets `noindex`, hides the app with
+  `aria-hidden` or marks it `inert`. A crawler that never runs JavaScript gets
+  the page; one that does still finds the app text in the DOM under a
+  dismissible dialog.
 
 ## Header behaviour
 

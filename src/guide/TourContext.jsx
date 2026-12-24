@@ -52,12 +52,32 @@ export function TourProvider({ state, nav, children }) {
   const step = status === 'tour' ? steps[index] || null : null
   const waiting = Boolean(step && step.waitOn && !state[WAIT_STATE[step.waitOn]])
 
-  // First visit: the welcome arrives on its own, once.
+  // First visit: the welcome arrives on its own, once. The visit is claimed
+  // the moment the welcome is shown, not when it is dismissed, so a second tab
+  // opened a minute later starts quiet even if this one was never touched.
   useEffect(() => {
     if (visited) return undefined
-    const id = setTimeout(() => setStatus('welcome'), 900)
+    const id = setTimeout(() => {
+      setVisited(true)
+      writeStore({ visited: true })
+      setStatus('welcome')
+    }, 900)
     return () => clearTimeout(id)
   }, [visited])
+
+  // Another tab that finishes, skips or dismisses the tour writes the same key.
+  // This tab follows it instead of showing the welcome all over again.
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key && event.key !== STORAGE_KEY) return
+      const next = readStore()
+      setVisited(next.visited)
+      setCompleted(next.completed)
+      setStatus((current) => (current === 'welcome' && next.visited ? 'idle' : current))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const remember = useCallback((patch) => writeStore(patch), [])
 

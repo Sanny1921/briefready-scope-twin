@@ -650,6 +650,16 @@ Service status, the extraction chain, and a worked example you can copy.
 
 What each configured key can call, in chain order: `{"providers": [{"provider", "models"}], "plan": ["<provider>/<model>", ...]}`. Useful for checking which extractor `/api/analyze` will use.
 
+## The in-app guide
+
+The app carries its own onboarding, and none of it is part of the API.
+
+- A first visit shows a welcome dialog, then a spotlight walkthrough over the real controls: brief input, analysis, dependency graph, effort, simulate, impact, apply or discard, and the updated brief. A step whose feature is missing is skipped rather than faked.
+- The header's `Guide` button opens a searchable written guide with a "show me" entry point into the walkthrough.
+- State lives in `localStorage["briefready:tour:v1"]` (`visited`, `completed`, `step`). Setting `visited` and `completed` to `true` keeps a scripted browser quiet.
+- Source: `src/guide/` — `tourConfig.js` (steps and targets), `guideContent.js` (written sections), `TourContext.jsx` (state, storage, target measurement).
+- The guide is client-only. The served HTML keeps the product copy in the boot block, the head keeps `index, follow`, and the guide never sets `noindex`, `aria-hidden` or `inert` on the app.
+
 ## Vocabulary
 
 | Term | Meaning |

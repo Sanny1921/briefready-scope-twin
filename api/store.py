@@ -109,6 +109,9 @@ class Store:
     def list_scenarios(self, project_id: str) -> List[Dict[str, Any]]:
         raise NotImplementedError
 
+    def list_scenarios_by_id(self, scenario_id: str) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
     def delete_scenario(self, scenario_id: str) -> bool:
         raise NotImplementedError
 
@@ -219,6 +222,25 @@ class SQLiteStore(Store):
                 "risks": len(impact.get("risks") or []),
             })
         return out
+
+    def list_scenarios_by_id(self, scenario_id):
+        with self._connect() as conn:
+            row = conn.execute("select * from scenarios where id=?", (scenario_id,)).fetchone()
+        if not row:
+            return []
+        impact = json.loads(row["impact"])
+        snapshot = json.loads(row["snapshot"]) or {}
+        return [{
+            "id": row["id"], "name": row["name"], "change_text": row["change_text"],
+            "created_at": row["created_at"], "promoted_at": row["promoted_at"],
+            "requirements": len(snapshot.get("requirements") or []),
+            "dependency_count": impact.get("dependency_count", 0),
+            "effort_before": impact.get("effort", {}).get("before", {}),
+            "effort_after": impact.get("effort", {}).get("after", {}),
+            "delta": impact.get("effort", {}).get("delta", {}),
+            "risks": len(impact.get("risks") or []),
+            "open_decisions": len(impact.get("decisions") or impact.get("open_decisions") or []),
+        }]
 
     def delete_scenario(self, scenario_id):
         with self._connect() as conn:

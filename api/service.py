@@ -1,6 +1,7 @@
 """BriefReady service layer: orchestrates extraction, simulation and apply."""
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import time
@@ -13,6 +14,7 @@ import extract_rules  # noqa: E402
 import gemini  # noqa: E402
 import leash  # noqa: E402
 import providers  # noqa: E402
+import store  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
 EXAMPLE_CHANGE = "Include subscription payments with recurring billing."
@@ -253,3 +255,100 @@ def health() -> Dict[str, Any]:
         "extraction_audit": leash.summary(),
         "example": example(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Improvement 2: projects and scenarios
+# ---------------------------------------------------------------------------
+# Thin wrappers over the store. The API layer stays a router; every rule about
+# what a project or a scenario is lives here.
+
+def _owner(body: Dict[str, Any]) -> str:
+    token = str(body.get("owner_token") or "").strip()
+    if len(token) < 8:
+        raise ValueError("A browser token is required to save a project.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def save_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Nothing to save: analyse a brief first.")
+    return store.backend().save_project(_owner(body), analysis)
+
+
+def list_projects(body: Dict[str, Any]) -> Dict[str, Any]:
+    owner = _owner(body)
+    backend = store.backend()
+    return {"projects": backend.list_projects(owner), "store": store.describe()}
+
+
+def get_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    if not project_id:
+        raise ValueError("A project id is required.")
+    found = store.backend().get_project(project_id)
+    if not found:
+        raise ValueError("No project with that id.")
+    return found
+
+
+def save_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    name = str(body.get("name") or "").strip()
+    snapshot = body.get("snapshot")
+    impact = body.get("impact")
+    if not project_id or not name:
+        raise ValueError("A scenario needs a project and a name.")
+    if not isinstance(snapshot, dict) or not isinstance(impact, dict):
+        raise ValueError("A scenario needs the simulated project and its impact report.")
+    return store.backend().save_scenario(
+        project_id, name, str(body.get("change_text") or ""), snapshot, impact,
+        str(body.get("baseline_fingerprint") or ""),
+    )
+
+
+def list_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    if not project_id:
+        raise ValueError("A project id is required.")
+    return {"scenarios": store.backend().list_scenarios(project_id)}
+
+
+def delete_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    scenario_id = str(body.get("scenario_id") or "").strip()
+    if not scenario_id:
+        raise ValueError("A scenario id is required.")
+    return {"deleted": store.backend().delete_scenario(scenario_id)}
+
+
+def promote_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    scenario_id = str(body.get("scenario_id") or "").strip()
+    if not scenario_id:
+        raise ValueError("A scenario id is required.")
+    result = store.backend().promote_scenario(scenario_id)
+    if not result:
+        raise ValueError("No scenario with that id.")
+    return result
+
+
+def save_decisions(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    fingerprint = str(body.get("fingerprint") or "").strip()
+    decisions = body.get("decisions")
+    if not project_id or not fingerprint or not isinstance(decisions, list):
+        raise ValueError("A project, a fingerprint and a list of decisions are required.")
+    return {"written": store.backend().save_decisions(project_id, fingerprint, decisions)}
+
+
+def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
+    ids = [str(item).strip() for item in (body.get("scenario_ids") or []) if str(item).strip()]
+    if not 2 <= len(ids) <= 4:
+        raise ValueError("Pick two to four scenarios to compare.")
+    backend = store.backend()
+    rows = []
+    for scenario_id in ids:
+        rows.extend([row for row in backend.list_scenarios_by_id(scenario_id)])
+    if len(rows) != len(ids):
+        raise ValueError("One of those scenarios no longer exists.")
+    return {"rows": rows}

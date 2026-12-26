@@ -50,7 +50,8 @@ def read_json(request) -> dict:
     return data
 
 
-ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply")
+ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply",
+           "projects", "scenarios", "compare")
 
 
 def route(request, action: str) -> None:
@@ -80,6 +81,31 @@ def route(request, action: str) -> None:
             return
         if action == "apply":
             send_json(request, 200, service.apply_scenario(body.get("twin") or {}))
+            return
+        if action == "projects":
+            verb = str(body.get("action") or "list").lower()
+            if verb == "save":
+                send_json(request, 200, service.save_project(body))
+            elif verb == "get":
+                send_json(request, 200, service.get_project(body))
+            else:
+                send_json(request, 200, service.list_projects(body))
+            return
+        if action == "scenarios":
+            verb = str(body.get("action") or "list").lower()
+            if verb == "save":
+                send_json(request, 200, service.save_scenario(body))
+            elif verb == "delete":
+                send_json(request, 200, service.delete_scenario(body))
+            elif verb == "promote":
+                send_json(request, 200, service.promote_scenario(body))
+            elif verb == "decisions":
+                send_json(request, 200, service.save_decisions(body))
+            else:
+                send_json(request, 200, service.list_scenarios(body))
+            return
+        if action == "compare":
+            send_json(request, 200, service.compare_scenarios(body))
             return
         send_json(request, 404, {"error": "Not found"})
     except ValueError as error:

@@ -29,7 +29,11 @@ export default function Projects({ projects, error, onOpen, onDelete, onRetry })
   return (
     <ul className="proj-list">
       {projects.map((project) => {
-        const info = summarise(project.analysis, project.brief)
+        // A project that lives only on the server arrives with its summary
+        // already computed; a local one is summarised from its analysis.
+        const info = project.summary
+          ? { confirmed: 0, unclear: 0, missing: 0, low: 0, high: 0, summary: '', ...project.summary }
+          : summarise(project.analysis, project.brief)
         return (
           <li key={project.id} className="proj-item">
             <div className="proj-head">

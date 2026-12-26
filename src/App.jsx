@@ -11,6 +11,7 @@ import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
+import { cloudGet, cloudList, cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 import { TourProvider } from './guide/TourContext.jsx'
@@ -114,6 +115,34 @@ export default function App() {
     } else {
       setProjectsError(null)
     }
+    // The server list, when there is one, is merged in behind the local list.
+    // A project saved on this device and on the server appears once, by
+    // fingerprint; a project saved only on the server still appears.
+    cloudList().then((remote) => {
+      if (!remote.length) return
+      const seen = new Set(result.projects.map((item) => item.fingerprint))
+      const extra = remote
+        .filter((item) => item.fingerprint && !seen.has(item.fingerprint))
+        .map((item) => ({
+          id: 'cloud:' + item.id,
+          cloudId: item.id,
+          fingerprint: item.fingerprint,
+          savedAt: item.updated_at,
+          brief: '',
+          analysis: null,
+          summary: {
+            title: item.title,
+            count: item.requirements,
+            low: item.effort_low || 0,
+            high: item.effort_high || 0,
+            confirmed: item.confirmed || 0,
+            unclear: item.unclear || 0,
+            missing: item.missing || 0,
+            fingerprint: item.fingerprint,
+          },
+        }))
+      if (extra.length) setProjects([...result.projects, ...extra])
+    })
     return result
   }, [])
 
@@ -131,6 +160,7 @@ export default function App() {
     if (!stage || !stage.done || stage.key !== 'done') return
     const result = saveProject(analysis, briefRef.current)
     setProjects(result.projects)
+    cloudSave(analysis, briefRef.current)
     if (!result.ok) {
       logFailure('projects-save', result.error)
       setProjectsError(describe('projects', result.error))
@@ -307,8 +337,29 @@ export default function App() {
     setApplied(null)
   }, [sim])
 
-  const openProject = useCallback((id) => {
+  const openProject = useCallback(async (id) => {
     const found = projects.find((item) => item.id === id)
+    if (found && found.cloudId && !found.analysis) {
+      const remote = await cloudGet(found.cloudId)
+      if (!remote || !remote.project) {
+        setNotice('That project could not be opened from the server.')
+        return
+      }
+      analyseToken.current += 1
+      runningRef.current = false
+      setAnalysis(remote.project)
+      setBrief(remote.project.project.brief || '')
+      briefRef.current = remote.project.project.brief || ''
+      setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
+      setSim(null)
+      setApplied(null)
+      setSimError(null)
+      setAnalyseError(null)
+      setSelectedId(null)
+      setSheet(null)
+      setNotice('Opened from the server.')
+      return
+    }
     if (!found) return
     analyseToken.current += 1
     runningRef.current = false

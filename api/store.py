@@ -174,7 +174,11 @@ class SQLiteStore(Store):
                 "id": row["id"], "title": row["title"], "fingerprint": row["fingerprint"],
                 "engine": row["engine"], "updated_at": row["updated_at"],
                 "requirements": analysis.get("metrics", {}).get("total", 0),
+                "effort_low": (analysis.get("effort") or {}).get("low", 0),
                 "effort_high": (analysis.get("effort") or {}).get("high", 0),
+                "confirmed": analysis.get("metrics", {}).get("confirmed", 0),
+                "unclear": analysis.get("metrics", {}).get("unclear", 0),
+                "missing": analysis.get("metrics", {}).get("missing", 0),
             })
         return out
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
+import leash  # noqa: E402
 import providers  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
@@ -43,19 +45,48 @@ def _engine_info(name: str, detail: str, model: Optional[str] = None, provider: 
 def _extract(brief: str, allow_llm: bool = True):
     """Return (requirements, engine_info). Falls back to rules, never raises."""
     if allow_llm and providers.providers():
+        started = time.time()
         try:
             result = providers.extract(brief)
             served = result["provider"]
+            # Improvement 1: the confidence floor is applied per line. A line
+            # the model is not sure about is not presented as the model's
+            # work; it is dropped here and the deterministic pass fills the
+            # scope instead, so the reader never sees a guess dressed as an
+            # answer.
+            kept, low = leash.split_by_floor(result["requirements"])
+            if not kept:
+                raise RuntimeError(
+                    "every line the model returned fell below the confidence floor (%.2f)" % leash.confidence_floor()
+                )
             detail = (
                 "The AI read the brief and marked each requirement Confirmed, Unclear or Missing. "
                 "Dependencies, effort and risk were computed by the Python engine."
             )
             if result.get("shifted"):
                 detail += " The first provider in the chain was unavailable, so the next one answered."
+            if low:
+                detail += " %d line%s fell below the confidence floor and the rules pass answered %s instead." % (
+                    len(low),
+                    "" if len(low) == 1 else "s",
+                    "it" if len(low) == 1 else "them",
+                )
             info = _engine_info("ai", detail, result["model"], served)
             info["shifted"] = bool(result.get("shifted"))
-            return result["requirements"], info
+            info["low_confidence"] = len(low)
+            info["repaired"] = any(item.get("repaired") for item in kept)
+            leash.record(
+                "repaired" if info["repaired"] else "ok",
+                provider=served,
+                model=result["model"],
+                latency_ms=int((time.time() - started) * 1000),
+                requirements_out=len(kept),
+                low_confidence=len(low),
+                repaired=info["repaired"],
+            )
+            return kept, info
         except Exception as error:  # noqa: BLE001 - fall back, never break the demo
+            leash.record("refused", latency_ms=int((time.time() - started) * 1000), detail=_short(str(error), 120))
             return extract_rules.detect_requirements(brief), _engine_info(
                 "rules",
                 "No AI provider could answer (%s), so the deterministic rule-based extractor was used."
@@ -219,5 +250,6 @@ def health() -> Dict[str, Any]:
         "ai_provider_count": len(chain),
         "gemini_key_present": bool(gemini.api_key()) or any(p["provider"].startswith("gemini") for p in chain),
         "last_extraction": dict(providers.LAST),
+        "extraction_audit": leash.summary(),
         "example": example(),
     }

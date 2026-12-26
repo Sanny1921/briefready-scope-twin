@@ -34,6 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gemini  # noqa: E402
+import leash  # noqa: E402
 
 # A dead or unentitled model is parked for five minutes. A quota blip is parked
 # briefly, so one rate-limited request does not cost the demo its AI step.
@@ -149,15 +150,14 @@ def order_models(names: List[str]) -> List[str]:
 
 
 def models_for(key: str) -> List[str]:
-    """The models this key can actually call, in the order the chain would use."""
-    cached = _MODEL_CACHE.get(hash(key))
-    if cached and cached[0] > time.time():
-        return list(cached[1])
-    discovered = gemini.discover_models(key)
-    names = discovered or (LITE_MODELS + BIG_MODELS)
-    ordered = order_models(names)
-    _MODEL_CACHE[hash(key)] = (time.time() + MODEL_CACHE_SECONDS, ordered)
-    return list(ordered)
+    """The models this key may call, in the order the chain would use.
+
+    Improvement 1: this list is fixed at build time - the pinned model first,
+    then known-supported fallbacks - instead of asking Google what exists and
+    improvising from the answer. The same brief therefore meets the same model
+    on every run, which is what makes the extraction comparable with itself.
+    """
+    return leash.model_order()
 
 
 def plan(chain: Optional[List[Dict[str, str]]] = None) -> List[Dict[str, Any]]:
@@ -199,9 +199,8 @@ def _quota_note(body: str) -> str:
     return ",".join(notes[:2])
 
 
-def _call_gemini_model(brief: str, key: str, model: str, timeout: float) -> List[Dict[str, Any]]:
-    prompt = gemini.SYSTEM_PROMPT.format(categories=", ".join(gemini.engine.CATEGORIES)) + "\n\nBRIEF:\n" + brief.strip()
-    payload = {
+def _gemini_payload(prompt: str) -> Dict[str, Any]:
+    return {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.15,
@@ -210,9 +209,13 @@ def _call_gemini_model(brief: str, key: str, model: str, timeout: float) -> List
             "maxOutputTokens": 4096,
         },
     }
+
+
+def _gemini_once(prompt: str, key: str, model: str, timeout: float) -> str:
+    """One call, returning the raw text. HTTP failures raise with Google's reason."""
     url = "%s/%s:generateContent?key=%s" % (gemini.API_ROOT, model, key)
     try:
-        body = gemini._post(url, payload, timeout)
+        body = gemini._post(url, _gemini_payload(prompt), timeout)
     except urllib.error.HTTPError as error:
         detail = ""
         try:
@@ -223,8 +226,38 @@ def _call_gemini_model(brief: str, key: str, model: str, timeout: float) -> List
         raise RuntimeError(
             "HTTP %s %s%s" % (error.code, detail[:120].replace("\n", " "), (" quota=" + note) if note else "")
         )
-    text = gemini._extract_text(body)
-    return gemini._validate(gemini._parse_json(text), brief)
+    return gemini._extract_text(body)
+
+
+def _call_gemini_model(brief: str, key: str, model: str, timeout: float) -> List[Dict[str, Any]]:
+    """Read the brief, then hold the answer to the contract.
+
+    A response that breaks the schema is sent back to the same model exactly
+    once, with the problems listed. A second failure is a failure: the chain
+    moves on, and eventually the rule path answers. Nothing half-valid is ever
+    returned as if the model had produced it.
+    """
+    categories = list(gemini.engine.CATEGORIES)
+    prompt = gemini.SYSTEM_PROMPT.format(categories=", ".join(categories)) + "\n\nBRIEF:\n" + brief.strip()
+    text = _gemini_once(prompt, key, model, timeout)
+    parsed = gemini._parse_json(text)
+    problems = leash.structure_problems(parsed, categories)
+
+    repaired = False
+    if problems:
+        repair = prompt + "\n\n" + leash.repair_prompt(problems)
+        text = _gemini_once(repair, key, model, timeout)
+        parsed = gemini._parse_json(text)
+        problems = leash.structure_problems(parsed, categories)
+        repaired = True
+        if problems:
+            raise RuntimeError("schema: " + "; ".join(problems[:4]))
+
+    requirements = gemini._validate(parsed, brief)
+    if repaired:
+        for item in requirements:
+            item["repaired"] = True
+    return requirements
 
 
 def _call_groq_model(brief: str, key: str, model: str, timeout: float) -> List[Dict[str, Any]]:

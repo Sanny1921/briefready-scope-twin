@@ -78,6 +78,42 @@ function RequirementDetail({ requirement, titles, onClear }) {
         )}
       </div>
 
+      {/* Improvement 1: who decided what, on the line itself. The reader half
+          and the engine half are separate boxes so the split is checkable, not
+          asserted in a document. */}
+      {req.provenance ? (
+        <div className="s-sec">
+          <div className="s-sec-label">Who decided what</div>
+          <div className="s-split">
+            <div className="s-split-box">
+              <div className="s-split-head">
+                {req.provenance.reader === 'model' ? 'The model read this line' : 'The rules read this line'}
+              </div>
+              <ul className="s-split-list">
+                <li>Title and category</li>
+                <li>Status: {req.status}</li>
+                <li>Confidence: {Math.round((req.provenance.confidence || req.confidence || 0) * 100)}%</li>
+                <li>The quoted evidence</li>
+                {req.assumptions && req.assumptions.length ? <li>The assumptions</li> : null}
+              </ul>
+              {req.provenance.repaired ? (
+                <div className="s-split-note">First answer broke the schema; the corrected one is shown.</div>
+              ) : null}
+              {req.provenance.reason ? <div className="s-split-note">{req.provenance.reason}</div> : null}
+            </div>
+            <div className="s-split-box">
+              <div className="s-split-head">The engine computed</div>
+              <ul className="s-split-list">
+                <li>What must come first</li>
+                <li>Effort, from the work items</li>
+                <li>Risk rules that fire</li>
+                <li>The question to ask</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <div className="s-sec">
         <div className="s-sec-label">Needs</div>
         {req.depends_on && req.depends_on.length ? (

@@ -247,6 +247,36 @@ def project_fingerprint(project: Dict[str, Any]) -> str:
 # Requirements
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Provenance (improvement 1)
+# ---------------------------------------------------------------------------
+# Every requirement says which half of the system produced it: the reader
+# decided the words, the confidence and the status; the engine computed the
+# dependencies, the effort, the risks and the question. The interface shows the
+# two lists side by side so a reader can check the claim line by line.
+
+READER_FIELDS = ("title", "category", "status", "confidence", "evidence", "assumptions")
+ENGINE_FIELDS = ("depends_on", "effort", "risks", "question")
+
+
+def make_provenance(reader: str, item: Optional[Dict[str, Any]] = None, reason: str = "") -> Dict[str, Any]:
+    data: Dict[str, Any] = {
+        "reader": "model" if reader == "ai" else "rules",
+        "reader_fields": list(READER_FIELDS),
+        "engine_fields": list(ENGINE_FIELDS),
+    }
+    item = item or {}
+    try:
+        data["confidence"] = round(float(item.get("confidence")), 2)
+    except (TypeError, ValueError):
+        pass
+    if item.get("repaired"):
+        data["repaired"] = True
+    if reason:
+        data["reason"] = reason
+    return data
+
+
 def make_requirement(
     rid: str,
     title: str,
@@ -259,6 +289,7 @@ def make_requirement(
     depends_on: Optional[List[str]] = None,
     proposed: bool = False,
     question: Optional[str] = None,
+    provenance: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     category = category if category in CATEGORIES else "Other"
     status = status if status in STATUSES else "unclear"
@@ -275,6 +306,7 @@ def make_requirement(
         "depends_on": sorted(set(depends_on or [])),
         "proposed": proposed,
         "question": _clean(question) if question else "",
+        "provenance": provenance or make_provenance("rules", {"confidence": confidence}),
         "work_items": items,
         "effort": {
             "low": _round_hours(sum(i["hours"] for i in items) * 0.85),
@@ -595,6 +627,16 @@ def change_suggestions(requirements: List[Dict[str, Any]], limit: int = 3) -> Li
     return picked[:limit]
 
 
+def _provenance_for(item: Dict[str, Any], engine_name: str) -> Dict[str, Any]:
+    """Which half produced this line, when the extractor did not say itself."""
+    source = str(item.get("source") or "brief")
+    if engine_name == "ai" and source == "brief":
+        return make_provenance("ai", item)
+    if source in ("implied", "gap"):
+        return make_provenance("rules", item, "The rules pass added this line: the project needs it and the brief never said it.")
+    return make_provenance("rules", item, item.get("provenance_reason") or "")
+
+
 def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Dict[str, Any]:
     """Build the analysed project from extracted requirements.
 
@@ -614,6 +656,7 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
                 assumptions=item.get("assumptions", []),
                 source=item.get("source", "brief"),
                 question=item.get("question"),
+                provenance=item.get("provenance") or _provenance_for(item, engine_name),
             )
         )
 

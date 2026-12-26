@@ -129,6 +129,17 @@ DEPENDENCY_RULES: List[Tuple[str, str, str]] = [
     ("Reporting & Analytics", "Subscriptions & Billing", "Reports read subscription and revenue data"),
     ("Data & Integration", "Payments", "Integrations read payment state"),
     ("Infrastructure", "Authentication", "Auth secrets and sessions live in the deployed environment"),
+    # Universal rules. A brief whose scope sits in one or two categories - an
+    # agency site, a booking flow, a content product - would otherwise draw no
+    # graph at all, and a graph with no edges reads as a broken feature rather
+    # than a small project. These hold for any product that has the pair.
+    ("Other", "Authentication", "Anything private is reached through a signed-in identity"),
+    ("Admin & Back Office", "Other", "Admin manages the product's own records"),
+    ("Reporting & Analytics", "Admin & Back Office", "Reports read the data the admin screens maintain"),
+    ("Reporting & Analytics", "Content & Pages", "Reports read what the product publishes"),
+    ("Infrastructure", "Content & Pages", "The deployed environment serves the pages"),
+    ("Bookings & Scheduling", "Authentication", "A booking is held against a person"),
+    ("Admin & Back Office", "Bookings & Scheduling", "Admin sees and manages the bookings"),
 ]
 
 # ---------------------------------------------------------------------------

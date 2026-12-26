@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useState } from 'react'
+import { cloudCompare, cloudSaveScenario, cloudScenarios } from '../lib/cloud.js'
+import Failure from './Failure.jsx'
+
+const hours = (delta) => (delta && typeof delta.low === 'number' ? `+${delta.low}–${delta.high} h` : '—')
+
+/*
+  Saved what-if variants for one project (improvement 2).
+
+  A simulation can be kept under a name, several can be compared side by side on
+  the numbers that decide a scope conversation - requirements, dependency links,
+  effort delta, risks, open decisions - and one can be promoted to become the
+  working plan. Everything here reads from the server store; if there is no
+  store, the panel says so rather than pretending.
+*/
+export default function Scenarios({ projectId, sim, baselineFingerprint, onPromote, onClose }) {
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [name, setName] = useState('')
+  const [chosen, setChosen] = useState([])
+  const [comparison, setComparison] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const refresh = async () => {
+    setLoading(true)
+    const list = await cloudScenarios(projectId)
+    setRows(list)
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    if (!projectId) {
+      setLoading(false)
+      return
+    }
+    refresh()
+  }, [projectId])
+
+  const canSave = Boolean(projectId && sim && sim.twin && sim.impact && name.trim().length > 1)
+
+  const save = async () => {
+    if (!canSave) return
+    setBusy(true)
+    setError(null)
+    const result = await cloudSaveScenario({
+      projectId,
+      name: name.trim(),
+      changeText: sim.impact.requested_requirement ? sim.impact.requested_requirement.title : name.trim(),
+      snapshot: sim.twin,
+      impact: sim.impact,
+      baselineFingerprint,
+    })
+    setBusy(false)
+    if (!result) {
+      setError('That scenario could not be saved. The store may be unavailable.')
+      return
+    }
+    setName('')
+    await refresh()
+  }
+
+  const toggle = (id) => {
+    setChosen((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id)
+      if (current.length >= 4) return current
+      return [...current, id]
+    })
+    setComparison(null)
+  }
+
+  const compare = async () => {
+    if (chosen.length < 2) return
+    setBusy(true)
+    const result = await cloudCompare(chosen)
+    setBusy(false)
+    if (!result.length) {
+      setError('Those scenarios could not be compared.')
+      return
+    }
+    setComparison(result)
+  }
+
+  const promote = async (id) => {
+    setBusy(true)
+    const response = await fetch('/api/scenarios', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'promote', scenario_id: id }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data.error || 'That scenario could not be promoted.')
+      return
+    }
+    await refresh()
+    if (onPromote) onPromote(data)
+  }
+
+  const totals = useMemo(() => {
+    if (!comparison) return null
+    return comparison.map((row) => ({
+      id: row.id,
+      name: row.name,
+      requirements: row.requirements,
+      links: row.dependency_count,
+      delta: hours(row.delta),
+      risks: row.risks,
+      decisions: row.open_decisions,
+    }))
+  }, [comparison])
+
+  return (
+    <>
+      <p className="helper" style={{ marginTop: 0 }}>
+        A scenario is a simulation you kept. Save the change on screen, keep a few, compare them on the numbers that
+        decide the conversation, and promote the one you pick.
+      </p>
+
+      {!projectId ? (
+        <div className="s-empty" style={{ marginTop: 10 }}>
+          This project is not saved on the server yet, so scenarios cannot be kept. Analyse a brief and it saves
+          itself.
+        </div>
+      ) : (
+        <>
+          <div className="s-bar-field" style={{ marginTop: 4 }}>
+            <label className="sr-only" htmlFor="scenario-name">
+              Scenario name
+            </label>
+            <input
+              id="scenario-name"
+              className="s-input"
+              type="text"
+              value={name}
+              placeholder={sim ? 'Name this simulation, for example "With online payments"' : 'Simulate a change first'}
+              onChange={(event) => setName(event.target.value)}
+              disabled={!sim}
+            />
+            <button type="button" className="s-btn s-btn-primary" onClick={save} disabled={!canSave || busy}>
+              {busy ? 'Saving…' : 'Save scenario'}
+            </button>
+          </div>
+
+          {error ? (
+            <div style={{ marginTop: 10 }}>
+              <Failure compact title="That did not work" message={error} />
+            </div>
+          ) : null}
+
+          <div className="s-sec" style={{ marginTop: 14 }}>
+            <div className="s-sec-label">Saved scenarios · {rows.length}</div>
+            {loading ? (
+              <div className="s-empty" style={{ marginTop: 7 }}>
+                Reading the saved scenarios…
+              </div>
+            ) : rows.length ? (
+              <ul className="proj-list">
+                {rows.map((row) => (
+                  <li className="proj-item" key={row.id}>
+                    <div className="proj-head">
+                      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={chosen.includes(row.id)}
+                          onChange={() => toggle(row.id)}
+                          aria-label={`Select ${row.name} for comparison`}
+                        />
+                        <span className="proj-title">{row.name}</span>
+                      </label>
+                      <span className="proj-date">{row.promoted_at ? 'promoted' : ''}</span>
+                    </div>
+                    <div className="proj-meta">
+                      {row.requirements_after} requirements · {row.dependency_count} links ·{' '}
+                      {hours(row.effort_delta)} · {row.risks} risks
+                    </div>
+                    <div className="proj-actions">
+                      <button type="button" className="failure-btn" onClick={() => promote(row.id)} disabled={busy}>
+                        Promote to the plan
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="s-empty" style={{ marginTop: 7 }}>
+                Nothing saved yet. Simulate a change, name it above, and it is kept here.
+              </div>
+            )}
+          </div>
+
+          <div className="s-acts">
+            <button
+              type="button"
+              className="s-btn s-btn-ghost"
+              onClick={compare}
+              disabled={chosen.length < 2 || busy}
+            >
+              Compare {chosen.length ? chosen.length : ''} selected
+            </button>
+          </div>
+
+          {totals ? (
+            <div className="s-sec">
+              <div className="s-sec-label">Side by side</div>
+              <table className="compare-table">
+                <thead>
+                  <tr>
+                    <th>Scenario</th>
+                    <th>Requirements</th>
+                    <th>Links</th>
+                    <th>Effort</th>
+                    <th>Risks</th>
+                    <th>Open decisions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {totals.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.name}</td>
+                      <td>{row.requirements}</td>
+                      <td>{row.links}</td>
+                      <td>{row.delta}</td>
+                      <td>{row.risks}</td>
+                      <td>{row.decisions}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      <div className="s-acts">
+        <button type="button" className="s-btn s-btn-ghost" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </>
+  )
+}

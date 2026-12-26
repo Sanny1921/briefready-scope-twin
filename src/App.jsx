@@ -10,6 +10,7 @@ import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
+import Scenarios from './components/Scenarios.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudGet, cloudList, cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
@@ -97,6 +98,8 @@ export default function App() {
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addonsOpen, setAddonsOpen] = useState(false)
+  const [scenariosOpen, setScenariosOpen] = useState(false)
+  const [cloudProjectId, setCloudProjectId] = useState(null)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -160,7 +163,9 @@ export default function App() {
     if (!stage || !stage.done || stage.key !== 'done') return
     const result = saveProject(analysis, briefRef.current)
     setProjects(result.projects)
-    cloudSave(analysis, briefRef.current)
+    cloudSave(analysis, briefRef.current).then((saved) => {
+      if (saved && saved.project_id) setCloudProjectId(saved.project_id)
+    })
     if (!result.ok) {
       logFailure('projects-save', result.error)
       setProjectsError(describe('projects', result.error))
@@ -532,6 +537,7 @@ export default function App() {
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
         onAddons={() => setAddonsOpen(true)}
+        onScenarios={() => setScenariosOpen(true)}
         onSimulateSection={() => {
           const node = document.querySelector('.s-bar')
           if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -657,6 +663,21 @@ export default function App() {
               setNotice('Add-ons applied. The project and the updated brief include them now.')
               return result
             }}
+          />
+        </Sheet>
+      ) : null}
+
+      {scenariosOpen ? (
+        <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>
+          <Scenarios
+            projectId={cloudProjectId}
+            sim={sim}
+            baselineFingerprint={analysis ? analysis.fingerprint : ''}
+            onPromote={() => {
+              setScenariosOpen(false)
+              setNotice('Scenario promoted. Reopen the brief to work from the new baseline.')
+            }}
+            onClose={() => setScenariosOpen(false)}
           />
         </Sheet>
       ) : null}

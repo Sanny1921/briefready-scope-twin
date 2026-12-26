@@ -7,74 +7,111 @@
     "api/analyze.py": { "maxDuration": 60 },
     "api/simulate.py": { "maxDuration": 30 },
     "api/apply.py": { "maxDuration": 30 },
-    "api/health.py": { "maxDuration": 15 }
+    "api/health.py": { "maxDuration": 15 },
+    "api/export.py": { "maxDuration": 30 },
+    "api/projects.py": { "maxDuration": 30 },
+    "api/scenarios.py": { "maxDuration": 30 },
+    "api/compare.py": { "maxDuration": 30 }
   },
+  "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
     },
     {
       "source": "/llms.txt",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/llms-full.txt",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/AGENTS.md",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/robots.txt",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/sitemap.xml",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/openapi.json",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "application/json; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
       "source": "/og.png",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Content-Type", "value": "image/png" },
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
       "source": "/assets/(.*)",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
       "source": "/fonts/(.*)",
-      "headers": [
+      "rewrites": [
+    { "source": "/s/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     }

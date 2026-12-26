@@ -11,6 +11,7 @@ import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
 import Scenarios from './components/Scenarios.jsx'
+import ExportBrief from './components/ExportBrief.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudGet, cloudList, cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
@@ -88,6 +89,7 @@ export default function App() {
   const [simError, setSimError] = useState(null)
 
   const [applied, setApplied] = useState(null)
+  const [exportOpen, setExportOpen] = useState(false)
   // The baseline that Apply replaced, kept for this session so the rail can
   // show what the project looked like before the change.
   const [previousBaseline, setPreviousBaseline] = useState(null)
@@ -538,6 +540,7 @@ export default function App() {
         hasRun={Boolean(analysis)}
         onAddons={() => setAddonsOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
+        onExport={() => setExportOpen(true)}
         onSimulateSection={() => {
           const node = document.querySelector('.s-bar')
           if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -719,6 +722,18 @@ export default function App() {
               </button>
             </div>
           </div>
+        </Sheet>
+      ) : null}
+
+      {exportOpen ? (
+        <Sheet title="Exported brief" onClose={() => setExportOpen(false)}>
+          <ExportBrief
+            analysis={analysis}
+            project={applied && applied.project ? applied.project : analysis ? analysis.project : null}
+            baseline={applied ? analysis.project.requirements : null}
+            changeText={change}
+            onClose={() => setExportOpen(false)}
+          />
         </Sheet>
       ) : null}
 

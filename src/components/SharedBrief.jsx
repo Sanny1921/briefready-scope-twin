@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'react'
+import BriefDocument from './BriefDocument.jsx'
+import { loadSharedBrief } from '../lib/exportbrief.js'
+
+/*
+  The page behind a share link. A client opens it and reads the same document the
+  person who sent it saw. No app chrome, no account, no editing: one page to read
+  and answer.
+*/
+export default function SharedBrief({ shareId }) {
+  const [doc, setDoc] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let live = true
+    loadSharedBrief(shareId)
+      .then((data) => {
+        if (live) setDoc(data.document)
+      })
+      .catch((problem) => {
+        if (live) setError(problem.message || 'That brief could not be opened.')
+      })
+      .finally(() => {
+        if (live) setLoading(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [shareId])
+
+  return (
+    <div className="bd-page">
+      <div className="bd-page-top">
+        <span className="bd-page-brand">BriefReady</span>
+        <span className="s-spacer" />
+        <button type="button" className="s-btn s-btn-ghost" onClick={() => window.print()} disabled={!doc}>
+          Save as PDF
+        </button>
+      </div>
+      {loading ? <div className="s-empty">Opening the brief…</div> : null}
+      {error ? <div className="s-empty">{error}</div> : null}
+      {doc ? <BriefDocument document={doc} /> : null}
+    </div>
+  )
+}

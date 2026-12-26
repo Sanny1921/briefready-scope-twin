@@ -1,0 +1,130 @@
+"""Improvement 3: the exported brief.
+
+The document is built from an analysis the engine produced, so these tests hold
+the promises the page makes to a client: every requirement has acceptance
+criteria, the groups add up to the requirement count, the diff says what came
+from the brief and what did not, and a shared link returns the same document.
+"""
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "api"))
+
+import briefdoc  # noqa: E402
+import service  # noqa: E402
+import store  # noqa: E402
+
+BRIEF = ("E-commerce website with user authentication, product listings, "
+         "shopping cart and checkout.")
+
+
+def analysis():
+    return service.analyse_brief(BRIEF, allow_llm=False)
+
+
+class DocumentTests(unittest.TestCase):
+    def setUp(self):
+        self.analysis = analysis()
+        self.doc = briefdoc.build(self.analysis)
+
+    def test_groups_add_up_to_the_requirement_count(self):
+        total = self.doc["summary"]["requirements"]
+        counted = sum(self.doc["scope"]["counts"].values())
+        self.assertEqual(counted, total)
+        self.assertEqual(total, len(self.analysis["project"]["requirements"]))
+
+    def test_every_requirement_has_acceptance_criteria(self):
+        for group in self.doc["scope"]["groups"]:
+            for item in group["items"]:
+                self.assertTrue(item["acceptance"], item["title"])
+                self.assertLessEqual(len(item["acceptance"]), 4)
+
+    def test_a_requirement_leads_with_the_work_its_title_names(self):
+        items = {item["id"]: item for group in self.doc["scope"]["groups"] for item in group["items"]}
+        seo = items["R11"]
+        self.assertIn("title and description", " ".join(seo["acceptance"]).lower())
+
+    def test_effort_range_matches_the_analysis(self):
+        self.assertEqual(self.doc["summary"]["effort_low"], self.analysis["effort"]["low"])
+        self.assertEqual(self.doc["summary"]["effort_high"], self.analysis["effort"]["high"])
+
+    def test_questions_are_numbered_and_unique(self):
+        numbers = [question["number"] for question in self.doc["questions"]]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+        texts = [question["question"].lower() for question in self.doc["questions"]]
+        self.assertEqual(len(texts), len(set(texts)))
+
+    def test_diff_without_a_baseline_splits_the_brief_from_the_additions(self):
+        counts = self.doc["diff"]["counts"]
+        metrics = self.analysis["metrics"]
+        self.assertEqual(counts["from_brief"], metrics["confirmed"])
+        self.assertEqual(counts["added"], metrics["missing"])
+        self.assertEqual(counts["removed"], 0)
+
+    def test_diff_against_a_baseline_reports_what_moved(self):
+        before = [{"id": "R1", "title": "User authentication", "status": "missing"},
+                  {"id": "R9", "title": "A requirement we dropped", "status": "confirmed"}]
+        diff = briefdoc.build_diff(self.analysis["project"], before)
+        kinds = {row["kind"] for row in diff["rows"]}
+        self.assertIn("removed", kinds)
+        self.assertIn("changed", kinds)
+        removed = [row for row in diff["rows"] if row["kind"] == "removed"]
+        self.assertEqual(removed[0]["title"], "A requirement we dropped")
+
+    def test_markdown_carries_the_sections_a_client_reads(self):
+        text = self.doc["markdown"]
+        self.assertIn("# ", text)
+        self.assertIn("Questions to answer", text)
+        self.assertIn("What changed", text)
+        self.assertIn("Done when", text)
+
+    def test_a_project_of_one_requirement_still_builds(self):
+        single = {"project": {"title": "One thing", "brief": "A brief.", "requirements": [
+            {"id": "R1", "title": "A login page", "category": "Authentication", "status": "confirmed",
+             "evidence": "A brief.", "assumptions": [], "depends_on": [],
+             "work_items": [{"key": "auth_core", "label": "Sign-in", "hours": 18}],
+             "effort": {"low": 18, "high": 24}}]},
+            "fingerprint": "abc", "metrics": {}, "effort": {"low": 18, "high": 24}}
+        doc = briefdoc.build(single)
+        self.assertEqual(doc["summary"]["requirements"], 1)
+        self.assertEqual(doc["summary"]["confirmed"], 1)
+
+    def test_nothing_to_export_is_a_clear_error(self):
+        with self.assertRaises(ValueError):
+            briefdoc.build({"project": {"requirements": []}})
+
+
+class ShareTests(unittest.TestCase):
+    def setUp(self):
+        self.path = tempfile.mktemp(suffix=".db")
+        self.previous = os.environ.get("BRIEFREADY_SQLITE")
+        os.environ["BRIEFREADY_SQLITE"] = self.path
+        os.environ.pop("DATABASE_URL", None)
+        os.environ.pop("SUPABASE_DB_HOST", None)
+
+    def tearDown(self):
+        if self.previous is None:
+            os.environ.pop("BRIEFREADY_SQLITE", None)
+        else:
+            os.environ["BRIEFREADY_SQLITE"] = self.previous
+        if os.path.exists(self.path):
+            os.remove(self.path)
+
+    def test_a_shared_brief_comes_back_unchanged(self):
+        shared = service.share_export({"analysis": analysis(), "prepared_for": "Priya"})
+        self.assertTrue(shared["share_id"])
+        self.assertEqual(shared["url_path"], "/s/" + shared["share_id"])
+        loaded = service.load_export({"share_id": shared["share_id"]})
+        self.assertEqual(loaded["document"]["summary"]["requirements"],
+                         len(analysis()["project"]["requirements"]))
+        self.assertEqual(loaded["document"]["prepared_for"], "Priya")
+
+    def test_an_unknown_share_id_is_a_clear_error(self):
+        with self.assertRaises(ValueError):
+            service.load_export({"share_id": "doesnotexist"})
+
+
+if __name__ == "__main__":
+    unittest.main()

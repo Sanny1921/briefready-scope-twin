@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import GuideButton from '../guide/GuideButton.jsx'
 import { useTour } from '../guide/TourContext.jsx'
 
-export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection, onScenarios }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection, onScenarios, onExport }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const actionsRef = useRef(null)
 
@@ -45,6 +45,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
 
   const showAddons = Boolean(hasRun && onAddons)
   const showScenarios = Boolean(hasRun && onScenarios)
+  const showExport = Boolean(hasRun && onExport)
   const { openPanel } = useTour()
 
   return (
@@ -98,6 +99,17 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
           </button>
         ) : null}
 
+        {showExport ? (
+          <button
+            type="button"
+            className="s-btn s-btn-ghost s-top-inline"
+            style={{ height: 33, padding: '0 13px' }}
+            onClick={onExport}
+          >
+            Export
+          </button>
+        ) : null}
+
         <button
           type="button"
           className="s-btn s-btn-ghost s-top-inline"
@@ -142,6 +154,11 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             {showScenarios ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
                 Scenarios
+              </button>
+            ) : null}
+            {showExport ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onExport)}>
+                Export the brief
               </button>
             ) : null}
             {showAddons && onSimulateSection ? (

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import briefdoc
 import engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
@@ -339,6 +340,48 @@ def save_decisions(body: Dict[str, Any]) -> Dict[str, Any]:
     if not project_id or not fingerprint or not isinstance(decisions, list):
         raise ValueError("A project, a fingerprint and a list of decisions are required.")
     return {"written": store.backend().save_decisions(project_id, fingerprint, decisions)}
+
+
+# ---------------------------------------------------------------------------
+# Improvement 3: the exported brief
+# ---------------------------------------------------------------------------
+
+def build_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("There is nothing to export yet: analyse a brief first.")
+    baseline = body.get("baseline_requirements")
+    document = briefdoc.build(
+        analysis,
+        project=body.get("project") if isinstance(body.get("project"), dict) else None,
+        baseline=baseline if isinstance(baseline, list) else None,
+        change_text=str(body.get("change_text") or ""),
+        prepared_for=str(body.get("prepared_for") or ""),
+    )
+    return {"document": document, "store": store.describe()}
+
+
+def share_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    built = build_export(body)
+    document = built["document"]
+    saved = store.backend().save_export(
+        str(body.get("project_id") or ""),
+        str(body.get("fingerprint") or document.get("fingerprint") or ""),
+        document.get("title") or "Project scope",
+        document,
+    )
+    return {"share_id": saved["share_id"], "url_path": "/s/" + saved["share_id"],
+            "created_at": saved["created_at"], "store": built["store"]}
+
+
+def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    share_id = str(body.get("share_id") or "").strip()
+    if not share_id:
+        raise ValueError("A share id is required.")
+    found = store.backend().get_export(share_id)
+    if not found:
+        raise ValueError("That shared brief no longer exists.")
+    return found
 
 
 def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:

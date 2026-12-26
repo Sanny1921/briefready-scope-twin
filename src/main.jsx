@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import SharedBrief from './components/SharedBrief.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './fonts.css'
 import './index.css'
@@ -38,6 +39,13 @@ function whenStylesReady(run, capMs = 8000) {
   setTimeout(go, capMs)
 }
 
+// A shared brief lives at /s/<id> and is the whole page: a client who opens the
+// link reads one document, not the app around it.
+function sharedId() {
+  const match = window.location.pathname.match(/^\/s\/([A-Za-z0-9]{6,40})\/?$/)
+  return match ? match[1] : ''
+}
+
 whenStylesReady(() => {
   // Tells the boot screen in index.html that the app really took over, so it
   // can say so if it never does.
@@ -45,7 +53,7 @@ whenStylesReady(() => {
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <ErrorBoundary>
-        <App />
+        {sharedId() ? <SharedBrief shareId={sharedId()} /> : <App />}
       </ErrorBoundary>
     </React.StrictMode>,
   )

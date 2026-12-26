@@ -40,6 +40,14 @@ create table if not exists scenarios (
   created_at text not null,
   promoted_at text
 );
+create table if not exists brief_exports (
+  id text primary key,
+  project_id text,
+  fingerprint text not null,
+  title text not null,
+  document text not null,
+  created_at text not null
+);
 create table if not exists decisions (
   project_id text not null,
   fingerprint text not null,
@@ -122,6 +130,13 @@ class Store:
         raise NotImplementedError
 
     def load_decisions(self, project_id: str, fingerprint: str) -> List[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def save_export(self, project_id: str, fingerprint: str, title: str,
+                    document: Dict[str, Any]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def get_export(self, export_id: str) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
 
 
@@ -288,6 +303,27 @@ class SQLiteStore(Store):
                 " where project_id=? and fingerprint=?", (project_id, fingerprint),
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+    def save_export(self, project_id, fingerprint, title, document):
+        export_id = _new_id().replace("-", "")[:20]
+        now = _now()
+        with self._connect() as conn:
+            conn.execute(
+                "insert into brief_exports (id, project_id, fingerprint, title, document, created_at)"
+                " values (?,?,?,?,?,?)",
+                (export_id, project_id or "", fingerprint or "", title or "Project scope",
+                 json.dumps(document), now),
+            )
+        return {"share_id": export_id, "created_at": now}
+
+    def get_export(self, export_id):
+        with self._connect() as conn:
+            row = conn.execute("select * from brief_exports where id=?", (export_id,)).fetchone()
+        if not row:
+            return None
+        return {"share_id": row["id"], "title": row["title"], "created_at": row["created_at"],
+                "fingerprint": row["fingerprint"], "document": json.loads(row["document"])}
 
 
 class PostgresStore(SQLiteStore):

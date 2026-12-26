@@ -2846,3 +2846,187 @@ textarea:focus {
     max-width: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The requirement advisor: is it needed, what breaks without it, what else
+   would do the same job. One section on the requirement card, loaded on demand
+   because it re-runs the engine for the removal and each alternative.
+--------------------------------------------------------------------------- */
+
+.adv-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.adv-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.adv-level {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+}
+
+.adv-level-copy {
+  font-family: inherit;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.adv-reasons {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  list-style: disc outside;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.adv-reasons li {
+  margin-bottom: 3px;
+}
+
+.adv-axis {
+  margin-top: 8px;
+}
+
+.adv-axis-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adv-axis-name {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.adv-axis-label {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.adv-axis-label[data-level='high'] {
+  background: rgba(244, 119, 22, 0.14);
+  color: #b45309;
+}
+
+.adv-axis-reason {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.adv-remove {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 6px;
+}
+
+.adv-remove-hours {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.adv-remove-meta,
+.adv-breaks,
+.adv-note {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.adv-breaks,
+.adv-note,
+.adv-privacy {
+  margin-top: 6px;
+}
+
+.adv-option {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  background: var(--surface);
+}
+
+.adv-option-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.adv-option-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.adv-delta {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.adv-delta-hours {
+  color: var(--text);
+}
+
+.adv-delta[data-tone='save'] .adv-delta-hours {
+  color: #0f766e;
+}
+
+.adv-delta[data-tone='cost'] .adv-delta-hours {
+  color: #b45309;
+}
+
+.adv-delta-meta {
+  color: var(--text-3);
+}
+
+.adv-option-how {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 4px;
+}
+
+.adv-pros,
+.adv-cons {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  list-style: disc outside;
+}
+
+.adv-pros {
+  color: var(--text-2);
+}
+
+.adv-cons {
+  color: var(--text-3);
+}
+
+.adv-privacy {
+  font-size: 12px;
+  color: var(--text-3);
+}

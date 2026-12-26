@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import advise
 import briefdoc
 import engine  # noqa: E402
 import extract_rules  # noqa: E402
@@ -340,6 +341,23 @@ def save_decisions(body: Dict[str, Any]) -> Dict[str, Any]:
     if not project_id or not fingerprint or not isinstance(decisions, list):
         raise ValueError("A project, a fingerprint and a list of decisions are required.")
     return {"written": store.backend().save_decisions(project_id, fingerprint, decisions)}
+
+
+# ---------------------------------------------------------------------------
+# The requirement advisor
+# ---------------------------------------------------------------------------
+
+def advise_requirement(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Analyse a brief before asking about a requirement.")
+    requirement_id = str(body.get("requirement_id") or "").strip()
+    if not requirement_id:
+        raise ValueError("A requirement id is required.")
+    project = body.get("project")
+    if isinstance(project, dict) and project.get("requirements"):
+        analysis = dict(analysis, project=project)
+    return advise.advise(analysis, requirement_id)
 
 
 # ---------------------------------------------------------------------------

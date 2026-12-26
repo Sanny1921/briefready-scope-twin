@@ -51,7 +51,7 @@ def read_json(request) -> dict:
 
 
 ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply",
-           "projects", "scenarios", "compare", "export")
+           "projects", "scenarios", "compare", "export", "advisor")
 
 
 def route(request, action: str) -> None:
@@ -103,6 +103,9 @@ def route(request, action: str) -> None:
                 send_json(request, 200, service.save_decisions(body))
             else:
                 send_json(request, 200, service.list_scenarios(body))
+            return
+        if action == "advisor":
+            send_json(request, 200, service.advise_requirement(body))
             return
         if action == "export":
             verb = str(body.get("action") or "build").lower()

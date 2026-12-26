@@ -27,6 +27,9 @@
     },
     "api/compare.py": {
       "maxDuration": 30
+    },
+    "api/advisor.py": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

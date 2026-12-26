@@ -1,0 +1,202 @@
+import { useEffect, useState } from 'react'
+import Failure from './Failure.jsx'
+
+/*
+  Is this requirement actually needed, what happens without it, and what else
+  would do the same job (block 52-58).
+
+  Everything on this panel is computed: necessity and criticality from the
+  project's own links and the brief's own words, the cost of removing it by
+  re-running the engine on the project without it, and each alternative's cost
+  from that alternative's own work items. A category with no curated options
+  says so instead of inventing one.
+*/
+
+const LEVEL_COPY = {
+  essential: 'The plan does not work without it',
+  useful: 'Worth keeping, but the plan survives without it',
+  optional: 'Nothing depends on it yet',
+  undecided: 'The brief leaves this open',
+}
+
+const LEVEL_COLOR = {
+  essential: 'var(--confirmed)',
+  useful: 'var(--unclear)',
+  optional: 'var(--missing)',
+  undecided: 'var(--proposed)',
+}
+
+function Axis({ name, axis }) {
+  return (
+    <div className="adv-axis">
+      <div className="adv-axis-top">
+        <span className="adv-axis-name">{name}</span>
+        <span className="adv-axis-label" data-level={axis.label}>
+          {axis.label}
+        </span>
+      </div>
+      <div className="adv-axis-reason">{axis.reason}</div>
+    </div>
+  )
+}
+
+function Delta({ value }) {
+  const low = value.effort.low
+  const high = value.effort.high
+  const sign = low > 0 ? '+' : ''
+  const tone = low > 0 ? 'cost' : low < 0 ? 'save' : 'same'
+  return (
+    <div className="adv-delta" data-tone={tone}>
+      <span className="adv-delta-hours">
+        {low === 0 && high === 0 ? 'same effort' : `${sign}${low} to ${sign}${high} h`}
+      </span>
+      <span className="adv-delta-meta">
+        {value.dependencies} link{value.dependencies === 1 ? '' : 's'}
+      </span>
+    </div>
+  )
+}
+
+export default function Advisor({ analysis, requirement, project }) {
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    setData(null)
+    setError(null)
+    setOpen(false)
+  }, [requirement ? requirement.id : ''])
+
+  const load = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ analysis, project: project || null, requirement_id: requirement.id }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'The advisor could not answer.')
+      setData(payload)
+    } catch (problem) {
+      setError(problem.message || 'The advisor could not answer.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    if (next && !data && !loading) load()
+  }
+
+  return (
+    <div className="s-sec adv">
+      <button type="button" className="s-btn s-btn-ghost adv-toggle" onClick={toggle} aria-expanded={open}>
+        {open ? 'Hide the alternatives' : 'Could this be done another way?'}
+      </button>
+
+      {open && loading ? <div className="s-empty" style={{ marginTop: 8 }}>Working through the options…</div> : null}
+      {open && error ? (
+        <div style={{ marginTop: 8 }}>
+          <Failure compact title="That did not work" message={error} onRetry={load} />
+        </div>
+      ) : null}
+
+      {open && data ? (
+        <>
+          <div className="adv-block">
+            <div className="s-sec-label">Is it needed?</div>
+            <div className="adv-level" style={{ color: LEVEL_COLOR[data.necessity.level] }}>
+              {data.necessity.level}
+              <span className="adv-level-copy">{LEVEL_COPY[data.necessity.level]}</span>
+            </div>
+            <ul className="adv-reasons">
+              {data.necessity.reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="adv-block">
+            <div className="s-sec-label">How critical</div>
+            <Axis name="Business" axis={data.criticality.business} />
+            <Axis name="Technical" axis={data.criticality.technical} />
+          </div>
+
+          <div className="adv-block">
+            <div className="s-sec-label">If you remove it</div>
+            <div className="adv-remove">
+              <span className="adv-remove-hours">
+                saves {data.consequences.remove.effort_saved.low}–{data.consequences.remove.effort_saved.high} h
+              </span>
+              <span className="adv-remove-meta">{data.consequences.remove.links_lost} links lost</span>
+            </div>
+            {data.consequences.remove.breaks.length ? (
+              <div className="adv-breaks">
+                Breaks {data.consequences.remove.breaks.map((item) => item.title).join(', ')}.
+              </div>
+            ) : (
+              <div className="adv-breaks">Nothing else in the plan breaks.</div>
+            )}
+            {data.consequences.remove.risks_introduced.length ? (
+              <ul className="adv-reasons">
+                {data.consequences.remove.risks_introduced.map((risk) => (
+                  <li key={risk.title}>
+                    {risk.title}: {risk.reason}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="adv-note">{data.consequences.modify.note}</div>
+          </div>
+
+          <div className="adv-block">
+            <div className="s-sec-label">Other ways to get the same outcome</div>
+            {data.block_note ? <div className="adv-note">{data.block_note}</div> : null}
+            {data.shared_note ? <div className="adv-note">{data.shared_note}</div> : null}
+            {data.alternatives.length ? (
+              data.alternatives.map((option) => (
+                <div className="adv-option" key={option.name}>
+                  <div className="adv-option-head">
+                    <span className="adv-option-name">{option.name}</span>
+                    <Delta value={option.delta} />
+                  </div>
+                  <div className="adv-option-how">{option.how}</div>
+                  <ul className="adv-pros">
+                    {option.advantages.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <ul className="adv-cons">
+                    {option.disadvantages.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  {option.privacy.length ? (
+                    <div className="adv-privacy">Privacy: {option.privacy.join(' ')}</div>
+                  ) : null}
+                  {option.tradeoffs.length ? (
+                    <div className="adv-note">Trade-off: {option.tradeoffs.join(' ')}</div>
+                  ) : null}
+                  {option.delta.risks.length ? (
+                    <div className="adv-note">Adds risk: {option.delta.risks.join(', ')}.</div>
+                  ) : null}
+                </div>
+              ))
+            ) : (
+              <div className="s-empty" style={{ marginTop: 7 }}>
+                No curated alternatives for {requirement.category} yet. Curated in this build:{' '}
+                {data.categories.join(', ')}.
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+}

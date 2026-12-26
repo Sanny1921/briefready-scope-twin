@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
+import Advisor from './Advisor.jsx'
 
 function Confidence({ value, color = 'var(--confirmed)' }) {
   const pct = Math.round((value || 0) * 100)
@@ -41,7 +42,7 @@ function Compare({ label, before, after, delta }) {
   )
 }
 
-function RequirementDetail({ requirement, titles, onClear }) {
+function RequirementDetail({ requirement, titles, onClear, analysis, project }) {
   const req = requirement
   return (
     <>
@@ -113,6 +114,8 @@ function RequirementDetail({ requirement, titles, onClear }) {
           </div>
         </div>
       ) : null}
+
+      <Advisor analysis={analysis} requirement={req} project={project} />
 
       <div className="s-sec">
         <div className="s-sec-label">Needs</div>
@@ -532,7 +535,13 @@ export default function Inspector(props) {
           onOpenBrief={onOpenBrief}
         />
       ) : requirement ? (
-        <RequirementDetail requirement={requirement} titles={titles} onClear={onClear} />
+        <RequirementDetail
+          requirement={requirement}
+          titles={titles}
+          onClear={onClear}
+          analysis={analysis}
+          project={applied && applied.project ? applied.project : analysis.project}
+        />
       ) : (
         <Overview analysis={analysis} onSelect={onSelect} />
       )}

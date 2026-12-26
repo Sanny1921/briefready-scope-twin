@@ -28,6 +28,11 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 | POST | `/api/analyze` | `{"brief": "..."}` | `project`, `graph`, `metrics`, `effort`, `risks`, `decisions`, `questions`, `fingerprint`, `engine` |
 | POST | `/api/simulate` | `{"project": {...}, "change": "..."}` | `change`, `impact`, `twin`, `twin_fingerprint`, `baseline_fingerprint`, `baseline_unchanged`, `engine` |
 | POST | `/api/apply` | `{"twin": {...}}` | `project`, `fingerprint`, `brief` |
+| POST | `/api/projects` | `{"action": "save"\|"list"\|"get", "owner_token": "...", "analysis": {...}}` | `project_id` or `projects[]` |
+| POST | `/api/scenarios` | `{"action": "save"\|"list"\|"delete"\|"promote", "project_id": "...", "name": "..."}` | `scenario_id` or `scenarios[]` |
+| POST | `/api/compare` | `{"scenario_ids": ["...", "..."]}` | `rows[]`, one per scenario, on the same numbers |
+| POST | `/api/export` | `{"action": "build"\|"share"\|"get", "analysis": {...}, "requirement_id"?, "share_id"?}` | `document` (scope, questions, risks, diff, markdown), or `share_id` and `url_path` |
+| POST | `/api/advisor` | `{"analysis": {...}, "requirement_id": "R1"}` | `necessity`, `criticality`, `consequences.remove`, `alternatives[]` |
 | GET | `/api/health` | none | service status, the extraction chain, an example brief and change |
 | GET | `/api/models` | none | the model chain each configured key would call |
 

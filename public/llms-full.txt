@@ -222,6 +222,32 @@ One requirement:
 | `work_items` | `key`, `label`, `hours`, `requirement_id`. The unit effort is counted on. |
 | `effort` | `low` and `high` hours for this requirement alone. |
 
+## The store, the export and the advisor
+
+Four endpoints arrived with the second half of the build. Their request and
+response shapes are in `/openapi.json`; this is what each one is for.
+
+- `POST /api/projects` saves, lists or fetches a project. The body carries a
+  browser token, and the store keys the project to a hash of it. A project
+  survives a refresh, another device and a cleared cache.
+- `POST /api/scenarios` keeps a simulation under a name, lists the kept ones,
+  deletes one, or promotes one to become the working plan. `POST /api/compare`
+  puts two to four of them side by side on requirements, links, effort delta,
+  risks and open decisions.
+- `POST /api/export` builds the client-ready brief from an analysis: scope
+  grouped by what the brief said, acceptance criteria per requirement, one
+  numbered question list, risks, the effort range, and a diff naming what came
+  from the brief and what was assumed. `{"action": "share"}` stores a snapshot
+  and returns a `share_id` and a `url_path` of the form `/s/<id>`;
+  `{"action": "get", "share_id": "…"}` returns the same document to anyone who
+  opens the link. The response also carries `markdown`, so a caller can save the
+  same page as text.
+- `POST /api/advisor` answers three questions about one requirement: is it
+  needed (with reasons), how critical it is on a business axis and a technical
+  axis, and what else would do the same job. The cost of removing it comes from
+  re-running the engine on the project without it, so the effort saved and the
+  links lost are differences between two real runs.
+
 ## POST /api/simulate
 
 Simulates one new requirement against a project. The baseline is not modified: the response carries a `twin` and `baseline_unchanged: true`.

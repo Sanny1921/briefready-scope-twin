@@ -4,115 +4,158 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/analyze.py": { "maxDuration": 60 },
-    "api/simulate.py": { "maxDuration": 30 },
-    "api/apply.py": { "maxDuration": 30 },
-    "api/health.py": { "maxDuration": 15 },
-    "api/export.py": { "maxDuration": 30 },
-    "api/projects.py": { "maxDuration": 30 },
-    "api/scenarios.py": { "maxDuration": 30 },
-    "api/compare.py": { "maxDuration": 30 }
+    "api/analyze.py": {
+      "maxDuration": 60
+    },
+    "api/simulate.py": {
+      "maxDuration": 30
+    },
+    "api/apply.py": {
+      "maxDuration": 30
+    },
+    "api/health.py": {
+      "maxDuration": 15
+    },
+    "api/export.py": {
+      "maxDuration": 30
+    },
+    "api/projects.py": {
+      "maxDuration": 30
+    },
+    "api/scenarios.py": {
+      "maxDuration": 30
+    },
+    "api/compare.py": {
+      "maxDuration": 30
+    }
   },
   "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
+    {
+      "source": "/s/(.*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
       ]
     },
     {
       "source": "/llms.txt",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/llms-full.txt",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/AGENTS.md",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/robots.txt",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/sitemap.xml",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/openapi.json",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/og.png",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Content-Type", "value": "image/png" },
-        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "image/png"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
       ]
     },
     {
       "source": "/assets/(.*)",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     },
     {
       "source": "/fonts/(.*)",
-      "rewrites": [
-    { "source": "/s/(.*)", "destination": "/index.html" }
-  ],
-  "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]

@@ -322,8 +322,13 @@ class SQLiteStore(Store):
             row = conn.execute("select * from brief_exports where id=?", (export_id,)).fetchone()
         if not row:
             return None
+        document = row["document"]
+        # Postgres keeps the document as jsonb and hands back a dict; SQLite
+        # keeps text. One reader, both drivers.
+        if isinstance(document, str):
+            document = json.loads(document)
         return {"share_id": row["id"], "title": row["title"], "created_at": row["created_at"],
-                "fingerprint": row["fingerprint"], "document": json.loads(row["document"])}
+                "fingerprint": row["fingerprint"], "document": document}
 
 
 class PostgresStore(SQLiteStore):

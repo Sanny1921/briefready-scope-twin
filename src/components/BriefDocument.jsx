@@ -42,7 +42,7 @@ function Group({ group }) {
             </>
           ) : null}
           {item.assumptions.length ? (
-            <p className="bd-note">Assumed: {item.assumptions.join('; ')}.</p>
+            <p className="bd-note">Assumed: {item.assumptions.join('; ')}</p>
           ) : null}
           {item.depends_on.length ? <p className="bd-note">Needs first: {item.depends_on.join(', ')}.</p> : null}
         </article>

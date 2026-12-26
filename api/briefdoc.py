@@ -464,7 +464,7 @@ def to_markdown(doc: Dict[str, Any]) -> str:
                     add("- %s" % line)
                 add("")
             if item.get("assumptions"):
-                add("Assumed: %s." % "; ".join(item["assumptions"]).rstrip("."))
+                add("Assumed: %s" % "; ".join(item["assumptions"]))
                 add("")
             if item.get("depends_on"):
                 add("Needs first: %s" % ", ".join(item["depends_on"]))

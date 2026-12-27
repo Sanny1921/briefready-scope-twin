@@ -130,6 +130,12 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
         <>
           <div className="adv-block">
             <div className="s-sec-label">Other ways to get the same outcome</div>
+            {data.alternatives.length && !data.curated ? (
+              <div className="adv-note">
+                No curated options for {requirement.category} in this build, so these come from this
+                line's own work items: the hours move with what each option keeps.
+              </div>
+            ) : null}
             {data.block_note ? <div className="adv-note">{data.block_note}</div> : null}
             {data.shared_note ? <div className="adv-note">{data.shared_note}</div> : null}
             {data.alternatives.length ? (

@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core'
+const base='http://127.0.0.1:8000'; const wait=(ms)=>new Promise(r=>setTimeout(r,ms))
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage'],defaultViewport:{width:1440,height:900}})
+const p=await b.newPage(); const logs=[]; p.on('console',m=>logs.push(m.type()+': '+m.text().slice(0,200)))
+await p.goto(base+'/',{waitUntil:'domcontentloaded'}); await wait(2000)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(b=>/start guided tour/i.test(b.innerText)); if(el) el.click()}); await wait(400); await p.keyboard.press('Escape'); await wait(300)
+await p.evaluate(()=>{const el=document.querySelector('[data-tour="example-brief"]'); if(el) el.click()}); await wait(400)
+await p.evaluate(()=>{const el=document.querySelector('[data-tour="analyse"]'); if(el) el.click()})
+for(let i=0;i<40;i++){await wait(1500); if(await p.evaluate(()=>!!document.querySelector('.s-req'))) break}
+await p.evaluate(()=>{const el=[...document.querySelectorAll('.s-req')].find(b=>/search/i.test(b.innerText)); if(el) el.click()}); await wait(1500)
+const t1=await p.evaluate(()=>({tours:[...document.querySelectorAll('[data-tour]')].map(e=>e.getAttribute('data-tour')), txt:(document.body.innerText||'').replace(/\s+/g,' ').slice(-700)}))
+await p.evaluate(()=>{const el=document.querySelector('[data-tour="advisor"]'); if(el) el.click()}); await wait(9000)
+const t2=await p.evaluate(()=>({opts:document.querySelectorAll('.adv-option').length, txt:(document.body.innerText||'').replace(/\s+/g,' ').slice(-900)}))
+await p.screenshot({path:'/tmp/dbg-adv.png'})
+console.log(JSON.stringify({t1,t2,logs:logs.slice(-12)},null,1)); await b.close()

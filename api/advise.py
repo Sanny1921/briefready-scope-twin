@@ -429,10 +429,82 @@ def _cost(project: Dict[str, Any], requirement: Dict[str, Any]) -> Dict[str, Any
     return _cost_from_items(requirement.get("work_items") or [])
 
 
+def _generated(requirement: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Structural options for a category with no curated library.
+
+    These are built from this line's own work items, so they stay true to the
+    requirement instead of reading as filler: drop the lighter pieces, take a
+    managed service for the heaviest one, or do the smallest useful slice. The
+    hours always come from the items each option keeps, so the delta is the
+    same arithmetic a curated option gets.
+    """
+    items = [dict(item) for item in requirement.get("work_items") or [] if item.get("hours")]
+    if not items:
+        return []
+    items.sort(key=lambda item: int(item.get("hours") or 0), reverse=True)
+    names = [str(item.get("label") or item.get("key") or "this piece") for item in items]
+    heavy = names[0]
+    lighter = names[2:] or names[1:]
+    out: List[Dict[str, Any]] = []
+
+    if len(items) > 1:
+        kept = items[:2]
+        out.append({
+            "name": "Build the two heaviest pieces first",
+            "how": "Build %s now and leave %s for a later pass." % (
+                " and ".join(names[:2]), ", ".join(lighter)),
+            "advantages": ["%s carries most of the work, so the line moves with the smallest build." % heavy,
+                           "Nothing here is thrown away: the later pieces still fit the same plan."],
+            "disadvantages": ["%s is not there at launch, so the line is only partly met." % ", ".join(lighter)],
+            "privacy": ["Nothing extra leaves the product; a smaller build is a smaller surface."],
+            "tradeoffs": ["Cheaper now, and the rest comes back as a second round of work if it turns out to be needed."],
+            "items": kept,
+        })
+
+    managed = [dict(item) for item in items]
+    managed[0]["hours"] = max(1, int(round(int(managed[0].get("hours") or 0) * 0.35)))
+    out.append({
+        "name": "Use an existing service for %s" % heavy,
+        "how": "Take a ready-made tool for %s instead of building it here, and keep the rest as planned." % heavy,
+        "advantages": ["The heaviest piece drops to roughly a third of its hours.",
+                       "It is working sooner, so the rest of the line can be tested against it."],
+        "disadvantages": ["You depend on someone else's product for %s." % heavy,
+                          "Moving off it later costs the hours you saved."],
+        "privacy": ["A third-party service means %s passes through a vendor, so their terms and location matter." % heavy],
+        "tradeoffs": ["Less build now, more lock-in: check export and exit before choosing this."],
+        "items": managed,
+    })
+
+    if len(items) == 1:
+        thin = [dict(item) for item in items]
+        thin[0]["hours"] = max(1, int(round(int(thin[0].get("hours") or 0) * 0.5)))
+        out.append({
+            "name": "Start with the basics of %s" % heavy,
+            "how": "Cover the everyday case of %s first and leave the awkward cases for a second pass." % heavy,
+            "advantages": ["Roughly half the hours, and it still does the everyday job."],
+            "disadvantages": ["The less common cases are not handled, so someone will hit the edge eventually."],
+            "privacy": ["Nothing extra leaves the product."],
+            "tradeoffs": ["Cheaper now, with a second pass likely once the edge cases show up."],
+            "items": thin,
+        })
+    if len(items) > 1:
+        out.append({
+            "name": "Do the smallest useful slice",
+            "how": "Ship only %s and treat the rest of this line as a decision to take later." % names[-1],
+            "advantages": ["The least work of any option here, so it is the cheapest way to test the need."],
+            "disadvantages": ["%s stays unbuilt, including the part that carries most of the effort." % heavy],
+            "privacy": ["Nothing extra leaves the product."],
+            "tradeoffs": ["Answers whether this line matters at all before spending on the heavy pieces."],
+            "items": items[-1:],
+        })
+
+    return out
+
+
 def alternatives(project: Dict[str, Any], requirement: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The curated options for this category, each costed by the same engine."""
     category = str(requirement.get("category") or "Other")
-    library = ALTERNATIVES.get(category)
+    library = ALTERNATIVES.get(category) or _generated(requirement)
     if not library:
         return []
     current = _cost(project, requirement)

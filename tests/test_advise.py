@@ -100,10 +100,38 @@ class AdvisorTests(unittest.TestCase):
                 self.assertTrue(option["tradeoffs"], option["name"])
                 self.assertTrue(option["items"], option["name"])
 
-    def test_an_uncurated_category_says_so(self):
+    def test_an_uncurated_category_still_answers_with_structural_options(self):
+        """No curated library must not mean an empty panel."""
         answer = self.advise("R7")  # Delivery and returns, category Other
         self.assertFalse(answer["curated"])
-        self.assertEqual(answer["alternatives"], [])
+        self.assertGreaterEqual(len(answer["alternatives"]), 2)
+        for option in answer["alternatives"]:
+            self.assertTrue(option["how"])
+            self.assertTrue(option["advantages"])
+            self.assertTrue(option["disadvantages"], option["name"])
+            self.assertTrue(option["privacy"])
+            self.assertTrue(option["tradeoffs"])
+            self.assertTrue(option["delta"]["items"], option["name"])
+
+    def test_generated_options_cost_what_their_own_items_cost(self):
+        """A generated option's hours are its items' hours, same as a curated one."""
+        answer = self.advise("R7")
+        for option in answer["alternatives"]:
+            hours = sum(int(item.get("hours") or 0) for item in option["delta"]["items"])
+            self.assertEqual(option["delta"]["alternative_effort"]["hours"], hours, option["name"])
+            self.assertEqual(
+                option["delta"]["effort"]["low"],
+                option["delta"]["alternative_effort"]["low"] - option["delta"]["current_effort"]["low"],
+                option["name"],
+            )
+
+    def test_a_managed_service_option_is_cheaper_than_building(self):
+        answer = self.advise("R7")
+        managed = [option for option in answer["alternatives"] if option["name"].startswith("Use an existing")]
+        self.assertTrue(managed)
+        self.assertLess(managed[0]["delta"]["alternative_effort"]["hours"],
+                        managed[0]["delta"]["current_effort"]["hours"])
+        self.assertIn("third-party", " ".join(managed[0]["privacy"]))
 
     def test_an_unknown_requirement_is_a_clear_error(self):
         with self.assertRaises(ValueError):

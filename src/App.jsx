@@ -6,6 +6,7 @@ import DependencyGraph from './components/DependencyGraph.jsx'
 import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
 import AddOns from './components/AddOns.jsx'
+import Personas from './components/Personas.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
@@ -101,6 +102,7 @@ export default function App() {
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addonsOpen, setAddonsOpen] = useState(false)
+  const [personasOpen, setPersonasOpen] = useState(false)
   const [scenariosOpen, setScenariosOpen] = useState(false)
   const [cloudProjectId, setCloudProjectId] = useState(null)
 
@@ -506,6 +508,8 @@ export default function App() {
         setMobileOpen(true)
       },
       closeInspector: () => setMobileOpen(false),
+      openPersonas: () => setPersonasOpen(true),
+      closePersonas: () => setPersonasOpen(false),
       openUpdatedBrief: () => setSheet('brief'),
       closeSheets: () => setSheet(null),
       prepareSimulation: () => {
@@ -551,6 +555,7 @@ export default function App() {
         title={analysis ? analysis.project.title : ''}
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
+        onPersonas={() => setPersonasOpen(true)}
         onAddons={() => setAddonsOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
         onExport={() => setExportOpen(true)}
@@ -667,6 +672,12 @@ export default function App() {
             onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
           />
+        </Sheet>
+      ) : null}
+
+      {personasOpen && analysis ? (
+        <Sheet title="Five reviewers" onClose={() => setPersonasOpen(false)}>
+          <Personas analysis={analysis} />
         </Sheet>
       ) : null}
 

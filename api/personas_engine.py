@@ -275,13 +275,10 @@ def _debate(conflicts: List[Dict[str, Any]], findings: List[Dict[str, Any]]) -> 
         if not answering or not answering_to:
             continue
         agrees = answering["persona"] in ("user", "security") and answering_to["persona"] == "client"
-        response = (
-            "On %s: %s. I am answering that point, not the whole requirement. My position stands: %s" % (
-                conflict.get("requirement_title") or conflict["requirement_id"],
-                answering["persona_label"],
-                answering["wants"],
-            )
-        )
+        # The answer is the responder's own position in its own words, without
+        # the scaffolding: the screen already says who is speaking and what the
+        # two of them disagree about, so repeating it here read as filler.
+        response = str(answering["wants"]).strip()
         out.append({
             "id": "debate:%s" % conflict["id"],
             "answers_finding_id": left["finding_id"],

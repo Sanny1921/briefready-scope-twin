@@ -63,6 +63,20 @@ export const TOUR_STEPS = [
     enter: 'openInspector',
   },
   {
+    id: 'personas',
+    label: 'Five reviewers',
+    title: 'Have five reviewers read the plan',
+    points: [
+      'One plan, five readers: the client paying for it, the developer who has to build it, the person using it, whoever guards the data, and the investor watching what it costs to keep.',
+      'Every finding names its requirement, how much it matters and what that reviewer wants. Where two of them disagree, the other one answers, and an answer that is not settled says so.',
+      'The questions at the end are the ones to take back to the client before anything is quoted or planned.',
+    ],
+    targets: ['[data-tour="personas"]'],
+    placement: 'left',
+    enter: 'openPersonas',
+    exit: 'closePersonas',
+  },
+  {
     id: 'advisor',
     label: 'Requirement advisor',
     title: 'Could this be done another way?',

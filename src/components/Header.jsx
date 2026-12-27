@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import GuideButton from '../guide/GuideButton.jsx'
 import { useTour } from '../guide/TourContext.jsx'
 
-export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection, onScenarios, onExport }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection, onScenarios, onExport, onPersonas }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const actionsRef = useRef(null)
 
@@ -43,6 +43,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
     action()
   }
 
+  const showPersonas = Boolean(hasRun && onPersonas)
   const showAddons = Boolean(hasRun && onAddons)
   const showScenarios = Boolean(hasRun && onScenarios)
   const showExport = Boolean(hasRun && onExport)
@@ -76,6 +77,18 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
 
       <div className="s-top-actions" ref={actionsRef}>
         <GuideButton />
+
+        {showPersonas ? (
+          <button
+            type="button"
+            className="s-btn s-btn-ghost s-top-inline"
+            style={{ height: 33, padding: '0 13px' }}
+            data-tour="personas"
+            onClick={onPersonas}
+          >
+            Five reviewers
+          </button>
+        ) : null}
 
         {showAddons ? (
           <button
@@ -146,6 +159,11 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
               User guide
             </button>
+            {showPersonas ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
+                Five reviewers
+              </button>
+            ) : null}
             {showAddons ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
                 Add-ons

@@ -122,6 +122,6 @@ def route(request, action: str) -> None:
         send_json(request, 404, {"error": "Not found"})
     except ValueError as error:
         send_json(request, 400, {"error": str(error)})
-    except Exception as error:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         traceback.print_exc()
-        send_json(request, 500, {"error": "Unexpected server error.", "detail": "%s: %s" % (type(error).__name__, error)})
+        send_json(request, 500, {"error": "Unexpected server error."})

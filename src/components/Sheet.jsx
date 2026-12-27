@@ -15,7 +15,7 @@ export default function Sheet({ title, onClose, children }) {
         <div className="s-sheet-top">
           <h2>{title}</h2>
           <span className="s-spacer" />
-          <button type="button" className="s-btn s-btn-ghost" style={{ height: 30 }} onClick={onClose}>
+          <button type="button" className="s-btn s-btn-ghost s-btn-sm" onClick={onClose}>
             Close
           </button>
         </div>

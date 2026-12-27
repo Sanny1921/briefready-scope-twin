@@ -535,3 +535,187 @@ def to_markdown(doc: Dict[str, Any]) -> str:
     add("")
     return "\n".join(lines).strip() + "\n"
 
+
+
+# ---------------------------------------------------------------------------
+# The client brief: the short version of the same document
+# ---------------------------------------------------------------------------
+
+# A client reads one page, maybe two. These caps are what keeps the short
+# document inside that: the full document keeps every line, this one keeps the
+# lines a client acts on, and says where the rest is.
+SHORT_BUILD_LIMIT = 9
+SHORT_QUESTION_LIMIT = 6
+SHORT_RISK_LIMIT = 3
+SHORT_DONE_WHEN = 118
+
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+def _one_line(text: Any, limit: int) -> str:
+    """A sentence that fits one line of a short brief, cut on a word."""
+    out = _clean(text)
+    if len(out) <= limit:
+        return out
+    cut = out[:limit].rsplit(" ", 1)[0].rstrip(",;:.-")
+    return cut + "\u2026"
+
+
+def _short_rows(scope: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
+    """The rows a client reads under "What we will build", and the heading.
+
+    Settled requirements come first because they are the part the client can
+    approve as it stands. A brief that settles nothing yet still gets a page:
+    the proposal is what there is to answer.
+    """
+    settled = [item for item in scope["groups"][0]["items"]]
+    rows: List[Dict[str, Any]] = []
+    for item in settled[:SHORT_BUILD_LIMIT]:
+        done = _one_line(item["acceptance"][0], SHORT_DONE_WHEN) if item["acceptance"] else ""
+        rows.append({
+            "id": item.get("id"),
+            "title": item.get("title"),
+            "hours": item.get("effort") or {"low": 0, "high": 0},
+            "done_when": done,
+            "settled": True,
+        })
+    if rows:
+        return rows, "What we will build"
+
+    proposed: List[Dict[str, Any]] = []
+    for group in scope["groups"][1:]:
+        for item in group["items"]:
+            if len(proposed) >= SHORT_BUILD_LIMIT:
+                break
+            proposed.append({
+                "id": item.get("id"),
+                "title": item.get("title"),
+                "hours": item.get("effort") or {"low": 0, "high": 0},
+                "done_when": _one_line(item["acceptance"][0], SHORT_DONE_WHEN) if item["acceptance"] else "",
+                "settled": False,
+            })
+    return proposed, "What we propose to build"
+
+
+def build_short(analysis: Dict[str, Any], project: Optional[Dict[str, Any]] = None,
+                baseline: Optional[List[Dict[str, Any]]] = None, change_text: str = "",
+                prepared_for: str = "") -> Dict[str, Any]:
+    """The same analysis as a page a client will actually read.
+
+    Not a cut-down copy of the full document's text: the same facts, chosen and
+    ordered for someone who will read one page and reply to it. Every line here
+    comes from `build()`, so the short brief and the full one cannot disagree.
+    """
+    full = build(analysis, project=project, baseline=baseline, change_text=change_text,
+                 prepared_for=prepared_for)
+    scope = full["scope"]
+    counts = scope["counts"]
+    summary = full["summary"]
+    rows, heading = _short_rows(scope)
+
+    questions = [{
+        "number": index,
+        "question": _one_line(item["question"], 190),
+        "requirement": item.get("requirement") or "",
+    } for index, item in enumerate(full["questions"][:SHORT_QUESTION_LIMIT], start=1)]
+
+    risks = sorted(full["risks"], key=lambda risk: SEVERITY_RANK.get(risk.get("severity"), 1))
+    risks = [{
+        "title": _one_line(risk["title"], 90),
+        "severity": risk.get("severity") or "medium",
+        "reason": _one_line(risk.get("reason") or "", 150),
+    } for risk in risks[:SHORT_RISK_LIMIT]]
+
+    low, high = summary["effort_low"], summary["effort_high"]
+    total = summary["requirements"]
+    settled = counts["confirmed"]
+
+    document: Dict[str, Any] = {
+        "version": 1,
+        "variant": "short",
+        "title": full["title"],
+        "fingerprint": full["fingerprint"],
+        "prepared_at": full["prepared_at"],
+        "prepared_for": full["prepared_for"],
+        "headline": "%d of %d requirements settled from your brief, %d need one answer, %d to %d hours." % (
+            settled, total, counts["unclear"] + counts["missing"], low, high),
+        "lead": "One page to read, one list to answer. Nothing here needs a call.",
+        "build_label": heading,
+        "build": rows,
+        "build_note": "" if settled else
+        "Nothing in the brief is settled yet, so these lines are our proposal: tick them or strike them out.",
+        "questions": questions,
+        "more_questions": max(0, len(full["questions"]) - len(questions)),
+        "risks": risks,
+        "effort": {"low": low, "high": high, "note": _one_line(full.get("effort_note") or "", 220)},
+        "next": "Reply with the number of any question you can answer, and the plan follows your answer.",
+        "summary": summary,
+        "counts": counts,
+        "questions_total": len(full["questions"]),
+        "full_headline": full["headline"],
+    }
+    document["markdown"] = to_short_markdown(document)
+    return document
+
+
+def to_short_markdown(doc: Dict[str, Any]) -> str:
+    """The short brief as text, in the same order as the page and the PDF."""
+    lines: List[str] = []
+    add = lines.append
+
+    meta = ["Prepared %s" % (doc.get("prepared_at") or "")]
+    if doc.get("prepared_for"):
+        meta.append("for %s" % doc["prepared_for"])
+    meta.append("Baseline %s" % (doc.get("fingerprint") or "-"))
+
+    add("# %s" % doc["title"])
+    add("")
+    add("_%s_" % "   ·   ".join(meta))
+    add("")
+    add(doc["headline"])
+    add("")
+    add(doc["lead"])
+    add("")
+
+    if doc["build"]:
+        add("## %s" % doc["build_label"])
+        add("")
+        for row in doc["build"]:
+            hours = row["hours"]
+            effort = "%d to %d h" % (hours["low"], hours["high"]) if hours.get("high") else "not estimated"
+            add("- **%s** (%s)" % (row["title"], effort))
+            if row.get("done_when"):
+                add("  Done when %s" % row["done_when"])
+        add("")
+        if doc.get("build_note"):
+            add(doc["build_note"])
+            add("")
+
+    if doc["questions"]:
+        add("## What we need from you (%d)" % doc["questions_total"])
+        add("")
+        for question in doc["questions"]:
+            add("%d. %s" % (question["number"], question["question"]))
+        if doc["more_questions"]:
+            add("")
+            add("%d more questions in the full brief." % doc["more_questions"])
+        add("")
+
+    if doc["risks"]:
+        add("## What can go wrong")
+        add("")
+        for risk in doc["risks"]:
+            add("- **%s** (%s): %s" % (risk["title"], risk["severity"], risk["reason"]))
+        add("")
+
+    effort = doc["effort"]
+    add("## Effort")
+    add("")
+    add("%d to %d engineering hours, illustrative: a range built from work items, with shared work counted once."
+        % (effort["low"], effort["high"]))
+    if effort.get("note"):
+        add(effort["note"])
+    add("")
+    add(doc["next"])
+    add("")
+    return "\n".join(lines).strip() + "\n"

@@ -410,19 +410,31 @@ def build_export(body: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(analysis, dict) or not analysis.get("project"):
         raise ValueError("There is nothing to export yet: analyse a brief first.")
     baseline = body.get("baseline_requirements")
-    document = briefdoc.build(
+    # Two versions of one document: the full scope, and the short client brief a
+    # client will actually read. Both come from the same analysis, so they can
+    # never disagree; only the selection and the layout differ.
+    variant = str(body.get("variant") or "full").strip().lower()
+    if variant not in ("full", "short"):
+        raise ValueError("That version of the brief is not available.")
+    builder = briefdoc.build_short if variant == "short" else briefdoc.build
+    document = builder(
         analysis,
         project=body.get("project") if isinstance(body.get("project"), dict) else None,
         baseline=baseline if isinstance(baseline, list) else None,
         change_text=str(body.get("change_text") or ""),
         prepared_for=str(body.get("prepared_for") or ""),
     )
+    document["variant"] = variant
     # The date on the document is the reader's date, not the server's UTC one:
     # a brief prepared at 00:30 in India must not be dated yesterday.
     prepared_at = str(body.get("prepared_at") or "").strip()
     if re.match(r"^\d{1,2} [A-Z][a-z]+ \d{4}$", prepared_at):
         document["prepared_at"] = prepared_at
-        document["markdown"] = briefdoc.to_markdown(document)
+        document["markdown"] = (briefdoc.to_short_markdown(document) if variant == "short"
+                                else briefdoc.to_markdown(document))
+    # The page count the app shows next to each version is the real one, measured
+    # on the same file the download produces, not a guess.
+    document["pages"] = render.page_count(document)
     return {"document": document, "store": store.describe()}
 
 

@@ -184,6 +184,43 @@ the interface.
   link. A share link is `/s/<id>`, routed in `src/main.jsx` to `SharedBrief` so
   the recipient opens the brief itself and not the app.
 
+## The client brief (the short version)
+
+- A client reads one page, maybe two. `variant: "short"` asks for that version:
+  `briefdoc.build_short()` selects from the same `build()` output, so the two
+  versions cannot disagree. It never invents a line the full document does not
+  have; it chooses, orders and caps.
+- The caps are the promise, and they live in `api/briefdoc.py`: at most 9 rows
+  under `What we will build`, 6 questions with the remainder counted, 3 risks by
+  severity. `render.page_count()` measures the real A4 page count on the file
+  the download produces, and the app shows that number instead of a guess; a test
+  holds it at two pages or fewer.
+- Settled requirements lead the short brief. A brief that settles nothing gets
+  the proposal under `What we propose to build` and a line saying so, because a
+  page that is honest about being a proposal is still a page a client can answer.
+- `POST /api/export` takes `variant: "short" | "full"` on `build`, `share` and
+  `download`. A shared document stores its own variant, so the link, the PDF and
+  the Word file a client opens are the same version that was sent.
+
+## Where sharing lives
+
+- Sharing is a place in the app, not a hidden menu entry. After an analysis the
+  navigation carries a `Share` control, the overflow menu leads with
+  `Share or export the brief`, and the fifth workflow step is named `Share`.
+- All three open the same sheet, and the sheet opens on the share block: version
+  switch, then `Send it to the client`, then the file row, then the preview. The
+  link is created there and copied there; the files sit one row below it.
+
+## Buttons
+
+- One system, in `src/shell.css` (`.s-btn`) and `src/index.css` (`.btn`). A
+  control is `min-height`, never a fixed `height`, so a label can never be
+  clipped; padding is on the control, so text never sits on the border; labels
+  are `nowrap`; the shape follows the size (`--btn-h`, `--btn-pad`,
+  `--btn-radius`), and an icon-only control is a real square (`.s-btn-icon`).
+- `s-btn-sm` is the compact row variant. Adding a button means using these
+  classes; a new bespoke button style is how the overflow came back last time.
+
 ## The simulate section and the cost line
 
 - The change field opens empty. Its placeholder is "Describe one new requirement

@@ -432,18 +432,57 @@ body {
   gap: 8px;
 }
 
+/*
+  One button system.
+
+  A control is exactly as tall as its label needs and never taller, its label
+  never crosses the border, and the shape follows the size: a wide label gets a
+  roomier, rounder control, a compact one a tighter corner, and a control that
+  is only an icon is a square. Padding lives on the control, so the text can
+  never sit on the edge or spill past it.
+*/
 .s-btn {
-  height: 38px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
+  --btn-h: 38px;
+  --btn-pad: 16px;
+  --btn-radius: 9px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: var(--btn-h);
+  height: auto;
+  padding: 6px var(--btn-pad);
+  border-radius: var(--btn-radius);
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-align: center;
+  max-width: 100%;
   cursor: pointer;
   font-family: inherit;
+}
+
+.s-btn > svg,
+.s-btn > .s-btn-label {
+  flex: none;
+}
+
+/* A smaller control for a row of secondary actions: shorter, tighter, squarer. */
+.s-btn-sm {
+  --btn-h: 32px;
+  --btn-pad: 12px;
+  --btn-radius: 8px;
+  font-size: 12.5px;
+}
+
+/* A control that is only an icon: a real square, not a stretched pill. */
+.s-btn-icon {
+  width: var(--btn-h);
+  padding-left: 0;
+  padding-right: 0;
+  flex: none;
 }
 
 .s-btn-primary {
@@ -461,7 +500,9 @@ body {
   color: var(--text-2);
   font-weight: 500;
   font-size: 12.5px;
-  height: 34px;
+  --btn-h: 34px;
+  --btn-pad: 14px;
+  --btn-radius: 8px;
 }
 
 .s-btn-ghost:hover {
@@ -2576,6 +2617,16 @@ textarea:focus {
   justify-content: center;
 }
 
+/* Share sits in the navigation itself, not behind the overflow menu: the one
+   question after a brief is analysed is how to get it to the client. */
+.s-share-btn svg {
+  color: var(--cta);
+}
+
+.s-menu-item-lead {
+  font-weight: 600;
+}
+
 .s-nav-count {
   font-size: 10.5px;
   color: var(--muted);
@@ -2648,6 +2699,10 @@ textarea:focus {
 .s-menu-project-meta {
   font-size: 11px;
   color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .s-menu-note {
@@ -2931,12 +2986,14 @@ textarea:focus {
 .s-tool-btn {
   height: 30px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--text-2);
   font: inherit;
   font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

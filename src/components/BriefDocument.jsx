@@ -51,8 +51,112 @@ function Group({ group }) {
   )
 }
 
+function hoursLine(hours) {
+  if (!hours || !hours.high) return 'effort not estimated'
+  return hours.low === hours.high ? `${hours.high} h` : `${hours.low}–${hours.high} h`
+}
+
+/*
+  The short client brief: one page, maybe two, that a client reads and answers.
+  Same document object as the full brief, laid out for the lines a client acts
+  on, and it says where the rest lives instead of pretending it is not there.
+*/
+function ShortBrief({ document: doc }) {
+  const build = doc.build || []
+  const questions = doc.questions || []
+  const risks = doc.risks || []
+  return (
+    <article className="bd-doc bd-doc-short">
+      <header className="bd-head">
+        <div className="bd-eyebrow">Client brief</div>
+        <h1 className="bd-h1">{doc.title}</h1>
+        <div className="bd-meta">
+          Prepared {doc.prepared_at}
+          {doc.prepared_for ? ` for ${doc.prepared_for}` : ''} · baseline {doc.fingerprint}
+        </div>
+        <p className="bd-headline">{doc.headline}</p>
+        {doc.lead ? <p className="bd-intro">{doc.lead}</p> : null}
+      </header>
+
+      {build.length ? (
+        <section className="bd-group">
+          <h2 className="bd-h2">
+            {doc.build_label} <span className="bd-count">{build.length}</span>
+          </h2>
+          <ul className="bd-build">
+            {build.map((row) => (
+              <li key={row.id}>
+                <div className="bd-build-top">
+                  <span className="bd-build-title">{row.title}</span>
+                  <span className="bd-effort">{hoursLine(row.hours)}</span>
+                </div>
+                {row.done_when ? (
+                  <p className="bd-build-done">
+                    <span className="bd-build-label">Done when</span> {row.done_when}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {doc.build_note ? <p className="bd-note">{doc.build_note}</p> : null}
+        </section>
+      ) : null}
+
+      {questions.length ? (
+        <section className="bd-group">
+          <h2 className="bd-h2">
+            What we need from you{' '}
+            <span className="bd-count">
+              {questions.length} of {doc.questions_total}
+            </span>
+          </h2>
+          <ol className="bd-questions">
+            {questions.map((question) => (
+              <li key={question.number}>
+                <span className="bd-q-text">{question.question}</span>
+              </li>
+            ))}
+          </ol>
+          {doc.more_questions ? (
+            <p className="bd-note">{doc.more_questions} more questions in the full brief.</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {risks.length ? (
+        <section className="bd-group">
+          <h2 className="bd-h2">
+            What can go wrong <span className="bd-count">{risks.length}</span>
+          </h2>
+          <ul className="bd-list">
+            {risks.map((risk) => (
+              <li key={risk.title}>
+                <b>{risk.title}</b> ({risk.severity}): {risk.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="bd-group">
+        <h2 className="bd-h2">Effort</h2>
+        <p className="bd-why">
+          {doc.effort.low} to {doc.effort.high} engineering hours, illustrative: a range built from work items,
+          with shared work counted once.
+        </p>
+        {doc.effort.note && !doc.effort.note.toLowerCase().includes('illustrative') ? (
+          <p className="bd-note">{doc.effort.note}</p>
+        ) : null}
+      </section>
+
+      <footer className="bd-foot">{doc.next}</footer>
+    </article>
+  )
+}
+
 export default function BriefDocument({ document: doc }) {
   if (!doc) return null
+  if (doc.variant === 'short') return <ShortBrief document={doc} />
   const counts = doc.scope.counts
   const diffCounts = doc.diff.counts
   return (

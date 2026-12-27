@@ -96,6 +96,72 @@ class DocumentTests(unittest.TestCase):
             briefdoc.build({"project": {"requirements": []}})
 
 
+class ShortBriefTests(unittest.TestCase):
+    """The client brief: the same analysis, as one or two pages a client reads."""
+
+    def setUp(self):
+        self.analysis = analysis()
+        self.short = briefdoc.build_short(self.analysis)
+        self.full = briefdoc.build(self.analysis)
+
+    def test_the_short_brief_is_a_page_or_two(self):
+        import render
+        self.assertLessEqual(render.page_count(self.short), 2)
+        self.assertGreaterEqual(render.page_count(self.short), 1)
+
+    def test_the_full_document_is_still_whole(self):
+        total = len(self.analysis["project"]["requirements"])
+        counted = sum(self.full["scope"]["counts"].values())
+        self.assertEqual(counted, total)
+        self.assertNotEqual(self.full.get("variant"), "short")
+
+    def test_it_carries_the_settled_requirements_first(self):
+        confirmed = self.analysis["metrics"]["confirmed"]
+        settled = [row for row in self.short["build"] if row["settled"]]
+        self.assertEqual(len(settled), min(confirmed, briefdoc.SHORT_BUILD_LIMIT))
+        for row in settled:
+            self.assertTrue(row["title"])
+            self.assertTrue(row["done_when"])
+
+    def test_the_same_numbers_as_the_full_document(self):
+        self.assertEqual(self.short["summary"]["requirements"], self.full["summary"]["requirements"])
+        self.assertEqual(self.short["effort"]["low"], self.full["summary"]["effort_low"])
+        self.assertEqual(self.short["effort"]["high"], self.full["summary"]["effort_high"])
+        self.assertEqual(self.short["counts"], self.full["scope"]["counts"])
+
+    def test_questions_are_capped_and_the_rest_are_counted(self):
+        self.assertLessEqual(len(self.short["questions"]), briefdoc.SHORT_QUESTION_LIMIT)
+        total = self.short["questions_total"]
+        self.assertEqual(total, len(self.full["questions"]))
+        self.assertEqual(self.short["more_questions"], total - len(self.short["questions"]))
+        numbers = [question["number"] for question in self.short["questions"]]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_risks_are_the_worst_three(self):
+        self.assertLessEqual(len(self.short["risks"]), briefdoc.SHORT_RISK_LIMIT)
+        severities = [risk["severity"] for risk in self.short["risks"]]
+        rank = [briefdoc.SEVERITY_RANK.get(severity, 1) for severity in severities]
+        self.assertEqual(rank, sorted(rank))
+
+    def test_a_brief_that_settles_nothing_still_reads(self):
+        thin = service.analyse_brief("We want a website, and we will decide the details later.",
+                                     allow_llm=False)
+        short = briefdoc.build_short(thin)
+        self.assertTrue(short["build"])
+        self.assertEqual(short["build_label"], "What we propose to build")
+        self.assertTrue(short["build_note"])
+
+    def test_the_markdown_is_the_short_document(self):
+        text = self.short["markdown"]
+        self.assertIn("What we will build", text)
+        self.assertIn("What we need from you", text)
+        self.assertNotIn("What changed", text)
+
+    def test_the_word_file_builds_from_the_short_document(self):
+        import render
+        self.assertTrue(render.docx_bytes(self.short).startswith(b"PK"))
+
+
 class ShareTests(unittest.TestCase):
     def setUp(self):
         self.path = tempfile.mktemp(suffix=".db")
@@ -120,6 +186,23 @@ class ShareTests(unittest.TestCase):
         self.assertEqual(loaded["document"]["summary"]["requirements"],
                          len(analysis()["project"]["requirements"]))
         self.assertEqual(loaded["document"]["prepared_for"], "Priya")
+
+    def test_a_short_brief_survives_the_share_round_trip(self):
+        shared = service.share_export({"analysis": analysis(), "variant": "short"})
+        loaded = service.load_export({"share_id": shared["share_id"]})
+        self.assertEqual(loaded["document"]["variant"], "short")
+        self.assertTrue(loaded["document"]["build"])
+
+    def test_the_version_is_chosen_by_the_caller(self):
+        short = service.build_export({"analysis": analysis(), "variant": "short"})["document"]
+        full = service.build_export({"analysis": analysis()})["document"]
+        self.assertEqual(short["variant"], "short")
+        self.assertEqual(full["variant"], "full")
+        self.assertGreaterEqual(full["pages"], short["pages"])
+
+    def test_an_unknown_version_is_a_clear_error(self):
+        with self.assertRaises(ValueError):
+            service.build_export({"analysis": analysis(), "variant": "medium"})
 
     def test_an_unknown_share_id_is_a_clear_error(self):
         with self.assertRaises(ValueError):

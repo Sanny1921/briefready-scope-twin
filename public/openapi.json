@@ -429,6 +429,14 @@
                   "prepared_at": {
                     "type": "string",
                     "description": "The reader's date for the document, e.g. \"28 December 2026\". The server uses its own UTC date when it is missing."
+                  },
+                  "variant": {
+                    "type": "string",
+                    "enum": [
+                      "short",
+                      "full"
+                    ],
+                    "description": "Which version of the document: short is the one or two page client brief, full is the whole scope. Defaults to full. A shared document keeps the variant it was built with."
                   }
                 }
               },

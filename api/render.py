@@ -252,6 +252,9 @@ class _Pdf:
 
 
 def pdf_bytes(doc: Dict[str, Any]) -> bytes:
+    """The full document, or the short client brief when that is the variant."""
+    if doc.get("variant") == "short":
+        return _pdf_short(doc)
     pdf = _Pdf()
     pdf.footer_note = "BriefReady  ·  Scope brief  ·  baseline %s" % (doc.get("fingerprint") or "-")
     summary = doc.get("summary") or {}
@@ -548,7 +551,7 @@ def _docx_footer(fingerprint: str) -> str:
     )
 
 
-def docx_bytes(doc: Dict[str, Any]) -> bytes:
+def _docx_full_body(doc: Dict[str, Any]) -> List[str]:
     summary = doc.get("summary") or {}
     counts = (doc.get("scope") or {}).get("counts") or {}
     body: List[str] = []
@@ -656,6 +659,12 @@ def docx_bytes(doc: Dict[str, Any]) -> bytes:
                            % (doc.get("fingerprint") or "-"), size=15, colour="8B95A3"),
                       space_before=240, space_after=0))
 
+    return body
+
+
+def docx_bytes(doc: Dict[str, Any]) -> bytes:
+    body = _docx_short_body(doc) if doc.get("variant") == "short" else _docx_full_body(doc)
+
     sect = (
         "<w:sectPr>"
         '<w:footerReference w:type="default" r:id="rIdFooter1"/>'
@@ -711,3 +720,199 @@ def docx_bytes(doc: Dict[str, Any]) -> bytes:
         archive.writestr("word/footer1.xml", _docx_footer(doc.get("fingerprint") or ""))
         archive.writestr("docProps/core.xml", core)
     return buffer.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# The short client brief
+# ---------------------------------------------------------------------------
+
+def _short_hours(row: Dict[str, Any]) -> str:
+    effort = row.get("hours") or {}
+    low, high = int(effort.get("low") or 0), int(effort.get("high") or 0)
+    if not high:
+        return "not estimated"
+    return "%d-%d h" % (low, high) if low != high else "%d h" % high
+
+
+def _short_section(pdf: "_Pdf", label: str, right_text: str = "") -> None:
+    """A section rule and its heading, kept with the first line under it."""
+    pdf.space(15)
+    pdf.keep(78)
+    pdf.rule(MARGIN_L, pdf.y, A4[0] - MARGIN_R, INK, 0.8)
+    pdf.y -= 16
+    pdf.text(MARGIN_L, pdf.y, label.upper(), "F2", 10.5, INK)
+    if right_text:
+        right = _width(right_text, 8.2)
+        pdf.text(A4[0] - MARGIN_R - right, pdf.y, right_text, "F1", 8.2, MUTED)
+    pdf.y -= 5
+
+
+def _pdf_short(doc: Dict[str, Any]) -> bytes:
+    """One to two pages: what we will build, what we need, what can go wrong.
+
+    The same document object as the full brief, laid out for a reader who will
+    give it one page and a reply. Everything that did not fit says where it is.
+    """
+    pdf = _Pdf()
+    pdf.footer_note = "BriefReady  ·  Client brief  ·  baseline %s" % (doc.get("fingerprint") or "-")
+
+    pdf.y -= 4
+    pdf.text(MARGIN_L, pdf.y, "CLIENT BRIEF", "F2", 8.5, ACCENT)
+    pdf.y -= 25
+    for line in _wrap(doc.get("title") or "Client brief", 20, pdf.width, True)[:2]:
+        pdf.text(MARGIN_L, pdf.y, line, "F2", 20, INK)
+        pdf.y -= 23
+
+    meta_bits = ["Prepared %s" % (doc.get("prepared_at") or "")]
+    if doc.get("prepared_for"):
+        meta_bits.append("for %s" % doc["prepared_for"])
+    meta_bits.append("Baseline %s" % (doc.get("fingerprint") or "-"))
+    pdf.y -= 1
+    pdf.text(MARGIN_L, pdf.y, "   ·   ".join(meta_bits), "F1", 8.5, MUTED)
+    pdf.y -= 9
+    pdf.rule(MARGIN_L, pdf.y, A4[0] - MARGIN_R, ACCENT, 1.4)
+
+    pdf.y -= 20
+    for line in _wrap(doc.get("headline") or "", 11.5, pdf.width, True):
+        pdf.text(MARGIN_L, pdf.y, line, "F2", 11.5, INK)
+        pdf.y -= 16
+    if doc.get("lead"):
+        pdf.space(1)
+        pdf.para(doc["lead"], size=9.5, leading=13, colour=MUTED)
+
+    rows = doc.get("build") or []
+    if rows:
+        _short_section(pdf, doc.get("build_label") or "What we will build", "%d" % len(rows))
+        for row in rows:
+            pdf.space(5)
+            pdf.keep(38)
+            hours = _short_hours(row)
+            right = _width(hours, 8.2)
+            for line in _wrap(row.get("title") or "", 10.5, pdf.width - right - 14, True):
+                pdf.y -= 13.5
+                pdf.text(MARGIN_L, pdf.y, line, "F2", 10.5, INK)
+            pdf.text(A4[0] - MARGIN_R - right, pdf.y, hours, "F1", 8.2, MUTED)
+            if row.get("done_when"):
+                for line in _wrap("Done when %s" % row["done_when"], 9.3, pdf.width - 12):
+                    pdf.y -= 11.7
+                    pdf.text(MARGIN_L + 12, pdf.y, line, "F1", 9.3, INK_SOFT)
+        if doc.get("build_note"):
+            pdf.space(5)
+            pdf.para(doc["build_note"], size=9, leading=12, colour=MUTED)
+
+    questions = doc.get("questions") or []
+    if questions:
+        _short_section(pdf, "What we need from you",
+                       "%d of %d" % (len(questions), int(doc.get("questions_total") or 0)))
+        for question in questions:
+            text = "%d.  %s" % (question.get("number") or 0, question.get("question") or "")
+            pdf.space(4)
+            pdf.para(text, size=9.6, leading=12.6, colour=INK_SOFT, indent=12, width=pdf.width - 12)
+        if doc.get("more_questions"):
+            pdf.space(2)
+            pdf.para("%d more questions in the full brief." % doc["more_questions"],
+                     size=8.6, leading=11, colour=MUTED, indent=12)
+
+    risks = doc.get("risks") or []
+    if risks:
+        _short_section(pdf, "What can go wrong", "%d" % len(risks))
+        for risk in risks:
+            pdf.space(3)
+            pdf.para("%s (%s): %s" % (risk.get("title") or "", risk.get("severity") or "",
+                                      risk.get("reason") or ""),
+                     size=9.3, leading=12.2, colour=INK_SOFT, indent=12, width=pdf.width - 12)
+
+    effort = doc.get("effort") or {}
+    _short_section(pdf, "Effort")
+    pdf.para("%d to %d engineering hours, illustrative: a range built from work items, with shared work counted once."
+             % (int(effort.get("low") or 0), int(effort.get("high") or 0)),
+             size=9.6, leading=12.8, colour=INK_SOFT)
+    if effort.get("note") and "illustrative" not in effort["note"].lower():
+        pdf.para(effort["note"], size=8.8, leading=11.6, colour=MUTED)
+
+    if doc.get("next"):
+        pdf.space(12)
+        pdf.rule(MARGIN_L, pdf.y, A4[0] - MARGIN_R)
+        pdf.y -= 12
+        pdf.para(doc["next"], size=9.3, leading=12.4, colour=INK, bold=True)
+    pdf.space(6)
+    pdf.para("Baseline %s · generated by BriefReady from the brief and the engine's reading of it."
+             % (doc.get("fingerprint") or "-"), size=8, leading=11, colour=MUTED)
+
+    return pdf.to_bytes()
+
+
+def _docx_short_body(doc: Dict[str, Any]) -> List[str]:
+    body: List[str] = []
+    body.append(_para(_run("CLIENT BRIEF", bold=True, size=17, colour="F47716"), space_after=60))
+    body.append(_para(_run(_txt(doc.get("title") or "Client brief"), bold=True, size=40, colour="192B45"),
+                      style="Title", space_after=80))
+    meta = "Prepared %s" % (doc.get("prepared_at") or "")
+    if doc.get("prepared_for"):
+        meta += " for %s" % doc["prepared_for"]
+    meta += "   ·   Baseline %s" % (doc.get("fingerprint") or "-")
+    body.append(_para(_run(meta, size=16, colour="8B95A3"), space_after=200, rule_below="F47716"))
+    body.append(_para(_run(_txt(doc.get("headline") or ""), bold=True, size=22, colour="192B45"), space_after=80))
+    if doc.get("lead"):
+        body.append(_para(_run(_txt(doc["lead"]), size=19, colour="8B95A3"), space_after=200))
+
+    rows = doc.get("build") or []
+    if rows:
+        body.append(_para(_run((doc.get("build_label") or "What we will build").upper(),
+                               bold=True, size=24, colour="192B45"),
+                          style="Heading1", space_before=280, space_after=100, keep_next=True,
+                          rule_above="E1DAD0"))
+        for row in rows:
+            body.append(_para(_run("%s   ·   %s" % (_txt(row.get("title") or ""), _short_hours(row)),
+                                   bold=True, size=20, colour="192B45"),
+                              style="Heading3", space_before=160, space_after=20, keep_next=True))
+            if row.get("done_when"):
+                body.append(_para(_run("Done when %s" % _txt(row["done_when"]), size=18, colour="455468"),
+                                  indent=200, space_after=60))
+        if doc.get("build_note"):
+            body.append(_para(_run(_txt(doc["build_note"]), size=17, colour="8B95A3"), space_after=80))
+
+    questions = doc.get("questions") or []
+    if questions:
+        body.append(_para(_run("WHAT WE NEED FROM YOU", bold=True, size=24, colour="192B45"),
+                          style="Heading1", space_before=280, space_after=100, keep_next=True,
+                          rule_above="E1DAD0"))
+        for question in questions:
+            body.append(_para(_run("%d.  %s" % (question.get("number") or 0,
+                                                _txt(question.get("question") or "")), size=19),
+                              indent=200, space_after=40))
+        if doc.get("more_questions"):
+            body.append(_para(_run("%d more questions in the full brief." % doc["more_questions"],
+                                   size=16, colour="8B95A3"), indent=200, space_after=80))
+
+    risks = doc.get("risks") or []
+    if risks:
+        body.append(_para(_run("WHAT CAN GO WRONG", bold=True, size=24, colour="192B45"),
+                          style="Heading1", space_before=280, space_after=100, keep_next=True,
+                          rule_above="E1DAD0"))
+        for risk in risks:
+            body.append(_para(_run("%s (%s): %s" % (_txt(risk.get("title") or ""),
+                                                    risk.get("severity") or "",
+                                                    _txt(risk.get("reason") or "")), size=18),
+                              indent=200, space_after=50))
+
+    effort = doc.get("effort") or {}
+    body.append(_para(_run("EFFORT", bold=True, size=24, colour="192B45"),
+                      style="Heading1", space_before=280, space_after=100, keep_next=True))
+    body.append(_para(_run(
+        "%d to %d engineering hours, illustrative: a range built from work items, with shared work counted once."
+        % (int(effort.get("low") or 0), int(effort.get("high") or 0)), size=19), space_after=60))
+    if effort.get("note"):
+        body.append(_para(_run(_txt(effort["note"]), size=17, colour="8B95A3"), space_after=100))
+    if doc.get("next"):
+        body.append(_para(_run(_txt(doc["next"]), bold=True, size=19, colour="192B45"),
+                          space_before=200, space_after=60, rule_above="E1DAD0"))
+    body.append(_para(_run("Baseline %s · generated by BriefReady from the brief and the engine's reading of it."
+                           % (doc.get("fingerprint") or "-"), size=15, colour="8B95A3"),
+                      space_before=160, space_after=0))
+    return body
+
+
+def page_count(doc: Dict[str, Any]) -> int:
+    """How many A4 pages this document makes, so the app can say the real number."""
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf_bytes(doc)))

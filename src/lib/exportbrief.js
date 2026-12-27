@@ -20,9 +20,12 @@ async function post(path, body) {
   return data
 }
 
-export async function buildBriefDocument({ analysis, project, baseline, changeText, preparedFor }) {
+// Two versions of the same document: `short` is the one or two page client
+// brief, `full` is the whole scope. The server builds both from one analysis.
+export async function buildBriefDocument({ analysis, project, baseline, changeText, preparedFor, variant = 'full' }) {
   const data = await post('/api/export', {
     action: 'build',
+    variant,
     analysis,
     project: project || null,
     baseline_requirements: baseline || null,
@@ -33,9 +36,10 @@ export async function buildBriefDocument({ analysis, project, baseline, changeTe
   return data.document
 }
 
-export async function shareBriefDocument({ analysis, project, baseline, changeText, preparedFor }) {
+export async function shareBriefDocument({ analysis, project, baseline, changeText, preparedFor, variant = 'full' }) {
   const data = await post('/api/export', {
     action: 'share',
+    variant,
     analysis,
     project: project || null,
     baseline_requirements: baseline || null,
@@ -52,12 +56,15 @@ export async function loadSharedBrief(shareId) {
   return data
 }
 
-export async function downloadBriefFile({ format, document: doc, analysis, project, baseline, changeText, preparedFor }) {
+export async function downloadBriefFile({ format, document: doc, analysis, project, baseline, changeText, preparedFor, variant }) {
   // The file is typeset on the server: a real PDF, or a real .docx. It arrives
   // base64-encoded inside the JSON reply and is saved as bytes, never as text.
   const data = await post('/api/export', {
     action: 'download',
     format,
+    // The document carries its own variant, so a download from a share page and
+    // a download from the app produce the same file.
+    variant: variant || (doc && doc.variant) || 'full',
     document: doc || null,
     analysis: analysis || null,
     project: project || null,

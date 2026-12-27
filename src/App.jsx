@@ -531,6 +531,7 @@ export default function App() {
         onPersonas={() => setPersonasOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
         onExport={() => setExportOpen(true)}
+        onShare={() => setExportOpen(true)}
         onSimulate={startSimulate}
         sim={sim}
         applied={applied}
@@ -681,7 +682,7 @@ export default function App() {
       ) : null}
 
       {exportOpen && analysis ? (
-        <Sheet title="Export the brief" onClose={() => setExportOpen(false)}>
+        <Sheet title="Share or export the brief" onClose={() => setExportOpen(false)}>
           <ExportBrief analysis={analysis} project={analysis.project} rate={rate} onClose={() => setExportOpen(false)} />
         </Sheet>
       ) : null}

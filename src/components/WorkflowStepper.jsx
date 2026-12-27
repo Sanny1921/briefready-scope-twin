@@ -2,8 +2,8 @@ const STEPS = [
   { short: 'Brief', label: 'Paste the brief' },
   { short: 'Review', label: 'Check the requirements' },
   { short: 'Dependencies', label: 'See what needs what' },
-  { short: 'Decide', label: 'Add one requirement' },
-  { short: 'Export', label: 'Apply or discard' },
+  { short: 'Decide', label: 'Simulate one change' },
+  { short: 'Share', label: 'Send the brief to the client' },
 ]
 
 /*

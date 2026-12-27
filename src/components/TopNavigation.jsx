@@ -26,6 +26,7 @@ export default function TopNavigation({
   onPersonas,
   onScenarios,
   onExport,
+  onShare,
   onSimulate,
   sim,
   applied,
@@ -95,6 +96,26 @@ export default function TopNavigation({
 
       <div className="s-top-actions">
         <GuideButton />
+
+        {hasRun && onShare ? (
+          <button
+            type="button"
+            className="s-nav-btn s-share-btn"
+            onClick={onShare}
+            title="Send this brief to the client: a share link, a PDF or Word"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 10.5V2.6m0 0L5.2 5.4M8 2.6l2.8 2.8M3.2 9.6v2.6c0 .7.5 1.2 1.2 1.2h7.2c.7 0 1.2-.5 1.2-1.2V9.6"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="s-nav-label">Share</span>
+          </button>
+        ) : null}
 
         <div className="s-menu-wrap">
           <button
@@ -173,6 +194,11 @@ export default function TopNavigation({
 
           {menu === 'more' ? (
             <div className="s-menu s-menu-right" role="menu" aria-label="More actions">
+              {hasRun && onShare ? (
+                <button type="button" role="menuitem" className="s-menu-item s-menu-item-lead" onClick={pick(onShare)}>
+                  Share or export the brief
+                </button>
+              ) : null}
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
                 User guide
               </button>
@@ -188,7 +214,7 @@ export default function TopNavigation({
               ) : null}
               {hasRun && onExport ? (
                 <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onExport)}>
-                  Export the brief
+                  Download a PDF or Word file
                 </button>
               ) : null}
               {sim ? (

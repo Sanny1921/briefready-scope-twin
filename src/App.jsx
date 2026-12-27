@@ -6,12 +6,15 @@ import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
 import RequirementInspector from './components/RequirementInspector.jsx'
 import SimulationCommandBar from './components/SimulationCommandBar.jsx'
-import AddOns from './components/AddOns.jsx'
 import Sheet from './components/Sheet.jsx'
+import Personas from './components/Personas.jsx'
+import Scenarios from './components/Scenarios.jsx'
+import ExportBrief from './components/ExportBrief.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
+import { cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 import { TourProvider } from './guide/TourContext.jsx'
@@ -96,7 +99,10 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [addonsOpen, setAddonsOpen] = useState(false)
+  const [cloudProjectId, setCloudProjectId] = useState(null)
+  const [personasOpen, setPersonasOpen] = useState(false)
+  const [scenariosOpen, setScenariosOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   // The requirements list moved off the page into a drawer the graph opens.
   const [drawerOpen, setDrawerOpen] = useState(false)
   // The inspector can be folded away to give the graph the whole width.
@@ -140,6 +146,12 @@ export default function App() {
       logFailure('projects-save', result.error)
       setProjectsError(describe('projects', result.error))
     }
+    // The same project goes to the store, because a scenario needs a project id
+    // on the server to belong to. Without this the Scenarios sheet has nothing
+    // to save against, which reads as a dead control.
+    cloudSave(analysis, briefRef.current).then((saved) => {
+      if (saved && saved.project_id) setCloudProjectId(saved.project_id)
+    }).catch(() => {})
   }, [analysis, analysing, stage])
 
   const runAnalyse = useCallback(async (text) => {
@@ -516,7 +528,9 @@ export default function App() {
         onOpenProject={openProject}
         onProjects={() => setSheet('projects')}
         onNewBrief={newBrief}
-        onAddons={() => setAddonsOpen(true)}
+        onPersonas={() => setPersonasOpen(true)}
+        onScenarios={() => setScenariosOpen(true)}
+        onExport={() => setExportOpen(true)}
         onSimulate={startSimulate}
         sim={sim}
         applied={applied}
@@ -638,17 +652,34 @@ export default function App() {
         </Sheet>
       ) : null}
 
-      {addonsOpen && analysis ? (
-        <Sheet title="Add-ons simulation" onClose={() => setAddonsOpen(false)}>
-          <AddOns
-            analysis={analysis}
-            onClose={() => setAddonsOpen(false)}
-            onApplyTwin={async (twin) => {
-              const result = await applyTwin(twin)
-              setNotice('Add-ons applied. The project and the updated brief include them now.')
-              return result
+      {personasOpen && analysis ? (
+        <Sheet title="Four reviewers" onClose={() => setPersonasOpen(false)}>
+          <Personas analysis={analysis} />
+        </Sheet>
+      ) : null}
+
+      {scenariosOpen ? (
+        <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>
+          <Scenarios
+            projectId={cloudProjectId}
+            sim={sim}
+            rate={rate}
+            baselineFingerprint={analysis ? analysis.fingerprint : ''}
+            onPromote={(result) => {
+              setScenariosOpen(false)
+              if (result && result.analysis) {
+                setAnalysis(result.analysis)
+                setNotice('Scenario applied to the working project.')
+              }
             }}
+            onClose={() => setScenariosOpen(false)}
           />
+        </Sheet>
+      ) : null}
+
+      {exportOpen && analysis ? (
+        <Sheet title="Export the brief" onClose={() => setExportOpen(false)}>
+          <ExportBrief analysis={analysis} project={analysis.project} rate={rate} onClose={() => setExportOpen(false)} />
         </Sheet>
       ) : null}
 

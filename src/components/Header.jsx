@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import GuideButton from '../guide/GuideButton.jsx'
 import { useTour } from '../guide/TourContext.jsx'
 
-export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onAddons, onSimulateSection }) {
+export default function Header({ title, fingerprint, hasRun, onNewBrief, onProjects, projectCount, onSimulateSection, onPersonas, onScenarios, onExport }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const actionsRef = useRef(null)
 
@@ -122,12 +122,22 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
               User guide
             </button>
-            {showAddons ? (
-              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
-                Add-ons
+            {hasRun && onPersonas ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
+                Four reviewers
               </button>
             ) : null}
-            {showAddons && onSimulateSection ? (
+            {hasRun && onScenarios ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
+                Scenarios
+              </button>
+            ) : null}
+            {hasRun && onExport ? (
+              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onExport)}>
+                Export the brief
+              </button>
+            ) : null}
+            {hasRun && onSimulateSection ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onSimulateSection)}>
                 Simulate a change
               </button>

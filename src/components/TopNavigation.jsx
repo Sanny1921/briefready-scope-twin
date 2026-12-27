@@ -23,7 +23,9 @@ export default function TopNavigation({
   onOpenProject,
   onProjects,
   onNewBrief,
-  onAddons,
+  onPersonas,
+  onScenarios,
+  onExport,
   onSimulate,
   sim,
   applied,
@@ -174,9 +176,19 @@ export default function TopNavigation({
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
                 User guide
               </button>
-              {hasRun && onAddons ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
-                  Add-ons simulation
+              {hasRun && onPersonas ? (
+                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
+                  Four reviewers
+                </button>
+              ) : null}
+              {hasRun && onScenarios ? (
+                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
+                  Scenarios
+                </button>
+              ) : null}
+              {hasRun && onExport ? (
+                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onExport)}>
+                  Export the brief
                 </button>
               ) : null}
               {sim ? (

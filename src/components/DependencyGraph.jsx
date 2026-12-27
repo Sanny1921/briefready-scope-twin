@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType, Position } from '@xyflow/react'
+import { ReactFlow, Background, BackgroundVariant, Handle, MarkerType, Position } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import GraphToolbar from './GraphToolbar.jsx'
 
@@ -406,7 +406,8 @@ export default function DependencyGraph({
     const minY = Math.min(...positions.map((p) => p.y))
     const maxY = Math.max(...positions.map((p) => p.y)) + NODE_HEIGHT
     const fit = Math.min((w * (1 - 2 * pad)) / (maxX - minX), (h * (1 - 2 * pad)) / (maxY - minY))
-    const zoom = Math.min(fit, READABLE)
+    // Never below the readable floor, never blown up past life size.
+    const zoom = Math.min(Math.max(fit, READABLE), 1)
     instance.setViewport({
       x: (w - (maxX - minX) * zoom) / 2 - minX * zoom,
       y: (h - (maxY - minY) * zoom) / 2 - minY * zoom,
@@ -497,7 +498,7 @@ export default function DependencyGraph({
   useEffect(() => {
     if (!newIds.length) return undefined
     const id = setTimeout(() => {
-      if (revealRef.current) revealRef.current(newIds[0])
+      if (revealRef.current) revealRef.current(newIds[newIds.length - 1])
     }, 520)
     return () => clearTimeout(id)
   }, [newIds, layoutInfo, box])
@@ -1039,7 +1040,8 @@ export default function DependencyGraph({
           maxZoom={1.6}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="rgba(25,46,80,0.16)" />
-          {vertical ? null : <Controls showInteractive={false} position="bottom-right" />}
+          {/* No floating zoom control: it sat on top of cards. Zoom stays on
+              the wheel, the pinch and the toolbar's Fit view. */}
         </ReactFlow>
         {nothingMatches ? (
           <div className="graph-empty" role="status">

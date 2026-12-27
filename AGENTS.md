@@ -205,19 +205,25 @@ the interface.
 
 ## The canvas
 
-- The layout is computed from the graph every render (`layoutGraph` for the
-  desktop flow, `layoutGraphVertical` for the phone column). Nothing is stored,
-  so Auto layout is a recompute plus a fit, never a hand-placed diagram.
+- The layout is computed from the graph every render (`layoutGraph`), so Auto
+  layout is a recompute plus a fit, never a hand-placed diagram.
+  `layoutGraphVertical` (one column of full-width cards) is still in the file
+  but not used: a phone renders the flow below, not a column.
 - One view rule (`applyViewRef`) serves the first paint, a resize, fullscreen
   and Auto layout: fit when the fit is at least 0.62, otherwise open at 0.62
   and pan, anchored on the first column. Fit view itself still fits every node.
+- At 820px and below - the shell's phone breakpoint - the canvas is the one it
+  was before the graph-first redesign: the same left-to-right flow, opened at
+  0.8 zoom at the top of the picture and panned across, with long links on the
+  lanes above and below the cards and the cross grid behind them. The phone
+  view is set once per graph, so the browser chrome sliding away never throws
+  the user's pan away; `Fit view` returns it to the top of the flow.
 - Selection from anywhere - the canvas, the requirements drawer, a dependency
   row in the inspector - pans the card into view without changing zoom. A
   simulation pans the requirement it proposed into view the same way.
-- Links that skip a column run on a bus of lanes under the cards, not in a
-  frame around them.
-- Below 560px the canvas is one column of full-width cards and the zoom
-  controls are left out: the toolbar's Fit view and pinch cover it.
+- Links that skip a column run on a bus of lanes above and below the cards on a
+  phone and curve card to card on wider screens; neither draws a frame around
+  the picture.
 
 ## Layout on a phone
 

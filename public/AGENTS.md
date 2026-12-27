@@ -132,7 +132,10 @@ A 500 returns `{"error": "Unexpected server error."}` and means a bug, not bad i
 ## Layout on a phone
 
 - The page scrolls. The graph is the first section and keeps its own height
-  (66vh, at least 360px), so every card is readable and none is cut.
+  (min(62vh, 520px), at least 340px), so every card is readable and none is cut.
+- The canvas opens at 0.8 zoom at the top of the flow and is panned across;
+  `Fit view` in the graph toolbar returns it there.
 - `Simulate a change` is the second section, in normal flow under the graph, not
   pinned to the viewport. Reaching it is a scroll, never a tap on a bar.
-- `Reset view` sits in the graph toolbar row, not floating over the canvas.
+- `Fit view`, `Auto layout` and fullscreen sit in the graph toolbar row, not
+  floating over the canvas.

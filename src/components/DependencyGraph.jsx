@@ -346,9 +346,14 @@ export default function DependencyGraph({
   // layout itself stays a left-to-right flow at every width, and Fit view
   // still fits every node when the whole picture is what you want.
   const compact = vw <= 1024
-  // A phone gets one column of full-width cards: a two-column pan slices the
-  // second card at the edge and reads as a broken layout rather than a canvas.
-  const vertical = vw <= 560
+  // A phone keeps the canvas it had before the graph-first redesign: the same
+  // left-to-right flow of two-column rows, opened at 0.8 zoom at the top of the
+  // picture and panned across, with long links on a bus of lanes. Laptop and
+  // wider screens keep the centred view rule and the curved links.
+  const phone = vw <= 820
+  // The one-column phone layout is retired in favour of the flow above; the
+  // vertical layout stays in the file for the day a column is wanted again.
+  const vertical = false
 
   // Keep the graph highlight in step with the rail and the inspector.
   useEffect(() => {
@@ -374,11 +379,11 @@ export default function DependencyGraph({
     if (inertiaRef.current) cancelAnimationFrame(inertiaRef.current)
   }, [])
 
-  // Phone: open at full readable zoom at the top of the flow, never shrunk to
-  // fit. Desktop: fit the whole picture, and refit when the graph changes.
+  // Phone: open at 0.8 zoom at the top of the flow, never shrunk to fit.
+  // Desktop: fit the whole picture, and refit when the graph changes.
   const startViewport = useMemo(
-    () => ({ x: 16, y: 14, zoom: 1 }),
-    [],
+    () => (phone ? { x: 14, y: 14, zoom: 0.8 } : { x: 16, y: 14, zoom: 1 }),
+    [phone],
   )
 
   // A fitted graph on a wide, short canvas is shrunk past reading size. The
@@ -390,7 +395,7 @@ export default function DependencyGraph({
   applyViewRef.current = (instance) => {
     if (!instance) return
     const pad = bare ? 0.06 : 0.1
-    if (vertical) {
+    if (vertical || phone) {
       instance.setViewport(startViewport)
       return
     }
@@ -415,7 +420,19 @@ export default function DependencyGraph({
     })
   }
 
+  // On a phone the view is set once per graph, not on every canvas resize: the
+  // browser chrome sliding away changes the height, and the pan the user made
+  // has to survive it.
+  const phoneViewRef = useRef('')
+
   useEffect(() => {
+    if (phone) {
+      const signature = `${phone}:${bare}:${graph.nodes.length}:${graph.edges.length}:${layoutNonce}`
+      if (phoneViewRef.current === signature) return undefined
+      phoneViewRef.current = signature
+    } else {
+      phoneViewRef.current = ''
+    }
     const fit = () => {
       if (applyViewRef.current) applyViewRef.current(flowRef.current)
     }
@@ -425,7 +442,7 @@ export default function DependencyGraph({
       clearTimeout(first)
       clearTimeout(second)
     }
-  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport, layoutNonce, box.w, box.h])
+  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport, layoutNonce, box.w, box.h, phone])
 
   useEffect(() => {
     const onResize = () => {
@@ -619,6 +636,28 @@ export default function DependencyGraph({
       })
     })
 
+    // The phone draws long links the way it did before the redesign: they arch
+    // around the cards on lanes of their own, half above the graph and half
+    // below, so one bundle never turns into a wall of lines.
+    if (phone) {
+      longEdges
+        .sort((a, b) => (a.toCol !== b.toCol ? a.toCol - b.toCol : rowY(a.edge.from) - rowY(b.edge.from)))
+        .forEach((item, index) => {
+          const above = index % 2 === 0
+          const rank = Math.floor(index / 2)
+          result.set(item.key, {
+            sourceHandle: item.sourceHandle,
+            targetHandle: item.targetHandle,
+            lane: above
+              ? LANE_TOP - rank * LANE_STEP
+              : layoutInfo.blockHeight + 52 + rank * LANE_STEP,
+            stubX: columnX(item.fromCol) + columnW(item.fromCol) + STUB + rank * 8,
+            channelX: columnX(item.toCol) - 32 - rank * 8,
+          })
+        })
+      return { map: result, longCount: longEdges.length }
+    }
+
     // Long links curve from card to card, over whatever sits between them.
     longEdges.forEach((item) => {
       result.set(item.key, {
@@ -629,7 +668,7 @@ export default function DependencyGraph({
     })
 
     return { map: result, longCount: longEdges.length }
-  }, [orderedEdges, layoutInfo, vertical])
+  }, [orderedEdges, layoutInfo, vertical, phone])
 
   // Vertical routing: the same idea with rows instead of columns. Adjacent
   // rows get a lane each inside the gap; links that skip a row run down the
@@ -704,7 +743,7 @@ export default function DependencyGraph({
         const route = activeRouting.map.get(`${edge.from}->${edge.to}`) || {}
         // Links that skip a column are drawn quietly until you select a node:
         // the default view reads as a flow, selection reveals the long links.
-        const isLong = route.curve === true
+        const isLong = route.curve === true || route.lane !== undefined || route.laneX !== undefined
         return {
           id: `${edge.from}-${edge.to}`,
           source: edge.to,
@@ -877,6 +916,8 @@ export default function DependencyGraph({
       setBox({ w: rect.width, h: rect.height })
       clearTimeout(id)
       id = setTimeout(() => {
+        // The phone keeps the pan it was given; only its measurements change.
+        if (phone) return
         if (applyViewRef.current) applyViewRef.current(flowRef.current)
       }, 160)
     })
@@ -885,7 +926,7 @@ export default function DependencyGraph({
       clearTimeout(id)
       observer.disconnect()
     }
-  }, [compact, startViewport, bare, fullscreen, inspectorCollapsed])
+  }, [compact, startViewport, bare, fullscreen, inspectorCollapsed, phone])
 
   const sectionClass = [bare ? 's-graph' : 'section section-canvas', vertical ? 'is-vertical' : '']
     .filter(Boolean)
@@ -1039,7 +1080,11 @@ export default function DependencyGraph({
           minZoom={compact ? 0.35 : bare ? 0.2 : 0.3}
           maxZoom={1.6}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="rgba(25,46,80,0.16)" />
+          {phone ? (
+            <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.10)" />
+          ) : (
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="rgba(25,46,80,0.16)" />
+          )}
           {/* No floating zoom control: it sat on top of cards. Zoom stays on
               the wheel, the pinch and the toolbar's Fit view. */}
         </ReactFlow>

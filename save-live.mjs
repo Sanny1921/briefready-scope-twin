@@ -118,10 +118,21 @@ try {
   out.addonsGone = await p.evaluate(() => ![...document.querySelectorAll('button')].some((n) => /^Add-ons$/.test(n.innerText.trim())))
   out.scenarioButtons = await p.evaluate(() => [...document.querySelectorAll('button')].map((n) => n.innerText.trim()).filter((t) => /scenario/i.test(t)))
   await clickText(/^Save to Scenarios$/, 'save to scenarios')
-  await wait(12000)
+  await wait(1500)
+  out.toast1 = await p.evaluate(() => (document.querySelector('.s-toast') || {}).innerText || null)
+  await wait(9000)
+  out.toast2 = await p.evaluate(() => (document.querySelector('.s-toast') || {}).innerText || null)
   out.after = await p.evaluate(() => ({
     buttons: [...document.querySelectorAll('button')].map((n) => n.innerText.trim()).filter((t) => /scenario/i.test(t)),
     notice: (document.querySelector('.s-toast') || {}).innerText || null,
+  }))
+  await clickText(/^Discard simulation$/, 'discard')
+  await wait(1500)
+  await clickText(/^Scenarios$/, 'open scenarios')
+  await wait(12000)
+  out.afterDiscard = await p.evaluate(() => ({
+    rows: [...document.querySelectorAll('.proj-item')].map((n) => n.innerText.replace(/\s+/g, ' ').slice(0, 80)),
+    labels: [...document.querySelectorAll('.s-sec-label')].map((n) => n.innerText),
   }))
   await p.screenshot({ path: '/tmp/save-live.png' })
 } catch (error) {

@@ -7,7 +7,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const profile = '/tmp/br-profile-' + Date.now()
 
 const b = await puppeteer.launch({
-  headless: false,
+  headless: process.env.HEADFUL === '1' ? false : true,
   executablePath: '/usr/bin/google-chrome',
   userDataDir: profile,
   defaultViewport: { width: 1440, height: 900 },

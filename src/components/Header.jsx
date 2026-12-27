@@ -162,7 +162,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
                 Export the brief
               </button>
             ) : null}
-            {showAddons && onSimulateSection ? (
+            {hasRun && onSimulateSection ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onSimulateSection)}>
                 Simulate a change
               </button>

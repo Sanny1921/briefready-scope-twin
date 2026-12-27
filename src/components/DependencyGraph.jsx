@@ -118,6 +118,15 @@ function roundedPolyline(points, radius) {
 // Adjacent columns: run through a lane of this link's own inside the gap.
 // Longer spans: arch above the cards on a lane of their own.
 function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data }) {
+  // A link that skips a column curves straight from one card to the other:
+  // no lane along an edge of the canvas, no right angles.
+  if (data && data.curve) {
+    const dx = Math.max(70, Math.abs(targetX - sourceX) * 0.45)
+    const d = `M ${sourceX},${sourceY} C ${sourceX + dx},${sourceY} ${targetX - dx},${targetY} ${targetX},${targetY}`
+    return (
+      <path className="react-flow__edge-path" d={d} fill="none" style={style} markerEnd={markerEnd} />
+    )
+  }
   const lane = data && data.lane !== undefined ? data.lane : null
   const channelX = data && data.channelX !== undefined ? data.channelX : (sourceX + targetX) / 2
   const stubX = data && data.stubX !== undefined ? data.stubX : sourceX + STUB
@@ -153,6 +162,13 @@ function RoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data
 // Links that skip a row take a lane at the side of the column instead.
 function VRoutedEdge({ sourceX, sourceY, targetX, targetY, style, markerEnd, data }) {
   const info = data || {}
+  if (info.curve) {
+    const dy = Math.max(50, Math.abs(targetY - sourceY) * 0.45)
+    const d = `M ${sourceX},${sourceY} C ${sourceX},${sourceY + dy} ${targetX},${targetY - dy} ${targetX},${targetY}`
+    return (
+      <path className="react-flow__edge-path" d={d} fill="none" style={style} markerEnd={markerEnd} />
+    )
+  }
   const midY = info.laneY !== undefined ? info.laneY : (sourceY + targetY) / 2
   const points =
     info.laneX !== undefined
@@ -361,22 +377,20 @@ export default function DependencyGraph({
   // Phone: open at full readable zoom at the top of the flow, never shrunk to
   // fit. Desktop: fit the whole picture, and refit when the graph changes.
   const startViewport = useMemo(
-    () => ({ x: vertical ? 12 : 14, y: 12, zoom: compact ? (vertical ? 1 : 0.8) : 1 }),
-    [compact, vertical],
+    () => ({ x: 16, y: 14, zoom: 1 }),
+    [],
   )
 
-  // A fitted graph on a wide, short canvas is shrunk past reading size. When
-  // the fit would fall below this zoom the canvas opens at this zoom instead
-  // and the rest is a pan away, with the left edge of the flow kept whole.
+  // A fitted graph on a wide, short canvas is shrunk past reading size. The
+  // view rule is one line: zoom as far out as the fit allows, but never past
+  // this, and centre the picture on both axes whatever it lands on.
   const READABLE = 0.62
 
-  // One view rule for every entry point: the fit when it is readable, a pan
-  // view anchored on the first column when it is not.
   const applyViewRef = useRef(null)
   applyViewRef.current = (instance) => {
     if (!instance) return
     const pad = bare ? 0.06 : 0.1
-    if (compact) {
+    if (vertical) {
       instance.setViewport(startViewport)
       return
     }
@@ -392,14 +406,11 @@ export default function DependencyGraph({
     const minY = Math.min(...positions.map((p) => p.y))
     const maxY = Math.max(...positions.map((p) => p.y)) + NODE_HEIGHT
     const fit = Math.min((w * (1 - 2 * pad)) / (maxX - minX), (h * (1 - 2 * pad)) / (maxY - minY))
-    if (fit >= READABLE) {
-      instance.fitView({ padding: pad, minZoom: READABLE })
-      return
-    }
+    const zoom = Math.min(fit, READABLE)
     instance.setViewport({
-      x: 20 - minX * READABLE,
-      y: Math.max(20, (h - (maxY - minY) * READABLE) / 2 - minY * READABLE),
-      zoom: READABLE,
+      x: (w - (maxX - minX) * zoom) / 2 - minX * zoom,
+      y: (h - (maxY - minY) * zoom) / 2 - minY * zoom,
+      zoom,
     })
   }
 
@@ -437,7 +448,7 @@ export default function DependencyGraph({
   const added = useMemo(() => new Set(newIds), [newIds])
 
   // One column on a phone, as wide as the canvas allows.
-  const nodeW = vertical ? Math.max(240, Math.min(420, Math.round((box.w || 340) - 32))) : NODE_WIDTH
+  const nodeW = vertical ? Math.max(232, Math.min(420, Math.round((box.w || 340) - 40))) : NODE_WIDTH
 
   // The layout is computed from the graph, never stored: Auto layout re-runs
   // this and fits the result, which is what the button promises.
@@ -465,9 +476,12 @@ export default function DependencyGraph({
     const left = x + pos.x * zoom
     const top = y + pos.y * zoom
     const pad = 24
+    // The requirements drawer covers the left of the canvas, so the visible
+    // area starts where it ends while it is open.
+    const insetLeft = !vertical && drawerOpen ? 344 : pad
     let dx = 0
     let dy = 0
-    if (left < pad) dx = pad - left
+    if (left < insetLeft) dx = insetLeft - left
     else if (left + cardW > box.w - pad) dx = box.w - pad - (left + cardW)
     if (top < pad) dy = pad - top
     else if (top + cardH > box.h - pad) dy = box.h - pad - (top + cardH)
@@ -476,7 +490,7 @@ export default function DependencyGraph({
 
   useEffect(() => {
     if (selected && revealRef.current) revealRef.current(selected)
-  }, [selected, layoutInfo, box])
+  }, [selected, layoutInfo, box, drawerOpen])
 
   // The fit for a new graph lands a few hundred milliseconds after the change,
   // so the reveal waits for it instead of being overwritten by it.
@@ -604,20 +618,14 @@ export default function DependencyGraph({
       })
     })
 
-    // Long links run under the cards on lanes of their own: one bus below the
-    // graph instead of a frame around it.
-    longEdges
-      .sort((a, b) => (a.toCol !== b.toCol ? a.toCol - b.toCol : rowY(a.edge.from) - rowY(b.edge.from)))
-      .forEach((item, index) => {
-        const rank = index
-        result.set(item.key, {
-          sourceHandle: item.sourceHandle,
-          targetHandle: item.targetHandle,
-          lane: layoutInfo.blockHeight + 22 + rank * LANE_STEP,
-          stubX: columnX(item.fromCol) + columnW(item.fromCol) + STUB + rank * 8,
-          channelX: columnX(item.toCol) - 32 - rank * 8,
-        })
+    // Long links curve from card to card, over whatever sits between them.
+    longEdges.forEach((item) => {
+      result.set(item.key, {
+        sourceHandle: item.sourceHandle,
+        targetHandle: item.targetHandle,
+        curve: true,
       })
+    })
 
     return { map: result, longCount: longEdges.length }
   }, [orderedEdges, layoutInfo, vertical])
@@ -669,18 +677,13 @@ export default function DependencyGraph({
       })
     })
 
-    longEdges
-      .sort((a, b) => (a.toRow !== b.toRow ? a.toRow - b.toRow : yOf(a.edge.from) - yOf(b.edge.from)))
-      .forEach((item, index) => {
-        const right = index % 2 === 0
-        const rank = Math.floor(index / 2)
-        result.set(item.key, {
-          sourceHandle: item.sourceHandle,
-          targetHandle: item.targetHandle,
-          laneX: right ? layoutInfo.width + 26 + rank * V_LANE_STEP : -26 - rank * V_LANE_STEP,
-          stubY: (rowBottom.get(item.fromRow) || 0) + V_STUB + rank * 6,
-        })
+    longEdges.forEach((item) => {
+      result.set(item.key, {
+        sourceHandle: item.sourceHandle,
+        targetHandle: item.targetHandle,
+        curve: true,
       })
+    })
 
     return { map: result, longCount: longEdges.length }
   }, [orderedEdges, layoutInfo, vertical])
@@ -700,7 +703,7 @@ export default function DependencyGraph({
         const route = activeRouting.map.get(`${edge.from}->${edge.to}`) || {}
         // Links that skip a column are drawn quietly until you select a node:
         // the default view reads as a flow, selection reveals the long links.
-        const isLong = route.lane !== undefined || route.laneX !== undefined
+        const isLong = route.curve === true
         return {
           id: `${edge.from}-${edge.to}`,
           source: edge.to,

@@ -57,6 +57,73 @@ def _effort_share(analysis: Dict[str, Any], req: Dict[str, Any]) -> float:
     return own / total
 
 
+def _hours(req: Dict[str, Any]) -> str:
+    effort = req.get("effort") or {}
+    low, high = effort.get("low"), effort.get("high")
+    if low and high:
+        return "%s-%s h" % (low, high)
+    return "%s h" % (high or low or "?")
+
+
+def _heaviest(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The work item this requirement actually spends its hours on."""
+    items = [item for item in (req.get("work_items") or []) if item.get("hours")]
+    if not items:
+        return None
+    return max(items, key=lambda item: int(item.get("hours") or 0))
+
+
+def _spend(req: Dict[str, Any], others: Optional[List[Dict[str, Any]]] = None) -> str:
+    """Where the hours go, in the requirement's own words.
+
+    Work items are shared across requirements, so a line can carry hours that
+    another line also uses. Saying so keeps two findings on two different
+    requirements from reading as the same sentence with the name swapped.
+    """
+    heavy = _heaviest(req)
+    if not heavy:
+        return "no work breakdown behind it"
+    label = str(heavy.get("label") or heavy.get("key") or "the main piece")
+    key = heavy.get("key")
+    shared = 0
+    if others:
+        shared = sum(1 for other in others
+                     if other.get("id") != req.get("id")
+                     and key in {item.get("key") for item in (other.get("work_items") or [])})
+    if not shared:
+        return "%s (%s h)" % (label[0].lower() + label[1:], heavy.get("hours"))
+    own = sum(int(item.get("hours") or 0) for item in (req.get("work_items") or [])
+              if not any(item.get("key") in {other_item.get("key") for other_item in (other.get("work_items") or [])}
+                         for other in (others or []) if other.get("id") != req.get("id")))
+    tail = ("%s h of it is %s's own" % (own, req.get("title")) if own
+            else "%s adds no hours of its own beyond that block" % req.get("title"))
+    return "%s (%s h, shared with %d other requirement%s; %s)" % (
+        label[0].lower() + label[1:], heavy.get("hours"), shared, "" if shared == 1 else "s", tail)
+
+
+# What a missing requirement would mean for the client, by what it is.
+CLIENT_ASK = {
+    "Authentication": "Ask whether customers want accounts at all, or whether guest checkout would do instead of %s.",
+    "Payments": "Ask whether they take money online at all before pricing %s.",
+    "Content & Pages": "Ask what %s has to say, or leave it out of the first quote.",
+    "Search": "Ask whether customers have said they cannot find things, or drop %s.",
+    "Notifications": "Ask whether anyone has asked to be emailed or texted by %s.",
+    "Admin & Back Office": "Ask who would sit in %s and how often.",
+    "Reporting & Analytics": "Ask which decision %s would change.",
+    "Shopping Cart": "Ask whether people buy one thing at a time or a basketful in %s.",
+}
+
+INVESTOR_ASK = {
+    "Authentication": "Ask what %s buys: repeat orders, or only a login screen to maintain.",
+    "Payments": "Ask what share of orders would be paid through %s before paying to build it.",
+    "Content & Pages": "Ask whether %s brings visitors in or only fills space.",
+    "Search": "Ask how often customers fail to find something today, and what %s would change.",
+    "Notifications": "Ask what %s earns back per message it sends.",
+    "Admin & Back Office": "Ask how many hours a week %s saves the person using it.",
+    "Reporting & Analytics": "Ask which decision changes once %s exists.",
+}
+
+
 def client_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Challenges requirements and business expectations."""
     out = []
@@ -65,20 +132,27 @@ def client_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
         if status == "missing":
             out.append(_finding(
                 "client", req, "high",
-                "The brief never asked for this. It is scope we would be proposing on the client's behalf.",
-                "Confirm the client wants it before it is planned or priced.",
+                "The brief never asks for %s. At %s it is work we would be putting in front of the "
+                "client unasked, and most of it sits in %s." % (
+                    req.get("title"), _hours(req), _spend(req, _requirements(analysis))),
+                (CLIENT_ASK.get(req.get("category"),
+                                "Confirm the client wants %s before it is planned or priced.") % req.get("title")),
             ))
         elif status == "unclear":
+            evidence = (req.get("evidence") or "").strip().strip('"')
+            said = ('The brief says "%s", but not what %s has to do' % (evidence, req.get("title"))
+                    if evidence else "The brief names %s without saying what it has to do" % req.get("title"))
             out.append(_finding(
                 "client", req, "medium",
-                "The brief mentions this without saying what it has to do, so nobody has agreed what 'done' means.",
-                "Ask the client the question on this requirement before quoting.",
+                "%s, so nobody has agreed what done means. It is %s of work." % (said, _hours(req)),
+                "Ask what %s must do before it is quoted." % req.get("title"),
             ))
         elif req.get("proposed"):
             out.append(_finding(
                 "client", req, "medium",
-                "This came from us, not from the brief.",
-                "Put it to the client as a proposal, not as part of the plan.",
+                "%s came from us, not from the brief, and it adds %s to the plan." % (
+                    req.get("title"), _hours(req)),
+                "Put %s to the client as a proposal, not as part of the plan." % req.get("title"),
             ))
     return out
 
@@ -138,14 +212,14 @@ def user_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
         if question:
             out.append(_finding(
                 "user", req, "medium",
-                "A person using this would hit an unanswered question: %s" % question,
-                "Answer it in the plan, or the screen will be built on a guess.",
+                "Someone using %s hits an unanswered question: %s" % (req.get("title"), question),
+                "Answer that before %s is built, or the screen will be built on a guess." % req.get("title"),
             ))
         if req.get("category") in {"Content & Pages", "Search", "Product Catalog"} and req.get("status") == "missing":
             out.append(_finding(
                 "user", req, "low",
-                "This changes what a visitor sees, and nothing in the brief says what it should show.",
-                "Write the empty state and the first screen before building.",
+                "%s is the first thing a visitor meets, and the brief never says what it should show." % req.get("title"),
+                "Write what %s shows before it is built, including the empty case." % req.get("title"),
             ))
     return out
 
@@ -158,25 +232,25 @@ def security_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
         if req.get("category") == "Authentication":
             out.append(_finding(
                 "security", req, "high",
-                "Sign-in is where a build leaks: session handling, password storage and reset flows all live here.",
-                "State how sessions are kept and how a reset link is limited, in writing.",
+                "%s is where a build leaks: session handling, password storage and reset flows all live here." % req.get("title"),
+                "State how %s keeps a session and how a reset link is limited, in writing." % req.get("title"),
             ))
         elif req.get("category") == "Payments":
             out.append(_finding(
                 "security", req, "high",
-                "Payment handling decides who holds card data and who is liable when it fails.",
-                "Use a hosted provider and never store card numbers.",
+                "%s decides who holds card data and who is liable when it fails." % req.get("title"),
+                "Use a hosted provider for %s and never store card numbers." % req.get("title"),
             ))
         elif req.get("category") == "Data & Privacy":
             out.append(_finding(
                 "security", req, "medium",
-                "Personal data is collected here, and the brief does not say for how long or who can see it.",
+                "%s collects personal data, and the brief does not say for how long or who can see it." % req.get("title"),
                 "Agree a retention rule and who can read it.",
             ))
         elif req.get("category") == "Admin & Back Office":
             out.append(_finding(
                 "security", req, "medium",
-                "Admin screens are the highest-value target in any build.",
+                "%s is the highest-value target in the build: one session there reaches every order." % req.get("title"),
                 "Require a role check on every admin action, not just on the page.",
             ))
         if assumptions and "assum" in assumptions.lower():
@@ -197,18 +271,17 @@ def investor_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
         if share >= 0.2:
             out.append(_finding(
                 "investor", req, "high",
-                "This one requirement carries %d%% of the high-end effort (%s-%s h)." % (
-                    round(share * 100),
-                    (req.get("effort") or {}).get("low"),
-                    (req.get("effort") or {}).get("high"),
-                ),
-                "Ask what revenue or retention it buys before paying for it.",
+                "%s carries %d%% of the high-end effort (%s), and most of that is %s." % (
+                    req.get("title"), round(share * 100), _hours(req), _spend(req, _requirements(analysis))),
+                (INVESTOR_ASK.get(req.get("category"),
+                                  "Ask what %s buys before paying for it.") % req.get("title")),
             ))
         if req.get("status") == "missing" and req.get("category") in COMMERCIAL_CATEGORIES:
             out.append(_finding(
                 "investor", req, "medium",
-                "Commercial scope the client never asked for is spend they have not agreed to.",
-                "Leave it out of the first quote.",
+                "%s is commercial scope the client never asked for, at %s." % (
+                    req.get("title"), _hours(req)),
+                "Leave %s out of the first quote and price it separately if they ask." % req.get("title"),
             ))
     high = effort.get("high")
     if high:

@@ -379,7 +379,7 @@
         "tags": [
           "export"
         ],
-        "summary": "Build the client-ready brief, share it as a link, or read a shared one. The document carries the scope, acceptance criteria, questions, risks, effort range and a diff against the brief.",
+        "summary": "Build the client-ready brief, share it as a link, read a shared one, or download it as a PDF or a real .docx. The document carries the scope, acceptance criteria, questions, risks, effort range and a diff against the brief. action=download returns {filename, mime, base64, bytes}: the file itself, base64-encoded.",
         "operationId": "export",
         "requestBody": {
           "required": true,
@@ -393,7 +393,8 @@
                     "enum": [
                       "build",
                       "share",
-                      "get"
+                      "get",
+                      "download"
                     ]
                   },
                   "analysis": {
@@ -416,6 +417,18 @@
                   },
                   "share_id": {
                     "type": "string"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "docx"
+                    ],
+                    "description": "With action=download: the file to return."
+                  },
+                  "prepared_at": {
+                    "type": "string",
+                    "description": "The reader's date for the document, e.g. \"28 December 2026\". The server uses its own UTC date when it is missing."
                   }
                 }
               },

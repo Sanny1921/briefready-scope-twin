@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import BriefDocument from './BriefDocument.jsx'
-import { loadSharedBrief } from '../lib/exportbrief.js'
+import { downloadBriefFile, loadSharedBrief } from '../lib/exportbrief.js'
 
 /*
   The page behind a share link. A client opens it and reads the same document the
@@ -11,6 +11,7 @@ export default function SharedBrief({ shareId }) {
   const [doc, setDoc] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -34,8 +35,20 @@ export default function SharedBrief({ shareId }) {
       <div className="bd-page-top">
         <span className="bd-page-brand">BriefReady</span>
         <span className="s-spacer" />
-        <button type="button" className="s-btn s-btn-ghost" onClick={() => window.print()} disabled={!doc}>
-          Save as PDF
+        <button
+          type="button"
+          className="s-btn s-btn-ghost"
+          disabled={!doc || busy}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await downloadBriefFile({ format: 'pdf', document: doc })
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          {busy ? 'Preparing…' : 'Save as PDF'}
         </button>
       </div>
       {loading ? <div className="s-empty">Opening the brief…</div> : null}

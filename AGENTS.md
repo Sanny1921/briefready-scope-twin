@@ -161,6 +161,29 @@ the interface.
 - English interface. One typeface, settled; do not change it.
 - No invented metrics, testimonials or logos.
 
+## The exported document
+
+- One document, four ways out. `api/briefdoc.py` `build()` produces the document
+  (title, scope groups, questions, risks, diff, effort); everything else renders
+  that same object, so the screen, the files and the shared page cannot drift.
+- `api/render.py` typesets it twice, standard library only: `pdf_bytes()` builds
+  a PDF by hand (A4, margins, running footer with page number and baseline
+  fingerprint, no orphaned headings), `docx_bytes()` writes a real OOXML zip with
+  named paragraph styles and a footer whose PAGE/NUMPAGES fields Word updates.
+  Never ship HTML renamed to `.doc`, and never print the screen to make the PDF:
+  the print stylesheet cannot number pages or repeat a footer.
+- `POST /api/export` with `action: "download"` and `format: "pdf" | "docx"`
+  returns `{filename, mime, base64, bytes}`. The browser decodes the base64 into
+  a Blob and saves it (`downloadBriefFile` in `src/lib/exportbrief.js`).
+- Markdown comes from `to_markdown()` on the same document: title block, one
+  metadata line, one section per group, one block per requirement.
+- The date on the document is the reader's date: the client sends `prepared_at`
+  in its own timezone, and the server uses it instead of its UTC date.
+- The brief document's markup (`bd-*` classes in `BriefDocument.jsx`) is styled
+  in `src/index.css`, shared by the export sheet and the page behind a share
+  link. A share link is `/s/<id>`, routed in `src/main.jsx` to `SharedBrief` so
+  the recipient opens the brief itself and not the app.
+
 ## The simulate section and the cost line
 
 - The change field opens empty. Its placeholder is "Describe one new requirement

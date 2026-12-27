@@ -3,8 +3,8 @@ import BriefDocument from './BriefDocument.jsx'
 import Failure from './Failure.jsx'
 import {
   buildBriefDocument,
+  downloadBriefFile,
   downloadText,
-  downloadWord,
   fileStem,
   shareBriefDocument,
 } from '../lib/exportbrief.js'
@@ -46,28 +46,30 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     }
   }, [analysis, project, baseline, changeText])
 
-  // The print stylesheet hides everything except the document itself, so the
-  // browser's own "save as PDF" produces one clean page set.
-  const savePdf = () => {
-    document.body.classList.add('printing-brief')
-    const clean = () => {
-      document.body.classList.remove('printing-brief')
-      window.removeEventListener('afterprint', clean)
+  // PDF and Word are typeset on the server from the same document the sheet
+  // shows: real pages with margins and a running footer, and a real .docx with
+  // named styles, rather than the browser's print of a screen layout.
+  const saveFile = async (format) => {
+    if (!doc) return
+    setBusy(true)
+    setError(null)
+    try {
+      await downloadBriefFile({ format, document: doc })
+    } catch (problem) {
+      setError(problem.message || 'The file could not be prepared.')
+    } finally {
+      setBusy(false)
     }
-    window.addEventListener('afterprint', clean)
-    window.print()
-    setTimeout(clean, 4000)
   }
+
+  const savePdf = () => saveFile('pdf')
 
   const saveMarkdown = () => {
     if (!doc) return
     downloadText(`${fileStem(doc.title)}.md`, doc.markdown)
   }
 
-  const saveWord = () => {
-    if (!article.current) return
-    downloadWord(`${fileStem(doc.title)}.doc`, article.current.innerHTML)
-  }
+  const saveWord = () => saveFile('docx')
 
   const createShare = async () => {
     setBusy(true)
@@ -101,10 +103,10 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
       </p>
 
       <div className="s-bar-field" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-        <button type="button" className="s-btn s-btn-primary" onClick={savePdf} disabled={!doc}>
-          Save as PDF
+        <button type="button" className="s-btn s-btn-primary" onClick={savePdf} disabled={!doc || busy}>
+          {busy ? 'Preparing…' : 'Save as PDF'}
         </button>
-        <button type="button" className="s-btn s-btn-ghost" onClick={saveWord} disabled={!doc}>
+        <button type="button" className="s-btn s-btn-ghost" onClick={saveWord} disabled={!doc || busy}>
           Word
         </button>
         <button type="button" className="s-btn s-btn-ghost" onClick={saveMarkdown} disabled={!doc}>

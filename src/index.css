@@ -2844,3 +2844,233 @@ table.grid td:first-child {
     display: flex;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The brief document: the export sheet's preview and the page a client opens
+   from a shared link. Same hierarchy as the PDF the server typesets, so what
+   the client reads on screen matches the file they were sent.
+   --------------------------------------------------------------------------- */
+
+.bd-doc {
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.62;
+  max-width: 720px;
+}
+
+.bd-head {
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--accent, #f47716);
+  margin-bottom: 18px;
+}
+
+.bd-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent, #f47716);
+  margin-bottom: 6px;
+}
+
+.bd-h1 {
+  font-size: 24px;
+  line-height: 1.22;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+
+.bd-meta {
+  font-size: 11px;
+  color: var(--text-4);
+  margin-bottom: 14px;
+}
+
+.bd-headline {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 10px;
+}
+
+.bd-intro {
+  font-size: 12.5px;
+  color: var(--text-2);
+  margin: 0 0 12px;
+}
+
+.bd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bd-chip {
+  font-size: 10.5px;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.bd-group {
+  margin: 0 0 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.bd-h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin: 0 0 12px;
+}
+
+.bd-count {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-4);
+}
+
+.bd-req {
+  margin: 0 0 18px;
+  break-inside: avoid;
+}
+
+.bd-req-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.bd-h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+
+.bd-req-id,
+.bd-effort {
+  font-size: 10.5px;
+  color: var(--text-4);
+  white-space: nowrap;
+}
+
+.s-spacer {
+  flex: 1;
+}
+
+.bd-why {
+  margin: 2px 0 8px;
+}
+
+.bd-quote {
+  margin: 0 0 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--accent, #f47716);
+  font-style: italic;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.bd-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-4);
+  margin: 0 0 4px;
+}
+
+.bd-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.bd-list li::marker {
+  color: var(--accent, #f47716);
+}
+
+.bd-list li {
+  margin: 0 0 3px;
+  font-size: 12.5px;
+}
+
+.bd-note {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin: 0 0 4px;
+}
+
+.bd-questions {
+  margin: 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.bd-questions li::marker {
+  color: var(--text-4);
+  font-size: 11.5px;
+}
+
+.bd-questions li {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+
+.bd-q-ref {
+  font-size: 10.5px;
+  color: var(--text-4);
+  margin-left: 6px;
+}
+
+/* The page behind a share link: the document alone, with air around it. */
+.bd-page {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 28px 20px 64px;
+}
+
+.bd-page-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 760px;
+  margin: 0 auto 18px;
+}
+
+.bd-page-brand {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.bd-page .bd-doc {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 36px 40px 40px;
+  box-shadow: 0 1px 2px rgba(25, 43, 69, 0.04);
+}
+
+@media (max-width: 640px) {
+  .bd-page .bd-doc {
+    padding: 22px 18px 26px;
+  }
+}

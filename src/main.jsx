@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
+import SharedBrief from './components/SharedBrief.jsx'
 import './fonts.css'
 import './index.css'
 import './shell.css'
@@ -42,10 +43,13 @@ whenStylesReady(() => {
   // Tells the boot screen in index.html that the app really took over, so it
   // can say so if it never does.
   document.documentElement.dataset.appReady = '1'
+  // A shared link (/s/<id>) opens the brief itself, not the app: the client who
+  // receives it has no brief to paste and no graph to read.
+  const shared = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/)
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <ErrorBoundary>
-        <App />
+        {shared ? <SharedBrief shareId={shared[1]} /> : <App />}
       </ErrorBoundary>
     </React.StrictMode>,
   )

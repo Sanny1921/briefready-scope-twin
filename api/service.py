@@ -1,8 +1,10 @@
 """BriefReady service layer: orchestrates extraction, simulation and apply."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
+import re
 import sys
 import time
 from typing import Any, Dict, List, Optional
@@ -12,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import advise
 import briefdoc
 import engine  # noqa: E402
+import render  # noqa: E402
 import personas_engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
@@ -414,6 +417,12 @@ def build_export(body: Dict[str, Any]) -> Dict[str, Any]:
         change_text=str(body.get("change_text") or ""),
         prepared_for=str(body.get("prepared_for") or ""),
     )
+    # The date on the document is the reader's date, not the server's UTC one:
+    # a brief prepared at 00:30 in India must not be dated yesterday.
+    prepared_at = str(body.get("prepared_at") or "").strip()
+    if re.match(r"^\d{1,2} [A-Z][a-z]+ \d{4}$", prepared_at):
+        document["prepared_at"] = prepared_at
+        document["markdown"] = briefdoc.to_markdown(document)
     return {"document": document, "store": store.describe()}
 
 
@@ -438,6 +447,31 @@ def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
     if not found:
         raise ValueError("That shared brief no longer exists.")
     return found
+
+
+def render_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    """The same document as a typeset PDF or a real Word file.
+
+    The client sends either a built document (the share page has one) or the
+    analysis it would build one from, so both entry points produce the same
+    file. Bytes travel base64-encoded inside the JSON reply.
+    """
+    fmt = str(body.get("format") or "pdf").lower()
+    if fmt not in ("pdf", "docx"):
+        raise ValueError("That format is not available for download.")
+    document = body.get("document")
+    if not isinstance(document, dict) or not document.get("scope"):
+        document = build_export(body)["document"]
+
+    payload = render.pdf_bytes(document) if fmt == "pdf" else render.docx_bytes(document)
+    stem = re.sub(r"[^a-z0-9]+", "-", str(document.get("title") or "scope-brief").lower()).strip("-") or "scope-brief"
+    return {
+        "filename": "%s.%s" % (stem[:60], fmt),
+        "mime": "application/pdf" if fmt == "pdf" else
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "base64": base64.b64encode(payload).decode("ascii"),
+        "bytes": len(payload),
+    }
 
 
 def persona_review(body: Dict[str, Any]) -> Dict[str, Any]:

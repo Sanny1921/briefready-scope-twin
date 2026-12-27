@@ -113,6 +113,8 @@ def route(request, action: str) -> None:
                 send_json(request, 200, service.share_export(body))
             elif verb == "get":
                 send_json(request, 200, service.load_export(body))
+            elif verb == "download":
+                send_json(request, 200, service.render_export(body))
             else:
                 send_json(request, 200, service.build_export(body))
             return

@@ -4,6 +4,11 @@
 // holds, so the screen, the download and the shared link are the same object.
 // Nothing here decides scope; it only asks for the document and hands it on.
 
+// The document is dated the day the reader is having, not the server's.
+export function localDate() {
+  return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 async function post(path, body) {
   const response = await fetch(path, {
     method: 'POST',
@@ -23,6 +28,7 @@ export async function buildBriefDocument({ analysis, project, baseline, changeTe
     baseline_requirements: baseline || null,
     change_text: changeText || '',
     prepared_for: preparedFor || '',
+    prepared_at: localDate(),
   })
   return data.document
 }
@@ -35,6 +41,7 @@ export async function shareBriefDocument({ analysis, project, baseline, changeTe
     baseline_requirements: baseline || null,
     change_text: changeText || '',
     prepared_for: preparedFor || '',
+    prepared_at: localDate(),
   })
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return { ...data, url: origin + data.url_path }
@@ -42,6 +49,35 @@ export async function shareBriefDocument({ analysis, project, baseline, changeTe
 
 export async function loadSharedBrief(shareId) {
   const data = await post('/api/export', { action: 'get', share_id: shareId })
+  return data
+}
+
+export async function downloadBriefFile({ format, document: doc, analysis, project, baseline, changeText, preparedFor }) {
+  // The file is typeset on the server: a real PDF, or a real .docx. It arrives
+  // base64-encoded inside the JSON reply and is saved as bytes, never as text.
+  const data = await post('/api/export', {
+    action: 'download',
+    format,
+    document: doc || null,
+    analysis: analysis || null,
+    project: project || null,
+    baseline_requirements: baseline || null,
+    change_text: changeText || '',
+    prepared_for: preparedFor || '',
+    prepared_at: localDate(),
+  })
+  const binary = window.atob(data.base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  const blob = new Blob([bytes], { type: data.mime })
+  const url = URL.createObjectURL(blob)
+  const link = window.document.createElement('a')
+  link.href = url
+  link.download = data.filename
+  window.document.body.appendChild(link)
+  link.click()
+  window.document.body.removeChild(link)
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
   return data
 }
 

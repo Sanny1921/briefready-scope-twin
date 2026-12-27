@@ -473,4 +473,28 @@ def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
         links = row.get("dependency_count") or 0
         row["complexity"] = {"links_per_requirement": round(links / count, 2) if count else 0.0,
                              "links": links, "requirements": count}
-    return {"rows": rows}
+    # One of them has to be named, so the app answers "which should we take"
+    # instead of leaving five columns and no opinion. The rule is stated in the
+    # response so the screen can say why.
+    def rank_key(row):
+        effort = row.get("effort_after") or {}
+        high = effort.get("high")
+        return (
+            high if isinstance(high, (int, float)) else float("inf"),
+            row.get("risks") or 0,
+            row.get("open_decisions") or 0,
+        )
+
+    ordered = sorted(rows, key=rank_key)
+    best = ordered[0] if ordered else None
+    recommended = None
+    if best is not None:
+        effort = best.get("effort_after") or {}
+        recommended = {
+            "id": best.get("id"),
+            "name": best.get("name"),
+            "reason": "lowest high-end effort (%s-%s h), then the fewest new risks (%s) and open decisions (%s)"
+                      % (effort.get("low"), effort.get("high"), best.get("risks") or 0, best.get("open_decisions") or 0),
+            "basis": "judgement from the numbers shown, not a computed optimum",
+        }
+    return {"rows": rows, "recommended": recommended}

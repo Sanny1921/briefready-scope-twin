@@ -21,6 +21,7 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
   const [name, setName] = useState('')
   const [chosen, setChosen] = useState([])
   const [comparison, setComparison] = useState(null)
+  const [recommendation, setRecommendation] = useState(null)
   const [busy, setBusy] = useState(false)
 
   const refresh = async () => {
@@ -75,11 +76,12 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
     setBusy(true)
     const result = await cloudCompare(chosen, rate)
     setBusy(false)
-    if (!result.length) {
+    if (!result.rows.length) {
       setError('Those scenarios could not be compared.')
       return
     }
-    setComparison(result)
+    setRecommendation(result.recommended)
+    setComparison(result.rows)
   }
 
   const promote = async (id) => {
@@ -207,6 +209,12 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
           {totals ? (
             <div className="s-sec">
               <div className="s-sec-label">Side by side</div>
+              {recommendation ? (
+                <p className="s-note" style={{ marginBottom: 8 }}>
+                  Most practical of these: <strong>{recommendation.name}</strong> - {recommendation.reason}. That is a
+                  judgement from the numbers below, not a computed optimum.
+                </p>
+              ) : null}
               <table className="compare-table">
                 <thead>
                   <tr>

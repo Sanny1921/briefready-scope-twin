@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import Failure from './Failure.jsx'
 
 /*
-  Five reviewers read the same plan (block 59-64).
+  Four reviewers read the same plan (block 59-64).
 
   Each one answers from its own interest - the client paying for it, the
-  developer who has to build it, the person using it, whoever guards the data,
-  and the investor watching what it costs to keep. Nothing here is a mood: every
-  finding names the requirement it is about, how much it matters, what that
-  reviewer wants, and, where two reviewers disagree, the other one answers.
+  developer who has to build it, the person using it, and whoever guards the
+  data. Nothing here is a mood: every finding names the requirement it is
+  about, how much it matters, what that reviewer wants, and, where two
+  reviewers disagree, the other one answers.
 */
 
 const PERSONA_COPY = {
@@ -16,7 +16,6 @@ const PERSONA_COPY = {
   developer: 'Has to build and keep it working',
   user: 'Uses the finished thing',
   security: 'Guards the data and the accounts',
-  investor: 'Watches cost and what it returns',
 }
 
 const SEVERITY_COLOR = {
@@ -38,6 +37,34 @@ export default function Personas({ analysis }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [who, setWho] = useState(null)
+  const [resolved, setResolved] = useState({})
+
+  // Resolved is a working state, not a fact about the brief: it is kept on this
+  // device per project, so closing the sheet does not lose the work of reading
+  // through the findings.
+  const storeKey = 'briefready:persona-resolved:' + ((analysis && analysis.fingerprint) || 'project')
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storeKey)
+      if (raw) setResolved(JSON.parse(raw) || {})
+    } catch (problem) {
+      setResolved({})
+    }
+  }, [storeKey])
+
+  const markResolved = (id, next) => {
+    setResolved((current) => {
+      const updated = { ...current }
+      if (next) updated[id] = true
+      else delete updated[id]
+      try {
+        window.localStorage.setItem(storeKey, JSON.stringify(updated))
+      } catch (problem) {
+        // A full or blocked store must not stop the sheet working.
+      }
+      return updated
+    })
+  }
 
   const load = async () => {
     setLoading(true)
@@ -64,6 +91,11 @@ export default function Personas({ analysis }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const openCount = useMemo(() => {
+    const all = data?.findings || []
+    return all.filter((finding) => !resolved[finding.id]).length
+  }, [data, resolved])
+
   const answers = useMemo(() => {
     const map = {}
     for (const turn of data?.debate || []) map[turn.answers_finding_id] = turn
@@ -81,6 +113,40 @@ export default function Personas({ analysis }) {
     <div className="per">
       <div className="per-headline">{data.consolidated?.headline}</div>
       <div className="per-verdict">{data.consolidated?.verdict}</div>
+
+      <div className="per-open">
+        <strong>{openCount}</strong> of {data.findings.length} findings still open
+        {openCount < data.findings.length ? ' · ' + (data.findings.length - openCount) + ' resolved' : ''}
+      </div>
+
+      <div className="per-summary">
+        <div className="s-sec-label">What to take back to the client</div>
+        {(data.consolidated?.summary || []).map((block) => (
+          <div className="per-sum-card" key={block.persona}>
+            <div className="per-sum-head">
+              <span className="per-sum-name">{block.label}</span>
+              <span className="per-sum-reason">{block.reason}</span>
+            </div>
+            {block.lines.map((line) => (
+              <div className="per-sum-line" key={line.kind}>
+                <span className="per-sum-kind">{line.kind}</span>
+                {line.items.length ? (
+                  <ul className="per-sum-items">
+                    {line.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="per-sum-empty">Nothing here.</span>
+                )}
+              </div>
+            ))}
+            <div className="per-sum-opinion">{block.opinion}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="s-sec-label" style={{ marginTop: 16 }}>The findings in full</div>
 
       <div className="per-tabs">
         {(data.personas || []).map((entry) => (
@@ -106,7 +172,7 @@ export default function Personas({ analysis }) {
             persona.findings.map((finding) => {
               const answer = answers[finding.id]
               return (
-                <div className="per-card" key={finding.id}>
+                <div className="per-card" key={finding.id} data-resolved={resolved[finding.id] ? 'true' : 'false'}>
                   <div className="per-card-top">
                     <span className="per-req">
                       {finding.requirement_id} {finding.requirement_title}
@@ -115,6 +181,14 @@ export default function Personas({ analysis }) {
                   </div>
                   <div className="per-claim">{finding.claim}</div>
                   <div className="per-wants">Wants: {finding.wants}</div>
+                  <button
+                    type="button"
+                    className="per-resolve"
+                    data-resolved={resolved[finding.id] ? 'true' : 'false'}
+                    onClick={() => markResolved(finding.id, !resolved[finding.id])}
+                  >
+                    {resolved[finding.id] ? 'Resolved - reopen' : 'Mark resolved'}
+                  </button>
                   {answer ? (
                     <div className="per-answer">
                       {answer.responder_label} answers: {answer.response}

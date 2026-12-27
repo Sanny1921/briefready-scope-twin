@@ -64,10 +64,10 @@ export const TOUR_STEPS = [
   },
   {
     id: 'personas',
-    label: 'Five reviewers',
-    title: 'Have five reviewers read the plan',
+    label: 'Four reviewers',
+    title: 'Have four reviewers read the plan',
     points: [
-      'One plan, five readers: the client paying for it, the developer who has to build it, the person using it, whoever guards the data, and the investor watching what it costs to keep.',
+      'One plan, four readers: the client paying for it, the developer who has to build it, the person using it, and whoever guards the data. No investor voice: the owner is paying for this themselves.',
       'Every finding names its requirement, how much it matters and what that reviewer wants. Where two of them disagree, the other one answers, and an answer that is not settled says so.',
       'The questions at the end are the ones to take back to the client before anything is quoted or planned.',
     ],

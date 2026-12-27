@@ -63,11 +63,11 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'personas',
-    title: 'Five reviewers',
+    title: 'Four reviewers',
     stepId: 'personas',
     intro: 'The same plan read by five different interests, then their answers to each other.',
     points: [
-      'The client, the developer, the person using it, whoever guards the data and the investor each raise their own findings on the same requirements.',
+      'The client, the developer, the person using it and whoever guards the data each raise their own findings on the same requirements. There is no investor voice: a shop owner paying for their own site has none.',
       'Every finding names its requirement, how much it matters and what that reviewer wants. Where two of them disagree, the other answers, and an answer left unsettled says the client decides.',
       'The questions at the end are the ones to take back to the client before anything is quoted.',
     ],

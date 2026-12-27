@@ -12,14 +12,23 @@ finding by its id.
 """
 from typing import Any, Dict, List, Optional
 
-PERSONAS = ("client", "developer", "user", "security", "investor")
+PERSONAS = ("client", "developer", "user", "security")
 
 PERSONA_LABEL = {
     "client": "Client",
     "developer": "Developer",
     "user": "User",
     "security": "Security",
-    "investor": "Investor",
+}
+
+# Why each voice is in the room. A shop owner paying for their own site has no
+# investor, so there is no investor lens: the four that remain are the four that
+# exist on every project.
+PERSONA_REASON = {
+    "client": "Pays for it and has to agree what it does",
+    "developer": "Has to build it and keep it working",
+    "user": "Uses the finished thing",
+    "security": "Guards the accounts and the data",
 }
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
@@ -262,48 +271,11 @@ def security_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
-def investor_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Questions business viability and unnecessary expenditure."""
-    out = []
-    effort = analysis.get("effort") or {}
-    for req in _requirements(analysis):
-        share = _effort_share(analysis, req)
-        if share >= 0.2:
-            out.append(_finding(
-                "investor", req, "high",
-                "%s carries %d%% of the high-end effort (%s), and most of that is %s." % (
-                    req.get("title"), round(share * 100), _hours(req), _spend(req, _requirements(analysis))),
-                (INVESTOR_ASK.get(req.get("category"),
-                                  "Ask what %s buys before paying for it.") % req.get("title")),
-            ))
-        if req.get("status") == "missing" and req.get("category") in COMMERCIAL_CATEGORIES:
-            out.append(_finding(
-                "investor", req, "medium",
-                "%s is commercial scope the client never asked for, at %s." % (
-                    req.get("title"), _hours(req)),
-                "Leave %s out of the first quote and price it separately if they ask." % req.get("title"),
-            ))
-    high = effort.get("high")
-    if high:
-        out.append({
-            "id": "investor:total:effort",
-            "persona": "investor",
-            "persona_label": PERSONA_LABEL["investor"],
-            "requirement_id": None,
-            "requirement_title": None,
-            "severity": "medium",
-            "claim": "The whole plan is %s-%s hours at the high end." % (effort.get("low"), high),
-            "wants": "Decide the budget before the scope grows further.",
-        })
-    return out
-
-
 LENSES = {
     "client": client_lens,
     "developer": developer_lens,
     "user": user_lens,
     "security": security_lens,
-    "investor": investor_lens,
 }
 
 
@@ -380,7 +352,7 @@ def _missing(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
             "title": req.get("title"),
             "category": req.get("category"),
             "why": "The brief never mentions it; it was proposed by the tool.",
-            "raised_by": ["client", "investor"],
+            "raised_by": ["client"],
         })
     return out
 
@@ -407,13 +379,67 @@ def _questions(analysis: Dict[str, Any], findings: List[Dict[str, Any]]) -> List
     return out
 
 
+def _summary(findings: List[Dict[str, Any]], missing: List[Dict[str, Any]],
+             questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The page a person reads first: per reviewer, what to do about it."""
+    def items(persona, severity=None, limit=4):
+        picked = [f for f in findings if f["persona"] == persona
+                  and (severity is None or f["severity"] == severity)]
+        picked.sort(key=lambda f: SEVERITY_ORDER.get(f["severity"], 3))
+        return ["%s: %s" % (f.get("requirement_title") or "the plan", f["wants"]) for f in picked[:limit]]
+
+    client_high = items("client", "high")
+    client_rest = items("client", "medium")
+    client_questions = [q["question"] for q in questions if "client" in (q.get("raised_by") or [])][:4]
+    missing_titles = [m["title"] for m in missing][:5]
+
+    if missing_titles:
+        client_opinion = ("The client will ask why they are paying for %d things the brief never mentioned, "
+                          "starting with %s." % (len(missing), missing_titles[0]))
+    elif client_rest or client_questions:
+        client_opinion = "The client is likely to agree the shape and push back on what it costs to be sure."
+    else:
+        client_opinion = "The client is likely to accept this as it stands; nothing here is unasked-for scope."
+
+    developer = items("developer", "high") or items("developer")
+    user_asks = items("user")
+    user_findings = [f for f in findings if f["persona"] == "user"]
+    if user_findings:
+        user_opinion = ("The customer judges this on %s first, and will not read anything else until that works."
+                        % (user_findings[0].get("requirement_title") or "the first screen"))
+    else:
+        user_opinion = "Nothing here is likely to trip a customer up."
+
+    security_items = items("security")
+    return [
+        {"persona": "client", "label": PERSONA_LABEL["client"], "reason": PERSONA_REASON["client"],
+         "lines": [
+             {"kind": "Confirm with the client", "items": client_high},
+             {"kind": "Still unconfirmed", "items": missing_titles},
+             {"kind": "The client's questions", "items": client_questions},
+         ],
+         "opinion": client_opinion},
+        {"persona": "developer", "label": PERSONA_LABEL["developer"], "reason": PERSONA_REASON["developer"],
+         "lines": [{"kind": "Likely problems", "items": developer}],
+         "opinion": ("%d things have to be settled before this is buildable in the order written." % len(developer))
+                    if developer else "Nothing blocks the build as planned."},
+        {"persona": "user", "label": PERSONA_LABEL["user"], "reason": PERSONA_REASON["user"],
+         "lines": [{"kind": "What the user will ask", "items": user_asks}],
+         "opinion": user_opinion},
+        {"persona": "security", "label": PERSONA_LABEL["security"], "reason": PERSONA_REASON["security"],
+         "lines": [{"kind": "Risks", "items": security_items}],
+         "opinion": ("The data questions above have to be answered in writing before accounts or payments go live."
+                     if security_items else "No security finding on this plan.")},
+    ]
+
+
 def _consolidated(findings: List[Dict[str, Any]], conflicts: List[Dict[str, Any]],
                   missing: List[Dict[str, Any]], questions: List[Dict[str, Any]],
                   debate: List[Dict[str, Any]]) -> Dict[str, Any]:
     high = [f for f in findings if f["severity"] == "high"]
     counts = {persona: len([f for f in findings if f["persona"] == persona]) for persona in PERSONAS}
     return {
-        "headline": "%d findings across five reviews: %d high, %d conflicts, %d missing requirements, %d questions." % (
+        "headline": "%d findings across four reviews: %d high, %d conflicts, %d missing requirements, %d questions." % (
             len(findings), len(high), len(conflicts), len(missing), len(questions)),
         "counts": counts,
         "must_fix_before_build": [
@@ -421,6 +447,7 @@ def _consolidated(findings: List[Dict[str, Any]], conflicts: List[Dict[str, Any]
              "persona": f["persona"], "wants": f["wants"]}
             for f in sorted(high, key=lambda f: SEVERITY_ORDER.get(f["severity"], 3))[:8]
         ],
+        "summary": _summary(findings, missing, questions),
         "needs_a_client_decision": [d["answers_finding_id"] for d in debate if d["outcome"] == "unresolved"],
         "verdict": "Do not quote until the high findings and the unresolved debates are answered.",
     }

@@ -86,7 +86,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             data-tour="personas"
             onClick={onPersonas}
           >
-            Five reviewers
+            Four reviewers
           </button>
         ) : null}
 
@@ -161,7 +161,7 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             </button>
             {showPersonas ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
-                Five reviewers
+                Four reviewers
               </button>
             ) : null}
             {showAddons ? (

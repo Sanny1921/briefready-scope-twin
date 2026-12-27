@@ -15,12 +15,13 @@ if (!btn) { console.log(JSON.stringify({ error: 'no button' })); await b.close()
 await p.mouse.move(btn.x, btn.y); await wait(120); await p.mouse.down(); await wait(80); await p.mouse.up()
 await wait(9000)
 const state = await p.evaluate(() => {
+  const openLine = (document.querySelector('.per-open') || {}).innerText || null
   const sheet = document.querySelector('.s-sheet')
   const tabs = [...document.querySelectorAll('.per-tab')].map((t) => t.innerText.replace(/\s+/g, ' '))
   const cards = document.querySelectorAll('.per-card').length
   const head = (document.querySelector('.per-headline') || {}).innerText || null
   const body = document.querySelector('.s-sheet-body')
-  return { open: !!sheet, tabs, cards, head, scrollH: body ? body.scrollHeight : null, clientH: body ? body.clientHeight : null,
+  return { open: !!sheet, tabs, cards, head, openLine, summaryCards: document.querySelectorAll('.per-sum-card').length, resolveButtons: document.querySelectorAll('.per-resolve').length, scrollH: body ? body.scrollHeight : null, clientH: body ? body.clientHeight : null,
     text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 400) }
 })
 const scroll = await p.evaluate(() => {

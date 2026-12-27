@@ -676,7 +676,7 @@ export default function App() {
       ) : null}
 
       {personasOpen && analysis ? (
-        <Sheet title="Five reviewers" onClose={() => setPersonasOpen(false)}>
+        <Sheet title="Four reviewers" onClose={() => setPersonasOpen(false)}>
           <Personas analysis={analysis} />
         </Sheet>
       ) : null}

@@ -69,7 +69,25 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
       return
     }
     setName('')
-    await refresh()
+    // The row is known from what we just sent and the id the store returned, so
+    // show it at once instead of waiting on a list read. The read still happens
+    // behind it to pick up anything else that changed.
+    const impact = sim.impact || {}
+    const snapshot = sim.twin || {}
+    const row = {
+      id: result.scenario_id,
+      name: name.trim(),
+      change_text: sim.impact && sim.impact.requested_requirement ? sim.impact.requested_requirement.title : name.trim(),
+      created_at: result.created_at,
+      promoted_at: null,
+      requirements_after: (snapshot.requirements || []).length,
+      dependency_count: impact.dependency_count || 0,
+      effort_delta: (impact.effort && impact.effort.delta) || {},
+      risks: (impact.risks || []).length,
+    }
+    if (row.id) setRows((current) => [row, ...current.filter((item) => item.id !== row.id)])
+    setLoading(false)
+    refresh().catch(() => {})
   }
 
   const toggle = (id) => {

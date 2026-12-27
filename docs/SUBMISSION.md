@@ -31,7 +31,7 @@ Every line below works on the build this document describes, and each was checke
 - **Export.** One page: acceptance criteria, open questions, risks, effort range, and the diff against the original brief. PDF, Word, Markdown, and a share link.
 - **Advisor.** For any requirement: is it needed (essential, useful, optional, undecided) with reasons, what breaks without it and which requirements depend on it, and curated alternatives with their effort delta, privacy line, trade-off and added risk.
 - **Projects.** Save, open and delete projects held in the store.
-- **Guide.** A first-visit welcome, an eight-step tour tied to the real interface, and a searchable guide behind the Guide button.
+- **Guide.** A first-visit welcome, and a nine-step tour that walks a real first run: it spotlights Use example brief and waits for that tap, then spotlights Analyse brief and waits for that press, then explains the screens the run produced. A searchable guide sits behind the Guide button for anyone who wants the tour again.
 
 ## 3. Architecture and implementation
 

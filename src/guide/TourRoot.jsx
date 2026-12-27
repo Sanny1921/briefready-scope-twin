@@ -23,7 +23,7 @@ export default function TourRoot() {
   const tour = useTour()
   const { status, step, steps, index, waiting, nav, state, panelOpen } = tour
   const running = status === 'tour' && Boolean(step)
-  const targets = running ? (waiting ? WAIT_TARGETS[step.waitOn] : step.targets) : []
+  const targets = running ? (waiting ? step.waitTargets || WAIT_TARGETS[step.waitOn] : step.targets) : []
   const rects = useTargetRects(targets, running)
   const previous = useRef(null)
   const skipped = useRef(-1)
@@ -53,6 +53,19 @@ export default function TourRoot() {
     previous.current = step
     if (step.enter && actions[step.enter]) actions[step.enter](stateRef.current)
   }, [running, waiting, stepId, index])
+
+  // A step that asks the user to do one thing moves on by itself the moment
+  // that thing is done: the tap is the Next button, so there is nothing to
+  // press twice.
+  const wasWaiting = useRef(false)
+  useEffect(() => {
+    if (!running) {
+      wasWaiting.current = false
+      return
+    }
+    if (step && step.autoNext && wasWaiting.current && !waiting) nextRef.current()
+    wasWaiting.current = waiting
+  }, [running, waiting, step, stepId])
 
   // A step whose component never appears is skipped rather than pointed at
   // nothing. One attempt per step, so the run always moves forward.
@@ -104,7 +117,7 @@ export default function TourRoot() {
 
       {running ? (
         <>
-          <Spotlight rects={rects} />
+          <Spotlight rects={rects} cue={waiting} />
           <Tooltip
             step={step}
             rects={rects}

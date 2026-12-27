@@ -155,7 +155,9 @@ export default function Tooltip({
       {arrow && anchor ? <span className={`guide-arrow guide-arrow-${pos.side}`} aria-hidden="true" /> : null}
 
       <div className="guide-card-top">
-        <span className="guide-eyebrow">{waiting ? 'Waiting for you' : step.eyebrow}</span>
+        <span className="guide-eyebrow">
+          {waiting ? 'Waiting for you' : `Step ${index + 1} · ${step.label || step.title}`}
+        </span>
         <button type="button" className="guide-x" onClick={onExit} aria-label="Exit the tour">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
             <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

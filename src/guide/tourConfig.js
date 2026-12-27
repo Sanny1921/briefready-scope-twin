@@ -16,21 +16,39 @@
 
 export const TOUR_STEPS = [
   {
-    id: 'brief',
-    eyebrow: 'Step 1 · Project brief input',
-    title: 'Every scope starts with the brief',
+    id: 'example',
+    label: 'Try it with the sample brief',
+    title: 'Start with the example brief',
     points: [
-      'Paste the client brief into this box. A rough paragraph is enough to begin; nothing is judged on polish.',
-      'How complete the brief is decides how much Scope Twin can confirm. Missing sentences come back as missing requirements, not as guesses.',
-      'Press Analyse brief when it is in. Reading usually takes five to ten seconds.',
+      'One tap fills the box with a real client brief, so the whole flow can be seen without typing a word.',
+      'You can paste your own brief instead at any time; the tour only waits for the box to have something in it.',
     ],
-    targets: ['[data-tour="brief-input"]', '[data-tour="analyse"]'],
-    placement: 'right',
-    when: (state) => !state.hasAnalysis,
+    targets: ['[data-tour="example-brief"]'],
+    placement: 'bottom',
+    waitOn: 'brief',
+    waitTargets: ['[data-tour="example-brief"]'],
+    waitTitle: 'Tap Use example brief',
+    waitBody: 'It puts a real client brief in the box. The tour moves on the moment you tap it.',
+    autoNext: true,
+  },
+  {
+    id: 'analyse-action',
+    label: 'Read the brief',
+    title: 'Now press Analyse brief',
+    points: [
+      'Reading usually takes five to ten seconds. Nothing is judged on the writing, only on what the brief does and does not say.',
+    ],
+    targets: ['[data-tour="analyse"]'],
+    placement: 'top',
+    waitOn: 'analysis',
+    waitTargets: ['[data-tour="analyse"]'],
+    waitTitle: 'Press Analyse brief',
+    waitBody: 'It reads the brief and marks every requirement. The tour picks up as soon as they appear.',
+    autoNext: true,
   },
   {
     id: 'analysis',
-    eyebrow: 'Step 2 · Project analysis',
+    label: 'Project analysis',
     title: 'Confirmed, unclear and missing',
     points: [
       'Every requirement read from the brief is listed on the left, marked confirmed when the words are there, unclear when they are vague, missing when the brief never mentions work the project implies.',
@@ -46,7 +64,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'graph',
-    eyebrow: 'Step 3 · Dependency graph',
+    label: 'Dependency graph',
     title: 'See what needs what',
     points: [
       'Each card is one requirement. The lines between them are the dependencies Scope Twin read from the brief.',
@@ -60,7 +78,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'effort',
-    eyebrow: 'Step 4 · Effort estimation',
+    label: 'Effort estimation',
     title: 'Hours, and what those hours cost',
     points: [
       'Effort is a range, built from work items. Work shared by several requirements is counted once, so reused work is never charged twice.',
@@ -73,7 +91,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'simulate',
-    eyebrow: 'Step 5 · Simulate a change',
+    label: 'Simulate a change',
     title: 'Try the change before you commit to it',
     points: [
       'Type one new requirement here, for example: Add subscription-based payments to the existing e-commerce platform.',
@@ -87,7 +105,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'impact',
-    eyebrow: 'Step 6 · Simulation results',
+    label: 'Simulation results',
     title: 'What the change would do',
     points: [
       'The comparison runs against this baseline fingerprint, which has not moved. Only Apply moves it.',
@@ -103,7 +121,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'apply',
-    eyebrow: 'Step 7 · Apply or discard',
+    label: 'Apply or discard',
     title: 'Apply, and only then the scope moves',
     points: [
       'Apply merges the requirement into the working project, changes the baseline fingerprint and updates the client brief.',
@@ -119,7 +137,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'brief-document',
-    eyebrow: 'Step 8 · Updated client brief',
+    label: 'Updated client brief',
     title: 'The brief you can send',
     points: [
       'This is the brief you can send: the new fingerprint and effort range sit here, and Copy brief puts the whole document on your clipboard.',

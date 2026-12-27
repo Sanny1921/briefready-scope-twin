@@ -513,8 +513,13 @@ export default function App() {
   )
 
   const guideState = useMemo(
-    () => ({ hasAnalysis: Boolean(analysis), hasSim: Boolean(sim), hasApplied: Boolean(applied) }),
-    [analysis, sim, applied],
+    () => ({
+      hasBrief: Boolean(brief && brief.trim()),
+      hasAnalysis: Boolean(analysis),
+      hasSim: Boolean(sim),
+      hasApplied: Boolean(applied),
+    }),
+    [brief, analysis, sim, applied],
   )
 
   const requirement = analysis && selectedId

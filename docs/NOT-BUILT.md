@@ -11,7 +11,7 @@ itself states, in the same words, where a user would meet it.
 | Multi-user projects and roles | Projects are listed for the browser that created them | A project is keyed to a browser token. Teams need invites, roles and an audit trail. |
 | Money estimates | The effort panel: hours only, with a visible rate control | Rates vary per market and per team. The rate control is the honest version. |
 | A mobile app | The interface is responsive to a phone width | The workflow is a desk activity: a brief, a graph and a document. |
-| Video walkthrough | No link to one anywhere | The interface carries its own walkthrough: the first-visit tour and the searchable guide behind the Guide button. |
+| A video walkthrough inside the app | No link to one anywhere in the interface | The interface carries its own walkthrough: the first-visit tour and the searchable guide behind the Guide button. |
 | Live collaboration | Nothing claims it | Out of scope for this event; see the roadmap. |
 
 ## Half-working things that are not shipped

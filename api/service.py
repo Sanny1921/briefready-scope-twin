@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import advise
 import briefdoc
 import engine  # noqa: E402
+import personas_engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
 import leash  # noqa: E402
@@ -437,6 +438,15 @@ def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
     if not found:
         raise ValueError("That shared brief no longer exists.")
     return found
+
+
+def persona_review(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Five independent reviews of one analysed project, then their debate."""
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Analyse a brief before asking for the review.")
+    persona = str(body.get("persona") or "").strip().lower() or None
+    return personas_engine.assess(analysis, persona)
 
 
 def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:

@@ -51,7 +51,7 @@ def read_json(request) -> dict:
 
 
 ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply",
-           "projects", "scenarios", "compare", "export", "advisor")
+           "projects", "scenarios", "compare", "export", "advisor", "personas")
 
 
 def route(request, action: str) -> None:
@@ -118,6 +118,9 @@ def route(request, action: str) -> None:
             return
         if action == "compare":
             send_json(request, 200, service.compare_scenarios(body))
+            return
+        if action == "personas":
+            send_json(request, 200, service.persona_review(body))
             return
         send_json(request, 404, {"error": "Not found"})
     except ValueError as error:

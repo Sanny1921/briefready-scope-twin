@@ -189,7 +189,7 @@ class SQLiteStore(Store):
             ).fetchall()
         out = []
         for row in rows:
-            analysis = json.loads(row["analysis"])
+            analysis = _loads(row["analysis"], {})
             out.append({
                 "id": row["id"], "title": row["title"], "fingerprint": row["fingerprint"],
                 "engine": row["engine"], "updated_at": row["updated_at"],
@@ -211,7 +211,7 @@ class SQLiteStore(Store):
                 "select * from decisions where project_id=?", (project_id,)
             ).fetchall()
         return {
-            "project": json.loads(row["analysis"]),
+            "project": _loads(row["analysis"], {}),
             "fingerprint": row["fingerprint"],
             "updated_at": row["updated_at"],
             "decisions": [dict(d) for d in decisions],
@@ -236,11 +236,11 @@ class SQLiteStore(Store):
             ).fetchall()
         out = []
         for row in rows:
-            impact = json.loads(row["impact"])
+            impact = _loads(row["impact"], {})
             out.append({
                 "id": row["id"], "name": row["name"], "change_text": row["change_text"],
                 "created_at": row["created_at"], "promoted_at": row["promoted_at"],
-                "requirements_after": len((json.loads(row["snapshot"]) or {}).get("requirements") or []),
+                "requirements_after": len((_loads(row["snapshot"], {}) or {}).get("requirements") or []),
                 "dependency_count": impact.get("dependency_count", 0),
                 "effort_delta": impact.get("effort", {}).get("delta", {}),
                 "risks": len(impact.get("risks") or []),
@@ -252,8 +252,8 @@ class SQLiteStore(Store):
             row = conn.execute("select * from scenarios where id=?", (scenario_id,)).fetchone()
         if not row:
             return []
-        impact = json.loads(row["impact"])
-        snapshot = json.loads(row["snapshot"]) or {}
+        impact = _loads(row["impact"], {})
+        snapshot = _loads(row["snapshot"], {}) or {}
         return [{
             "id": row["id"], "name": row["name"], "change_text": row["change_text"],
             "created_at": row["created_at"], "promoted_at": row["promoted_at"],
@@ -271,7 +271,7 @@ class SQLiteStore(Store):
             row = conn.execute("select snapshot from scenarios where id=?", (scenario_id,)).fetchone()
         if not row:
             return None
-        return json.loads(row["snapshot"]) or {}
+        return _loads(row["snapshot"], {}) or {}
 
     def delete_scenario(self, scenario_id):
         with self._connect() as conn:
@@ -283,7 +283,7 @@ class SQLiteStore(Store):
             row = conn.execute("select * from scenarios where id=?", (scenario_id,)).fetchone()
             if not row:
                 return None
-            snapshot = json.loads(row["snapshot"])
+            snapshot = _loads(row["snapshot"], {})
             now = _now()
             written = analysis or {"project": snapshot, "fingerprint": fingerprint or row["baseline_fingerprint"],
                                    "metrics": {}, "effort": {}, "engine": {"name": snapshot.get("engine", "rules")}}
@@ -340,7 +340,7 @@ class SQLiteStore(Store):
         # Postgres keeps the document as jsonb and hands back a dict; SQLite
         # keeps text. One reader, both drivers.
         if isinstance(document, str):
-            document = json.loads(document)
+            document = _loads(document, {})
         return {"share_id": row["id"], "title": row["title"], "created_at": row["created_at"],
                 "fingerprint": row["fingerprint"], "document": document}
 
@@ -397,6 +397,27 @@ class PostgresStore(SQLiteStore):
         conn = psycopg2.connect(self.dsn, connect_timeout=10, cursor_factory=psycopg2.extras.RealDictCursor)
         return _PgConn(conn)
 
+
+
+def _loads(value, default=None):
+    """Read a JSON column whatever the driver hands back.
+
+    SQLite returns text; Postgres with a JSONB column returns a dict already, and
+    json.loads on a dict raises. Both are the same value to the app.
+    """
+    if value is None:
+        return default
+    if isinstance(value, (dict, list)):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = value.decode("utf-8")
+        except Exception:
+            return default
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return default
 
 def _plain(value):
     """A driver value the JSON layer can carry: dates and decimals become text."""

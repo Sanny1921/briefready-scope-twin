@@ -133,6 +133,8 @@ function RequirementDetail({ requirement, titles, decision, onClear, onSelect, o
         </div>
       </Accordion>
 
+      <Advisor analysis={analysis} requirement={requirement} project={project} onOpenChange={onSimulateChange} />
+
       <div className="s-acts">
         <button type="button" className="s-btn s-btn-primary" onClick={onSimulateChange}>
           Simulate a change

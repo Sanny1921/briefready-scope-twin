@@ -689,6 +689,7 @@ export default function App() {
           <Scenarios
             projectId={cloudProjectId}
             sim={sim}
+            rate={rate}
             baselineFingerprint={analysis ? analysis.fingerprint : ''}
             onPromote={(result) => {
               setScenariosOpen(false)

@@ -92,9 +92,9 @@ export async function cloudScenarios(projectId) {
   }
 }
 
-export async function cloudCompare(scenarioIds) {
+export async function cloudCompare(scenarioIds, rate) {
   try {
-    const data = await post('/api/compare', { scenario_ids: scenarioIds })
+    const data = await post('/api/compare', { scenario_ids: scenarioIds, rate: rate || null })
     return Array.isArray(data.rows) ? data.rows : []
   } catch (error) {
     return []

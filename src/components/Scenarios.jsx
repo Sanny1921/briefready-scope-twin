@@ -3,6 +3,7 @@ import { cloudCompare, cloudSaveScenario, cloudScenarios } from '../lib/cloud.js
 import Failure from './Failure.jsx'
 
 const hours = (delta) => (delta && typeof delta.low === 'number' ? `+${delta.low}–${delta.high} h` : '—')
+const money = (value) => (value === null || value === undefined ? '—' : '₹' + Number(value).toLocaleString('en-IN'))
 
 /*
   Saved what-if variants for one project (improvement 2).
@@ -13,7 +14,7 @@ const hours = (delta) => (delta && typeof delta.low === 'number' ? `+${delta.low
   working plan. Everything here reads from the server store; if there is no
   store, the panel says so rather than pretending.
 */
-export default function Scenarios({ projectId, sim, baselineFingerprint, onPromote, onClose }) {
+export default function Scenarios({ projectId, sim, baselineFingerprint, rate, onPromote, onClose }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -72,7 +73,7 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, onPromo
   const compare = async () => {
     if (chosen.length < 2) return
     setBusy(true)
-    const result = await cloudCompare(chosen)
+    const result = await cloudCompare(chosen, rate)
     setBusy(false)
     if (!result.length) {
       setError('Those scenarios could not be compared.')
@@ -106,6 +107,8 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, onPromo
       requirements: row.requirements,
       links: row.dependency_count,
       delta: hours(row.delta),
+      cost: row.cost_after ? `${money(row.cost_after.low)}–${money(row.cost_after.high)}` : '—',
+      complexity: row.complexity ? `${row.complexity.links_per_requirement} links per requirement` : '—',
       risks: row.risks,
       decisions: row.open_decisions,
     }))
@@ -211,6 +214,8 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, onPromo
                     <th>Requirements</th>
                     <th>Links</th>
                     <th>Effort</th>
+                    <th>Cost at your rate</th>
+                    <th>Complexity</th>
                     <th>Risks</th>
                     <th>Open decisions</th>
                   </tr>
@@ -222,6 +227,8 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, onPromo
                       <td>{row.requirements}</td>
                       <td>{row.links}</td>
                       <td>{row.delta}</td>
+                      <td>{row.cost}</td>
+                      <td>{row.complexity}</td>
                       <td>{row.risks}</td>
                       <td>{row.decisions}</td>
                     </tr>

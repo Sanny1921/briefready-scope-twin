@@ -449,4 +449,28 @@ def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
         rows.extend([row for row in backend.list_scenarios_by_id(scenario_id)])
     if len(rows) != len(ids):
         raise ValueError("One of those scenarios no longer exists.")
+    # Cost and complexity are computed here so the screen never multiplies or
+    # divides at render time. Cost is the effort range at the rate the caller
+    # passes (the rate control in the rail); complexity is link density: how many
+    # dependency links each requirement carries, which is a measure of how
+    # tangled the plan is rather than a guess at difficulty.
+    try:
+        rate = float(body.get("rate"))
+    except (TypeError, ValueError):
+        rate = None
+    for row in rows:
+        after = row.get("effort_after") or {}
+        low = after.get("low")
+        high = after.get("high")
+        row["cost_after"] = None if (rate is None or low is None or high is None) else {
+            "low": round(low * rate), "high": round(high * rate), "rate": rate}
+        before = row.get("effort_before") or {}
+        blow = before.get("low")
+        bhigh = before.get("high")
+        row["cost_before"] = None if (rate is None or blow is None or bhigh is None) else {
+            "low": round(blow * rate), "high": round(bhigh * rate), "rate": rate}
+        count = row.get("requirements") or 0
+        links = row.get("dependency_count") or 0
+        row["complexity"] = {"links_per_requirement": round(links / count, 2) if count else 0.0,
+                             "links": links, "requirements": count}
     return {"rows": rows}

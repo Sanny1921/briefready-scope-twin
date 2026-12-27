@@ -330,7 +330,9 @@ export default function DependencyGraph({
   // layout itself stays a left-to-right flow at every width, and Fit view
   // still fits every node when the whole picture is what you want.
   const compact = vw <= 1024
-  const vertical = false
+  // A phone gets one column of full-width cards: a two-column pan slices the
+  // second card at the edge and reads as a broken layout rather than a canvas.
+  const vertical = vw <= 560
 
   // Keep the graph highlight in step with the rail and the inspector.
   useEffect(() => {
@@ -342,6 +344,7 @@ export default function DependencyGraph({
   const canvasRef = useRef(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [layoutNonce, setLayoutNonce] = useState(0)
+  const [box, setBox] = useState({ w: 0, h: 0 })
 
   // Fullscreen is the browser's own, so Escape and the OS still work. The
   // button only ever asks for it on this canvas.
@@ -358,16 +361,51 @@ export default function DependencyGraph({
   // Phone: open at full readable zoom at the top of the flow, never shrunk to
   // fit. Desktop: fit the whole picture, and refit when the graph changes.
   const startViewport = useMemo(
-    () => ({ x: 14, y: 14, zoom: compact ? 0.8 : 1 }),
-    [compact],
+    () => ({ x: vertical ? 12 : 14, y: 12, zoom: compact ? (vertical ? 1 : 0.8) : 1 }),
+    [compact, vertical],
   )
+
+  // A fitted graph on a wide, short canvas is shrunk past reading size. When
+  // the fit would fall below this zoom the canvas opens at this zoom instead
+  // and the rest is a pan away, with the left edge of the flow kept whole.
+  const READABLE = 0.62
+
+  // One view rule for every entry point: the fit when it is readable, a pan
+  // view anchored on the first column when it is not.
+  const applyViewRef = useRef(null)
+  applyViewRef.current = (instance) => {
+    if (!instance) return
+    const pad = bare ? 0.06 : 0.1
+    if (compact) {
+      instance.setViewport(startViewport)
+      return
+    }
+    const w = box.w
+    const h = box.h
+    const positions = [...layoutInfo.positions.values()]
+    if (!w || !h || !positions.length) {
+      instance.fitView({ padding: pad })
+      return
+    }
+    const minX = Math.min(...positions.map((p) => p.x))
+    const maxX = Math.max(...positions.map((p) => p.x)) + NODE_WIDTH
+    const minY = Math.min(...positions.map((p) => p.y))
+    const maxY = Math.max(...positions.map((p) => p.y)) + NODE_HEIGHT
+    const fit = Math.min((w * (1 - 2 * pad)) / (maxX - minX), (h * (1 - 2 * pad)) / (maxY - minY))
+    if (fit >= READABLE) {
+      instance.fitView({ padding: pad, minZoom: READABLE })
+      return
+    }
+    instance.setViewport({
+      x: 20 - minX * READABLE,
+      y: Math.max(20, (h - (maxY - minY) * READABLE) / 2 - minY * READABLE),
+      zoom: READABLE,
+    })
+  }
 
   useEffect(() => {
     const fit = () => {
-      const instance = flowRef.current
-      if (!instance) return
-      if (compact) instance.setViewport(startViewport)
-      else instance.fitView({ padding: bare ? 0.06 : 0.1 })
+      if (applyViewRef.current) applyViewRef.current(flowRef.current)
     }
     const first = setTimeout(fit, 90)
     const second = setTimeout(fit, 400)
@@ -375,13 +413,15 @@ export default function DependencyGraph({
       clearTimeout(first)
       clearTimeout(second)
     }
-  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport, layoutNonce])
+  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport, layoutNonce, box.w, box.h])
 
   useEffect(() => {
     const onResize = () => {
       const next = window.innerWidth
       setVw(next)
-      if (flowRef.current && next > 820) setTimeout(() => flowRef.current.fitView({ padding: 0.08 }), 80)
+      if (flowRef.current && next > 1024) {
+        setTimeout(() => flowRef.current && flowRef.current.fitView({ padding: 0.08, minZoom: READABLE }), 80)
+      }
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
@@ -396,12 +436,57 @@ export default function DependencyGraph({
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
+  // One column on a phone, as wide as the canvas allows.
+  const nodeW = vertical ? Math.max(240, Math.min(420, Math.round((box.w || 340) - 32))) : NODE_WIDTH
+
   // The layout is computed from the graph, never stored: Auto layout re-runs
   // this and fits the result, which is what the button promises.
   const layoutInfo = useMemo(
-    () => layoutGraph(graph.nodes, graph.edges),
-    [graph, layoutNonce],
+    () =>
+      vertical
+        ? layoutGraphVertical(graph.nodes, graph.edges, nodeW)
+        : layoutGraph(graph.nodes, graph.edges),
+    [graph, layoutNonce, vertical, nodeW],
   )
+
+  // Bringing a card into view: the zoom is left alone, only the pan moves, and
+  // only when the card is actually out of sight. Used by selection from
+  // anywhere (canvas, drawer, inspector) and by a fresh simulation, so the
+  // requirement it proposed is on screen instead of off to the right.
+  const revealRef = useRef(null)
+  revealRef.current = (id) => {
+    const instance = flowRef.current
+    if (!instance || !id) return
+    const pos = layoutInfo.positions.get(id)
+    if (!pos || !box.w || !box.h) return
+    const { x, y, zoom } = instance.getViewport()
+    const cardW = (vertical ? nodeW : NODE_WIDTH) * zoom
+    const cardH = (vertical ? V_NODE_HEIGHT : NODE_HEIGHT) * zoom
+    const left = x + pos.x * zoom
+    const top = y + pos.y * zoom
+    const pad = 24
+    let dx = 0
+    let dy = 0
+    if (left < pad) dx = pad - left
+    else if (left + cardW > box.w - pad) dx = box.w - pad - (left + cardW)
+    if (top < pad) dy = pad - top
+    else if (top + cardH > box.h - pad) dy = box.h - pad - (top + cardH)
+    if (dx || dy) instance.setViewport({ x: x + dx, y: y + dy, zoom })
+  }
+
+  useEffect(() => {
+    if (selected && revealRef.current) revealRef.current(selected)
+  }, [selected, layoutInfo, box])
+
+  // The fit for a new graph lands a few hundred milliseconds after the change,
+  // so the reveal waits for it instead of being overwritten by it.
+  useEffect(() => {
+    if (!newIds.length) return undefined
+    const id = setTimeout(() => {
+      if (revealRef.current) revealRef.current(newIds[0])
+    }, 520)
+    return () => clearTimeout(id)
+  }, [newIds, layoutInfo, box])
 
   // Stable order: same brief, same lanes, same picture on every load.
   const orderedEdges = useMemo(
@@ -519,19 +604,16 @@ export default function DependencyGraph({
       })
     })
 
-    // Long links arch around the cards on lanes of their own. Half go above the
-    // graph and half below, so one bundle never turns into a wall of lines.
+    // Long links run under the cards on lanes of their own: one bus below the
+    // graph instead of a frame around it.
     longEdges
       .sort((a, b) => (a.toCol !== b.toCol ? a.toCol - b.toCol : rowY(a.edge.from) - rowY(b.edge.from)))
       .forEach((item, index) => {
-        const above = index % 2 === 0
-        const rank = Math.floor(index / 2)
+        const rank = index
         result.set(item.key, {
           sourceHandle: item.sourceHandle,
           targetHandle: item.targetHandle,
-          lane: above
-            ? LANE_TOP - rank * LANE_STEP
-            : layoutInfo.blockHeight + 52 + rank * LANE_STEP,
+          lane: layoutInfo.blockHeight + 22 + rank * LANE_STEP,
           stubX: columnX(item.fromCol) + columnW(item.fromCol) + STUB + rank * 8,
           channelX: columnX(item.toCol) - 32 - rank * 8,
         })
@@ -641,7 +723,6 @@ export default function DependencyGraph({
                     ? 'rgba(25,46,80,0.12)'
                     : 'rgba(25,46,80,0.32)',
             strokeWidth: connected ? 2.4 : isLong ? 1.1 : isNew ? 1.5 : 1.2,
-            strokeDasharray: isLong && !connected ? '4 4' : undefined,
             opacity: dim ? 0.45 : 1,
           },
           markerEnd: {
@@ -789,12 +870,10 @@ export default function DependencyGraph({
       const rect = entries[0].contentRect
       if (Math.abs(rect.width - last.w) < 2 && Math.abs(rect.height - last.h) < 2) return
       last = { w: rect.width, h: rect.height }
+      setBox({ w: rect.width, h: rect.height })
       clearTimeout(id)
       id = setTimeout(() => {
-        const instance = flowRef.current
-        if (!instance) return
-        if (compact) instance.setViewport(startViewport)
-        else instance.fitView({ padding: bare ? 0.06 : 0.1 })
+        if (applyViewRef.current) applyViewRef.current(flowRef.current)
       }, 160)
     })
     observer.observe(node)
@@ -804,10 +883,12 @@ export default function DependencyGraph({
     }
   }, [compact, startViewport, bare, fullscreen, inspectorCollapsed])
 
-  const sectionClass = [bare ? 's-graph' : 'section section-canvas']
+  const sectionClass = [bare ? 's-graph' : 'section section-canvas', vertical ? 'is-vertical' : '']
     .filter(Boolean)
     .join(' ')
-  const sectionStyle = bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null
+  const sectionStyle = bare
+    ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, '--vnode-w': `${nodeW}px` }
+    : { '--vnode-w': `${nodeW}px` }
 
   return (
     <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle} ref={sectionRef} data-fullscreen={fullscreen ? 'true' : undefined}>
@@ -924,7 +1005,7 @@ export default function DependencyGraph({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView={!compact}
-          fitViewOptions={{ padding: 0.1, minZoom: 0.2 }}
+          fitViewOptions={{ padding: 0.1, minZoom: READABLE }}
           defaultViewport={compact ? startViewport : undefined}
           onInit={(instance) => {
             flowRef.current = instance
@@ -932,7 +1013,9 @@ export default function DependencyGraph({
               setTimeout(() => instance.setViewport(startViewport), 60)
               return
             }
-            const fit = () => instance.fitView({ padding: bare ? 0.06 : 0.1 })
+            const fit = () => {
+              if (applyViewRef.current) applyViewRef.current(instance)
+            }
             setTimeout(fit, 60)
             setTimeout(fit, 320)
           }}
@@ -953,7 +1036,7 @@ export default function DependencyGraph({
           maxZoom={1.6}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="rgba(25,46,80,0.16)" />
-          <Controls showInteractive={false} position="bottom-right" />
+          {vertical ? null : <Controls showInteractive={false} position="bottom-right" />}
         </ReactFlow>
         {nothingMatches ? (
           <div className="graph-empty" role="status">

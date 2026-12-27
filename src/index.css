@@ -6,13 +6,13 @@
   --navy-deep: #14243d;   /* hover on navy */
   --navy-soft: #263e60;   /* secondary navy surface, selected elements */
 
-  --bg: #f7f9fc;          /* main background */
+  --bg: #faf8f5;          /* main background, warm off-white */
   --surface: #ffffff;     /* card surface */
-  --surface-2: #f0f3f7;   /* secondary surface */
-  --surface-3: #e8edf3;   /* tertiary surface, hover backgrounds */
+  --surface-2: #f6f3ee;   /* secondary surface */
+  --surface-3: #eee9e1;   /* tertiary surface, hover backgrounds */
 
-  --line: #e2e7ee;        /* border */
-  --line-strong: #d8dee7;
+  --line: #e9e4dc;        /* border, warm grey */
+  --line-strong: #ded7cc;
 
   --text: #192b45;        /* primary text */
   --text-2: #455468;      /* body text */

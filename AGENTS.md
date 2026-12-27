@@ -86,17 +86,34 @@ the interface.
   the page; one that does still finds the app text in the DOM under a
   dismissible dialog.
 
-## Header behaviour
+## Layout and header behaviour
 
-- Desktop: `Guide`, `Projects · N` and `New brief` sit inline in the header.
-- `Guide` is the one control that is always there: it opens the user guide,
-  where the tour starts, resumes or restarts. On a phone it keeps its icon.
-- At 820px and below the header keeps the brand, the `SCOPE TWIN` chip and a
-  burger button. The burger holds `New brief` and `Projects · N`, and closes on
-  an outside tap, Escape, a choice, or when the window widens past 820px.
-- There is no simulate action in the header. The change field at the bottom of
-  the workspace (`#change-input` plus `Simulate impact`) is the only way to run a
-  simulation, and it sits where the user writes the change.
+- The workspace is graph-first. One column of fixed bands: a 64px navigation
+  bar, a 56px horizontal workflow stepper (`WorkflowStepper`), then the working
+  area. There is no left sidebar.
+- The working area is the graph card (`DependencyGraph`, bare) with the
+  inspector beside it (`RequirementInspector`, about 28% of the width), and the
+  simulation in one command bar (`SimulationCommandBar`) under the graph.
+- The requirements list lives in a drawer the graph toolbar opens
+  (`RequirementsDrawer`). It floats over the canvas, so opening it never
+  re-lays out the graph. It keeps its own search and status filter, and a row
+  selects the same requirement the canvas and the inspector use.
+- The inspector folds to a 46px rail with the `s-insp-expand` button and comes
+  back the same way. Its content is the same three states as before: the
+  project overview, one requirement, or the simulation panel.
+- Desktop: `Guide`, `Projects · N`, the overflow menu and the orange
+  `Simulate change` sit in the navigation. `Guide` is the one control that is
+  always there: it opens the user guide, where the tour starts, resumes or
+  restarts. On a phone it keeps its icon.
+- Everything secondary (user guide, add-ons, simulation report, updated brief,
+  new brief) lives in the overflow menu; the `Projects` control opens the saved
+  projects, newest first.
+- `Simulate change` is navigation, not a simulation: it scrolls to the change
+  field and focuses it. Nothing runs from the navigation. The change field plus
+  `Simulate impact` is still the only way to run a simulation, and it sits where
+  the user writes the change.
+- At 820px and below the navigation keeps the brand, the project name and icons;
+  the stepper scrolls sideways and shows only the active step's label.
 
 ## Starting fresh, and what is never lost
 
@@ -165,8 +182,14 @@ the interface.
 
 ## Layout on a phone
 
-- The page scrolls. The graph is the first section and keeps its own height
-  (66vh, at least 360px), so every card is readable and none is cut.
-- `Simulate a change` is the second section, in normal flow under the graph, not
-  pinned to the viewport. Reaching it is a scroll, never a tap on a bar.
-- `Reset view` sits in the graph toolbar row, not floating over the canvas.
+- The page scrolls. The graph card is the first section and keeps its own height
+  (`min(62vh, 520px)`, at least 340px), so every card is readable and none is
+  cut. The canvas pans; it is never restacked into one tall column.
+- `Simulate a scope change` is the second section, in normal flow under the
+  graph, not pinned to the viewport. Reaching it is a scroll, never a tap on a
+  bar.
+- The inspector is a bottom sheet: it opens when a requirement is selected or a
+  change is simulated, and the grab handle drags it away.
+- The requirements drawer takes the full width of the graph card.
+- `Fit view`, `Auto layout` and fullscreen are in the graph toolbar, not
+  floating over the canvas.

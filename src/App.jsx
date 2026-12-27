@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Header from './components/Header.jsx'
-import AppRail from './components/AppRail.jsx'
+import TopNavigation from './components/TopNavigation.jsx'
+import WorkflowStepper from './components/WorkflowStepper.jsx'
+import RequirementsDrawer from './components/RequirementsDrawer.jsx'
 import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
-import Inspector from './components/Inspector.jsx'
-import ScopeTwin from './components/ScopeTwin.jsx'
+import RequirementInspector from './components/RequirementInspector.jsx'
+import SimulationCommandBar from './components/SimulationCommandBar.jsx'
 import AddOns from './components/AddOns.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
@@ -96,6 +97,10 @@ export default function App() {
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addonsOpen, setAddonsOpen] = useState(false)
+  // The requirements list moved off the page into a drawer the graph opens.
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  // The inspector can be folded away to give the graph the whole width.
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -354,6 +359,7 @@ export default function App() {
     setSelectedId(null)
     setSheet(null)
     setMobileOpen(false)
+    setDrawerOpen(false)
   }, [])
 
   // Only work that is not in Projects yet is worth a question before clearing.
@@ -463,6 +469,31 @@ export default function App() {
     ? analysis.project.requirements.find((req) => req.id === selectedId) || null
     : null
 
+  const stepActive = applied ? 4 : sim ? 3 : analysis ? 2 : 0
+
+  const navMeta = analysis
+    ? `${analysis.project.brief.length} characters · ${analysis.metrics.total} requirements · baseline ${analysis.fingerprint}`
+    : 'No brief yet · paste one to start'
+
+  // The orange action in the navigation goes to the one place a change can be
+  // typed. Before an analysis it goes to the brief instead of doing nothing.
+  const startSimulate = () => {
+    if (!analysis) {
+      const input = document.getElementById('brief-input')
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        input.focus()
+      }
+      return
+    }
+    const bar = document.querySelector('.s-bar')
+    if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    const input = document.getElementById('change-input')
+    if (input) setTimeout(() => input.focus(), 140)
+  }
+
+  const chipLabel = sim ? (applied ? 'Applied change' : 'Impact report') : selectedId ? `Requirement ${selectedId}` : ''
+
   return (
     <TourProvider state={guideState} nav={guideNav}>
     <div className="s-app">
@@ -474,59 +505,63 @@ export default function App() {
       <h1 className="sr-only">
         BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
       </h1>
-      <Header
-        onProjects={() => setSheet('projects')}
-        projectCount={projects.length}
+
+      <TopNavigation
         title={analysis ? analysis.project.title : ''}
+        meta={navMeta}
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
-        onAddons={() => setAddonsOpen(true)}
-        onSimulateSection={() => {
-          const node = document.querySelector('.s-bar')
-          if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }}
+        projectCount={projects.length}
+        projects={projects}
+        onOpenProject={openProject}
+        onProjects={() => setSheet('projects')}
         onNewBrief={newBrief}
+        onAddons={() => setAddonsOpen(true)}
+        onSimulate={startSimulate}
+        sim={sim}
+        applied={applied}
+        onOpenReport={() => setSheet('report')}
+        onOpenBrief={() => setSheet('brief')}
       />
 
-      <div className="s-body">
-        <AppRail
-          analysis={analysis}
-          rate={rate}
-          onRate={updateRate}
-          previousBaseline={previousBaseline}
-          sim={sim}
-          applied={applied}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-        />
+      <WorkflowStepper active={stepActive} />
 
+      <div className="s-body" data-inspector={inspectorCollapsed ? 'collapsed' : 'open'}>
         <main className="s-stage">
           {analysis ? (
             <>
-              <div className="s-stage-head" data-tour="stage-head">
-                <span className="eyebrow">Step 3 · See what needs what</span>
-                <span className="s-stage-title">Dependency graph</span>
-                <span className="s-stage-metrics">
-                  {analysis.metrics.total} requirements · {analysis.metrics.dependencies} links ·{' '}
-                  {analysis.effort.low}–{analysis.effort.high} h
-                </span>
-                {!mobileOpen && (sim || selectedId) ? (
-                  <button type="button" className="s-head-chip" onClick={() => setMobileOpen(true)}>
-                    {sim ? (applied ? 'Applied change' : 'Impact report') : `Requirement ${selectedId}`}
-                  </button>
-                ) : null}
-              </div>
-              <div className="s-canvas" data-tour="graph">
-                <DependencyGraph
-                  bare
-                  graph={canvasGraph}
-                  affectedIds={affectedIds}
-                  newIds={newIds}
-                  externalSelected={selectedId}
+              <section className="s-workspace">
+                <div className="s-canvas" data-tour="graph">
+                  <DependencyGraph
+                    bare
+                    graph={canvasGraph}
+                    effort={analysis.effort}
+                    affectedIds={affectedIds}
+                    newIds={newIds}
+                    externalSelected={selectedId}
+                    onSelect={setSelectedId}
+                    onOpenDrawer={() => setDrawerOpen((value) => !value)}
+                    drawerOpen={drawerOpen}
+                    inspectorCollapsed={inspectorCollapsed}
+                    onReopenInspector={() => {
+                      setInspectorCollapsed(false)
+                      setMobileOpen(true)
+                    }}
+                    reopenLabel={chipLabel}
+                  />
+                </div>
+
+                <RequirementsDrawer
+                  open={drawerOpen}
+                  onClose={() => setDrawerOpen(false)}
+                  requirements={analysis.project.requirements}
+                  selectedId={selectedId}
                   onSelect={setSelectedId}
+                  title={analysis.project.title}
                 />
-              </div>
-              <ScopeTwin
+              </section>
+
+              <SimulationCommandBar
                 change={change}
                 onChange={setChange}
                 onSimulate={simulate}
@@ -557,10 +592,11 @@ export default function App() {
           )}
         </main>
 
-        <Inspector
+        <RequirementInspector
           analysis={analysis}
           requirement={requirement}
           titles={titles}
+          decisions={analysis ? analysis.decisions || [] : []}
           sim={sim}
           applied={applied}
           applying={applying}
@@ -572,6 +608,12 @@ export default function App() {
           onClear={() => setSelectedId(null)}
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
+          collapsed={inspectorCollapsed}
+          onToggleCollapse={() => setInspectorCollapsed((value) => !value)}
+          onSimulateChange={startSimulate}
+          rate={rate}
+          onRate={updateRate}
+          previousBaseline={previousBaseline}
         />
       </div>
 

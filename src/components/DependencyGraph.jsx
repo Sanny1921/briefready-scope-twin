@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, Background, BackgroundVariant, Controls, Handle, MarkerType, Position } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import GraphToolbar from './GraphToolbar.jsx'
 
 const NODE_WIDTH = 216
 const NODE_HEIGHT = 118
@@ -76,7 +77,10 @@ function ReqNode({ data }) {
       ))}
       <div className={`req-head status-bg-${status}`}>
         <span className="req-id">{data.id}</span>
-        <span className={`req-status status-${status}`}>{STATUS_LABEL[status] || status}</span>
+        <span className={`req-status status-${status}`}>
+          <i className="req-dot" aria-hidden="true" />
+          {STATUS_LABEL[status] || status}
+        </span>
       </div>
       <div className="req-title">{data.title}</div>
       {data.category ? <div className="req-cat">{data.category}</div> : null}
@@ -310,6 +314,12 @@ export default function DependencyGraph({
   onSelect,
   bare = false,
   externalSelected = null,
+  effort = null,
+  onOpenDrawer,
+  drawerOpen = false,
+  inspectorCollapsed = false,
+  onReopenInspector,
+  reopenLabel = '',
 }) {
   const [vw, setVw] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth))
   const [filter, setFilter] = useState('all')
@@ -327,6 +337,18 @@ export default function DependencyGraph({
   }, [externalSelected])
 
   const flowRef = useRef(null)
+  const sectionRef = useRef(null)
+  const canvasRef = useRef(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [layoutNonce, setLayoutNonce] = useState(0)
+
+  // Fullscreen is the browser's own, so Escape and the OS still work. The
+  // button only ever asks for it on this canvas.
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
 
   useEffect(() => () => {
     if (inertiaRef.current) cancelAnimationFrame(inertiaRef.current)
@@ -352,7 +374,7 @@ export default function DependencyGraph({
       clearTimeout(first)
       clearTimeout(second)
     }
-  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport])
+  }, [graph.nodes.length, graph.edges.length, bare, compact, startViewport, layoutNonce])
 
   useEffect(() => {
     const onResize = () => {
@@ -373,9 +395,11 @@ export default function DependencyGraph({
   const affected = useMemo(() => new Set(affectedIds), [affectedIds])
   const added = useMemo(() => new Set(newIds), [newIds])
 
+  // The layout is computed from the graph, never stored: Auto layout re-runs
+  // this and fits the result, which is what the button promises.
   const layoutInfo = useMemo(
     () => layoutGraph(graph.nodes, graph.edges),
-    [graph],
+    [graph, layoutNonce],
   )
 
   // Stable order: same brief, same lanes, same picture on every load.
@@ -608,14 +632,15 @@ export default function DependencyGraph({
               ? 'rgba(244,119,22,0.95)'
               : isLong
                 ? isNew
-                  ? 'rgba(244,119,22,0.28)'
-                  : 'rgba(25,46,80,0.18)'
+                  ? 'rgba(244,119,22,0.3)'
+                  : 'rgba(25,46,80,0.14)'
                 : isNew
                   ? 'rgba(244,119,22,0.45)'
                   : dim
                     ? 'rgba(25,46,80,0.12)'
                     : 'rgba(25,46,80,0.32)',
             strokeWidth: connected ? 2.4 : isLong ? 1.1 : isNew ? 1.5 : 1.2,
+            strokeDasharray: isLong && !connected ? '4 4' : undefined,
             opacity: dim ? 0.45 : 1,
           },
           markerEnd: {
@@ -729,13 +754,62 @@ export default function DependencyGraph({
 
   const compactTopInset = Math.max(80, -LANE_TOP + longLanes * LANE_STEP + 26)
 
+  const handleFit = () => {
+    const instance = flowRef.current
+    if (!instance) return
+    if (compact) instance.setViewport(startViewport)
+    else instance.fitView({ padding: bare ? 0.06 : 0.1 })
+  }
+
+  const handleAutoLayout = () => {
+    setLayoutNonce((value) => value + 1)
+  }
+
+  const handleFullscreen = () => {
+    const node = sectionRef.current
+    if (!node) return
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.()
+      return
+    }
+    node.requestFullscreen?.()
+  }
+
+  // A canvas that changes size has to be fitted again, or the picture sits
+  // off-centre until the next gesture. The canvas is measured rather than
+  // assumed, so a window resize, fullscreen, a folded inspector or a drawer
+  // all land on the same fit.
+  useEffect(() => {
+    const node = canvasRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return undefined
+    let last = { w: 0, h: 0 }
+    let id = 0
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0].contentRect
+      if (Math.abs(rect.width - last.w) < 2 && Math.abs(rect.height - last.h) < 2) return
+      last = { w: rect.width, h: rect.height }
+      clearTimeout(id)
+      id = setTimeout(() => {
+        const instance = flowRef.current
+        if (!instance) return
+        if (compact) instance.setViewport(startViewport)
+        else instance.fitView({ padding: bare ? 0.06 : 0.1 })
+      }, 160)
+    })
+    observer.observe(node)
+    return () => {
+      clearTimeout(id)
+      observer.disconnect()
+    }
+  }, [compact, startViewport, bare, fullscreen, inspectorCollapsed])
+
   const sectionClass = [bare ? 's-graph' : 'section section-canvas']
     .filter(Boolean)
     .join(' ')
   const sectionStyle = bare ? { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 } : null
 
   return (
-    <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle}>
+    <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle} ref={sectionRef} data-fullscreen={fullscreen ? 'true' : undefined}>
       {bare ? null : (
         <div className="section-head">
           <div>
@@ -751,7 +825,26 @@ export default function DependencyGraph({
         </div>
       )}
 
-      <div className="graph-toolbar">
+      {bare ? (
+        <GraphToolbar
+          requirements={graph.nodes.length}
+          dependencies={graph.edges.length}
+          low={effort ? effort.low : 0}
+          high={effort ? effort.high : 0}
+          filter={filter}
+          onFilter={setFilter}
+          onOpenDrawer={onOpenDrawer}
+          drawerOpen={drawerOpen}
+          onFit={handleFit}
+          onAutoLayout={handleAutoLayout}
+          onFullscreen={handleFullscreen}
+          fullscreen={fullscreen}
+          chipLabel={inspectorCollapsed && reopenLabel ? reopenLabel : ''}
+          onChip={onReopenInspector}
+        />
+      ) : null}
+
+      <div className="graph-toolbar" hidden={bare ? true : undefined}>
         {compact ? (
           <button
             type="button"
@@ -808,6 +901,7 @@ export default function DependencyGraph({
       ) : null}
 
       <div
+        ref={canvasRef}
         className={`graph-canvas${nothingMatches ? ' is-empty' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -857,7 +951,7 @@ export default function DependencyGraph({
           minZoom={compact ? 0.35 : bare ? 0.2 : 0.3}
           maxZoom={1.6}
         >
-          <Background variant={BackgroundVariant.Cross} gap={18} size={5} color="rgba(25,46,80,0.10)" />
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="rgba(25,46,80,0.16)" />
           <Controls showInteractive={false} position="bottom-right" />
         </ReactFlow>
         {nothingMatches ? (

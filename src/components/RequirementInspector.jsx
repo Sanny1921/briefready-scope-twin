@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
 import SimulationImpactPanel from './SimulationImpactPanel.jsx'
+import Advisor from './Advisor.jsx'
 
 const STATUS_COLOUR = {
   confirmed: 'var(--confirmed)',
@@ -42,7 +43,7 @@ function Accordion({ children, title = 'How was this determined?' }) {
   )
 }
 
-function RequirementDetail({ requirement, titles, decision, onClear, onSelect, onSimulateChange }) {
+function RequirementDetail({ requirement, titles, decision, onClear, onSelect, onSimulateChange, analysis, project }) {
   const req = requirement
   return (
     <>
@@ -402,6 +403,8 @@ export default function RequirementInspector(props) {
             onClear={onClear}
             onSelect={onSelect}
             onSimulateChange={onSimulateChange}
+            analysis={analysis}
+            project={analysis ? analysis.project : null}
           />
         ) : (
           <Overview

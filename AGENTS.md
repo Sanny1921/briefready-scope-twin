@@ -180,6 +180,22 @@ the interface.
   `briefready-rate`). The number is only ever that product, and the rate is
   editable next to it.
 
+## The canvas
+
+- The layout is computed from the graph every render (`layoutGraph` for the
+  desktop flow, `layoutGraphVertical` for the phone column). Nothing is stored,
+  so Auto layout is a recompute plus a fit, never a hand-placed diagram.
+- One view rule (`applyViewRef`) serves the first paint, a resize, fullscreen
+  and Auto layout: fit when the fit is at least 0.62, otherwise open at 0.62
+  and pan, anchored on the first column. Fit view itself still fits every node.
+- Selection from anywhere - the canvas, the requirements drawer, a dependency
+  row in the inspector - pans the card into view without changing zoom. A
+  simulation pans the requirement it proposed into view the same way.
+- Links that skip a column run on a bus of lanes under the cards, not in a
+  frame around them.
+- Below 560px the canvas is one column of full-width cards and the zoom
+  controls are left out: the toolbar's Fit view and pinch cover it.
+
 ## Layout on a phone
 
 - The page scrolls. The graph card is the first section and keeps its own height

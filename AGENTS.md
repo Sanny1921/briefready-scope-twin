@@ -209,3 +209,23 @@ the interface.
 - The requirements drawer takes the full width of the graph card.
 - `Fit view`, `Auto layout` and fullscreen are in the graph toolbar, not
   floating over the canvas.
+
+## The Four reviewers sheet
+
+- `src/components/Personas.jsx` is the whole panel; its styles are the
+  `Four reviewers` block at the end of `src/shell.css`. The markup classes are
+  prefixed `rv-` so nothing here collides with the rest of the shell.
+- The order is fixed: a verdict band (headline, verdict, the six stat chips,
+  the open/resolved bar), then a two-column layout - the four reviewers in a
+  rail that also filters the findings, and one collapsible group per kind of
+  finding: what to take back to the client, the findings in full, where they
+  disagree, what the brief never mentions, the questions, and what to settle
+  before building. Summary and findings open by default; the rest show their
+  count and one line until opened.
+- Every finding is a row: severity, the requirement it belongs to, the claim,
+  what the reviewer wants, the answering reviewer where there is one, and the
+  resolved toggle (kept per project in `localStorage` under
+  `briefready:persona-resolved:<fingerprint>`).
+- The panel is presentation only: no finding, wording or count is added or
+  dropped. Below 900px the rail becomes a 2x2 grid above the groups; below
+  560px the reviewer cards drop their one-line reason.

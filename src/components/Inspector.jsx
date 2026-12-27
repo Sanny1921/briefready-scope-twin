@@ -225,7 +225,7 @@ function Overview({ analysis, onSelect }) {
   )
 }
 
-function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, onOpenReport, onOpenBrief }) {
+function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, onOpenReport, onOpenBrief, onSaveScenario, savingScenario, savedScenario }) {
   const [confirming, setConfirming] = useState(false)
   const impact = sim.impact
   // The baseline is the project as it stands now; counting N-prefixed ids
@@ -501,7 +501,6 @@ function Panel({ open, onClose, resetKey, children }) {
 }
 
 export default function Inspector(props) {
-  const { onSaveScenario, savingScenario, savedScenario } = props
   const {
     analysis,
     requirement,
@@ -513,6 +512,9 @@ export default function Inspector(props) {
     onDiscard,
     onOpenReport,
     onOpenBrief,
+    onSaveScenario,
+    savingScenario,
+    savedScenario,
     onAdvisorChange,
     onSelect,
     onClear,
@@ -547,6 +549,9 @@ export default function Inspector(props) {
           onDiscard={onDiscard}
           onOpenReport={onOpenReport}
           onOpenBrief={onOpenBrief}
+          onSaveScenario={onSaveScenario}
+          savingScenario={savingScenario}
+          savedScenario={savedScenario}
         />
       ) : requirement ? (
         <RequirementDetail

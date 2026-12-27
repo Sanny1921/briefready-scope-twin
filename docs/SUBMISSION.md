@@ -4,7 +4,7 @@
 
 - Live: https://briefready-scope-twin-1ccv.vercel.app
 - Repo: https://github.com/Sanny1921/briefready-scope-twin
-- Build described here: branch `round-3`, app code as of commit `253af69`, with the documentation and this PDF in the documentation commits that follow on the same branch
+- Build described here: branch `round-3`, app code as of commit `4a050fe`, with the documentation and this PDF in the documentation commits that follow on the same branch
 
 BriefReady turns a client brief into a scope you can test: every requirement is marked Confirmed, Unclear or Missing against the brief's own words, the dependencies between requirements are drawn, a proposed change can be simulated before anyone commits to it, and the result exports as one page the client can answer.
 

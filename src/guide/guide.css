@@ -168,9 +168,11 @@
   outline: none;
   opacity: 0;
   transform: translateY(6px);
-  /* A card that has been capped to a band scrolls inside it rather than
-     reaching over the control it is pointing at. */
-  overflow-y: auto;
+  /* The card keeps its own frame inside the viewport: the body scrolls when
+     the text is longer than the room, and the buttons stay pinned. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   overscroll-behavior: contain;
   transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -327,6 +329,12 @@
     opacity: 1;
     transform: scale(1);
   }
+}
+
+.guide-body {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .guide-foot {

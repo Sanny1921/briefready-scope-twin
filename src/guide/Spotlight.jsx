@@ -41,7 +41,17 @@ export default function Spotlight({ rects = [], padding = 8, radius = 12, cue = 
       const top = Math.max(0, rect.top - padTop)
       const width = Math.max(0, Math.min(viewport.width - left, rect.width + padLeft + padRight))
       const height = Math.max(0, Math.min(viewport.height - top, rect.height + padTop + padBottom))
-      return { left, top, width, height }
+      // A hole over a panel the size of the screen would leave the card nowhere
+      // to sit. The spotlight shows the top of it and leaves the rest of the
+      // screen for the card, so the card never has to squeeze or overlap.
+      const maxW = Math.round(viewport.width * 0.94)
+      const maxH = Math.round(viewport.height * 0.45)
+      return {
+        left,
+        top,
+        width: Math.min(width, maxW),
+        height: Math.min(height, maxH),
+      }
     })
     // A target that is entirely off screen gets no hole: a zero-height cut-out
     // is not a spotlight, it is a flicker.

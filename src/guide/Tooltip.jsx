@@ -9,6 +9,19 @@ function measureCard(node) {
   return { width: node.offsetWidth, height: node.offsetHeight }
 }
 
+// The same cap the spotlight puts on a hole: the card and the ring must agree
+// on how much of a big panel is highlighted, or the card plans around a hole
+// that is not the one on screen.
+function cappedRects(rects, viewport) {
+  const maxW = Math.round(viewport.width * 0.94)
+  const maxH = Math.round(viewport.height * 0.45)
+  return rects.map((rect) => ({
+    ...rect,
+    right: rect.left + Math.min(rect.width, maxW),
+    bottom: rect.top + Math.min(rect.height, maxH),
+  }))
+}
+
 function unionOf(rects) {
   if (!rects.length) return null
   return {
@@ -104,8 +117,13 @@ export default function Tooltip({
     const card = cardRef.current
     if (!card) return
     const viewport = { width: window.innerWidth, height: window.innerHeight }
-    const union = unionOf(rects)
+    const holes = cappedRects(rects, viewport)
+    const union = unionOf(holes)
     const narrow = viewport.width <= 820
+    // Measure the card with no cap on it, so the height used for placement is
+    // the height the content actually wants.
+    card.style.maxHeight = 'none'
+    const natural = Math.max(card.offsetHeight, card.scrollHeight)
 
     // On a phone the card takes the width, so it docks to the band with more
     // room and the page scrolls the target into the other one. Its height is
@@ -116,7 +134,7 @@ export default function Tooltip({
       const below = viewport.height - union.bottom - EDGE
       const dockTop = above >= below
       const band = Math.max(160, (dockTop ? above : below) - 12)
-      const size = measureCard(card)
+      const size = { width: card.offsetWidth, height: natural }
       const height = Math.min(size.height, band)
       const target = dockTop ? union.bottom - (viewport.height - 16) : union.top - 72
       if (Math.abs(target) > 12 && Date.now() - lastScroll.current > 340) {
@@ -135,7 +153,7 @@ export default function Tooltip({
       return
     }
 
-    const size = measureCard(card)
+    const size = { width: card.offsetWidth, height: natural }
     if (!union) {
       setPos({
         side: 'center',
@@ -147,10 +165,14 @@ export default function Tooltip({
       return
     }
 
-    const options = candidates(rects[0], size, viewport, placement)
-    const clean = options.find((candidate) => !covers(candidate, rects))
+    const options = candidates(holes[0], size, viewport, placement)
+    const clean = options.find((candidate) => !covers(candidate, holes))
     if (clean) {
-      setPos({ ...clean, maxHeight: 0 })
+      // Even a clean spot gets a cap, so a tall card can never run off the
+      // bottom of the screen.
+      const room = viewport.height - EDGE - clean.top
+      const cap = Math.min(natural, room)
+      setPos({ ...clean, top: Math.max(EDGE, Math.min(clean.top, viewport.height - cap - EDGE)), maxHeight: cap < natural ? cap : 0 })
       setReady(true)
       return
     }

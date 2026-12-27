@@ -12,6 +12,7 @@ itself states, in the same words, where a user would meet it.
 | Money estimates | The effort panel: hours only, with a visible rate control | Rates vary per market and per team. The rate control is the honest version. |
 | A mobile app | The interface is responsive to a phone width | The workflow is a desk activity: a brief, a graph and a document. |
 | A video walkthrough inside the app | No link to one anywhere in the interface | The interface carries its own walkthrough: the first-visit tour and the searchable guide behind the Guide button. |
+| The five-persona review (Client, Developer, User, Security, Investor) | Nowhere in the interface | It was specified after the build window opened and is being built now; until it is proved in a browser it is not claimed anywhere in the app. |
 | Live collaboration | Nothing claims it | Out of scope for this event; see the roadmap. |
 
 ## Half-working things that are not shipped

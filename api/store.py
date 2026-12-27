@@ -15,6 +15,7 @@ import sqlite3
 import time
 import uuid
 from typing import Any, Dict, List, Optional
+from decimal import Decimal
 from urllib.parse import quote
 
 SCHEMA_SQLITE = """
@@ -384,6 +385,43 @@ class PostgresStore(SQLiteStore):
         return _PgConn(conn)
 
 
+def _plain(value):
+    """A driver value the JSON layer can carry: dates and decimals become text."""
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
+    return value
+
+
+def _plain_row(row):
+    if row is None:
+        return None
+    if isinstance(row, dict):
+        return {key: _plain(value) for key, value in row.items()}
+    return row
+
+
+class _PgRows:
+    """Rows out of Postgres, with driver types flattened to text.
+
+    A column created by an earlier build can be a timestamp where this schema
+    says text, and a datetime is not JSON. Reading it as text keeps one shape.
+    """
+
+    def __init__(self, cur):
+        self.cur = cur
+
+    def fetchone(self):
+        return _plain_row(self.cur.fetchone())
+
+    def fetchall(self):
+        return [_plain_row(row) for row in self.cur.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
 class _PgConn:
     """sqlite3-shaped wrapper so one implementation serves both drivers."""
 
@@ -406,7 +444,7 @@ class _PgConn:
         cur = self.conn.cursor()
         cur.execute(sql.replace("?", "%s"), params)
         self._last = cur
-        return cur
+        return _PgRows(cur)
 
     def executescript(self, script: str):
         cur = self.conn.cursor()

@@ -5,7 +5,8 @@ itself states, in the same words, where a user would meet it.
 
 | Not built | Where the app says so | Why |
 | --- | --- | --- |
-| Alternatives for categories outside the six | The advisor panel: "No curated alternatives for this category yet. Curated in this build: …" | A curated option needs a written advantage, disadvantage, privacy line and trade-off. A generated one reads as a guess, and a half-right option is worse than none. |
+| Curated alternatives for categories outside the six | The advisor panel: "No curated options for <category> in this build, so these come from this line's own work items" | Six categories have a written library. Every other category gets structural options built from that requirement's own work items (build the two heaviest pieces first, take a ready-made service for the heaviest piece, do the smallest useful slice), with hours from the same estimator. Those are honest but generic; a curated library per category is still the better answer. |
+| A model-written persona review | The five-reviewer sheet states the findings as rules over the analysis | The five lenses are deterministic rules, so the same brief always produces the same review. Each finding is written from its requirement's own title, effort and work items, but no model reads the brief for this, so a finding can miss a point a person would make. |
 | Editing acceptance criteria | The exported brief shows the criteria as the plan states them | The criteria are curated per work item. Editing them needs a stored per-project override and a diff against the default; neither exists yet. |
 | Client approval from the shared page | The shared page's footer asks the client to approve or correct | The link is read-only. A write path needs an owner check on the token that created it. |
 | Multi-user projects and roles | Projects are listed for the browser that created them | A project is keyed to a browser token. Teams need invites, roles and an audit trail. |

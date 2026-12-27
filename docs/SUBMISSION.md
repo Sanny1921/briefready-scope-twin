@@ -29,9 +29,10 @@ Every line below works on the build this document describes, and each was checke
 - **Scenarios.** A simulation is saved with its numbers and kept in the store, so two options can be compared later.
 - **Compare.** Two scenarios, side by side, on the numbers that decide the conversation.
 - **Export.** One page: acceptance criteria, open questions, risks, effort range, and the diff against the original brief. PDF, Word, Markdown, and a share link.
-- **Advisor.** For any requirement: is it needed (essential, useful, optional, undecided) with reasons, what breaks without it and which requirements depend on it, and curated alternatives with their effort delta, privacy line, trade-off and added risk.
+- **Advisor.** For any requirement: is it needed (essential, useful, optional, undecided) with reasons, what breaks without it and which requirements depend on it, and the other ways to get the same outcome with their effort delta, privacy line, trade-off and added risk. Six categories have a written library; every other requirement still answers, with structural options built from its own work items, and the panel says which kind it is showing.
+- **Five reviewers.** The same plan read by five interests - client, developer, user, security, investor - each raising findings on named requirements with a severity and what it wants, then answering each other where they disagree, ending with the questions to take back to the client.
 - **Projects.** Save, open and delete projects held in the store.
-- **Guide.** A first-visit welcome, and a nine-step tour that walks a real first run: it spotlights Use example brief and waits for that tap, then spotlights Analyse brief and waits for that press, then explains the screens the run produced. A searchable guide sits behind the Guide button for anyone who wants the tour again.
+- **Guide.** A first-visit welcome, and an eleven-step tour that walks a real first run: it spotlights Use example brief and waits for that tap, then spotlights Analyse brief and waits for that press, then explains the screens the run produced. A searchable guide sits behind the Guide button for anyone who wants the tour again.
 
 ## 3. Architecture and implementation
 
@@ -47,11 +48,12 @@ Every line below works on the build this document describes, and each was checke
 
 ## 4. Testing
 
-**Unit tests.** 75 tests in seven files, all passing:
+**Unit tests.** 87 tests in eight files, all passing:
 
 - `test_engine.py` (18): extraction, status bands, effort ranges, dependency links. Assertions are on bands and properties rather than exact strings, so a wording change does not fail the suite and a behaviour change does.
 - `test_leash.py` (14): the schema contract, the single repair attempt, the confidence floor, the audit record, and the fallback when the chain is exhausted.
-- `test_advise.py` (11): necessity levels and their reasons, the removal impact, alternatives and their deltas.
+- `test_advise.py` (13): necessity levels and their reasons, the removal impact, curated alternatives and their deltas, and the generated options that answer a category with no library.
+- `test_personas.py` (10): the five lenses, findings citing real requirements, conflicts pairing two reviewers, the debate answering by finding id, the consolidated counts summing to the finding count.
 - `test_briefdoc.py` (12): document assembly, the assumption lines, the diff against the original brief, and the share snapshot.
 - `test_store.py` (8) and `test_store_api.py` (8): the store interface on SQLite, and the endpoints that use it.
 - `test_graph_unfamiliar.py` (4): a brief the rule tables were not written for, so the graph degrades instead of inventing links.

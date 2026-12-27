@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BriefReady, Scope Twin — submission</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 16mm 17mm; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: #192b45; font-size: 10.2pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; letter-spacing: -0.01em; }
+  .sub { color: #5a6b82; font-size: 9.6pt; margin: 0 0 1mm; }
+  .rule { height: 2px; background: #f47716; width: 34mm; margin: 5mm 0 5mm; }
+  h2 { font-size: 12.4pt; margin: 7mm 0 2mm; padding-bottom: 1.2mm; border-bottom: 1px solid #dde3ec; }
+  h3 { font-size: 10.4pt; margin: 4mm 0 1mm; }
+  p { margin: 0 0 2.4mm; }
+  ul { margin: 0 0 2.6mm; padding-left: 5mm; }
+  li { margin-bottom: 1.1mm; }
+  code, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 9pt; background: #f1f4f9; padding: 0 1mm; border-radius: 2px; }
+  .lead { font-size: 10.6pt; color: #2c3f5c; }
+  .kv { margin: 0 0 1mm; }
+  .kv b { font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.4pt; margin: 0 0 3mm; }
+  th, td { text-align: left; border-bottom: 1px solid #e3e8f0; padding: 1.6mm 2mm; vertical-align: top; }
+  th { background: #f7f9fc; font-weight: 600; }
+  .note { background: #f7f9fc; border-left: 3px solid #f47716; padding: 2.4mm 3mm; font-size: 9.6pt; margin: 0 0 3mm; }
+  .foot { color: #5a6b82; font-size: 9pt; margin-top: 6mm; border-top: 1px solid #dde3ec; padding-top: 2mm; }
+  .avoid { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>BriefReady, Scope Twin</h1>
+<p class="sub">Team POINTLESS.EXE, CodeWarriors India 2026</p>
+<p class="sub">Live: https://briefready-scope-twin-1ccv.vercel.app</p>
+<p class="sub">Repo: https://github.com/Sanny1921/briefready-scope-twin</p>
+<p class="sub">Build described here: branch <code>round-3</code>, app code as of commit <code>da105dc</code>, with the documentation and this PDF in the documentation commit that follows on the same branch</p>
+<div class="rule"></div>
+
+<p class="lead">BriefReady turns a client brief into a scope you can test: every requirement is marked Confirmed, Unclear or Missing against the brief's own words, the dependencies between requirements are drawn, a proposed change can be simulated before anyone commits to it, five different interests read the same plan and answer each other, and the result exports as one page the client can answer.</p>
+
+<h2>1. What round 3 adds</h2>
+<p><b>Improvement 1, the model on a leash, and the leash is measurable.</b> Extraction runs through one pinned model with a fixed list of known-supported fallbacks, a strict response schema, one repair attempt when the response does not match it, and a confidence floor below which the line is not shown as the model's work. Every call is recorded with what happened to it, so "the model decided this" is a row in a table rather than a claim in a document. When no key is configured, or the chain is exhausted, the deterministic reader answers instead and the interface says which path ran. Each requirement then shows the split: what the rules read, and what the engine computed.</p>
+<p><b>Improvement 2, scenario history and comparison on a real store.</b> Projects and scenarios live in Postgres (Supabase, reached from the Python functions over its connection pooler, with SQLite as the fallback so the app runs with no database). A simulation is saved with its own numbers, several variants are kept side by side, two are compared on requirement count, dependency links, effort delta and risk, and one is promoted back to the baseline.</p>
+<p><b>Improvement 3, the brief that writes itself back.</b> The exported document carries the confirmed requirements with acceptance criteria, the open questions, the risks and the effort range, plus what changed against the original brief. It is built on the server, not printed from the page: PDF through print CSS, Word, Markdown, and a read-only share link at <code>/s/&lt;id&gt;</code> that reads its snapshot back from the store.</p>
+
+<h2>2. Feature list</h2>
+<p>Every line below works on the build this document describes, and each was checked in a browser rather than inferred from the code.</p>
+<ul>
+  <li><b>Brief intake.</b> Paste a brief, or load the example. Analyse returns the requirement set with the sentence each one came from.</li>
+  <li><b>Requirement explorer.</b> Selecting a requirement shows its status, confidence, quoted evidence, the assumptions behind it, and the split between the rules and the engine.</li>
+  <li><b>Dependency graph.</b> 22 links across the 13 requirements of the demo brief, with affected items highlighted when a change is simulated.</li>
+  <li><b>Add a requirement.</b> A change in plain language is read against the existing scope: it can extend an item, add one, or be flagged as a question the brief never answers.</li>
+  <li><b>Simulate impact.</b> Baseline unchanged; requirement count, links, effort range, new risks and open decisions are shown before anything is applied.</li>
+  <li><b>Apply or discard.</b> Applying moves the baseline and rewrites the brief. Discarding leaves the project untouched.</li>
+  <li><b>Scenarios.</b> A simulation is saved with its numbers and kept in the store, so two options can be compared later.</li>
+  <li><b>Compare.</b> Two scenarios, side by side, on the numbers that decide the conversation, including the cost and complexity of each.</li>
+  <li><b>Export.</b> One page: acceptance criteria, open questions, risks, effort range, and the diff against the original brief. PDF, Word, Markdown, and a share link.</li>
+  <li><b>Advisor.</b> For any requirement: is it needed (essential, useful, optional, undecided) with reasons, what breaks without it and which requirements depend on it, and the other ways to get the same outcome with their effort delta, privacy line, trade-off and added risk. Six categories have a written library of alternatives; every other requirement still answers, with structural options built from its own work items, and the panel says which kind it is showing.</li>
+  <li><b>Five reviewers.</b> The same plan read by five interests - client, developer, user, security, investor - each raising findings on named requirements with a severity and what it wants, then answering each other where they disagree. Findings are written from each requirement's own title, effort band and work items, and the review ends with the questions to take back to the client.</li>
+  <li><b>Projects.</b> Save, open and delete projects held in the store.</li>
+  <li><b>Guide.</b> A first-visit welcome, and an eleven-step tour that walks a real first run: it spotlights Use example brief and waits for that tap, then Analyse brief and waits for that press, then explains the screens the run produced. A searchable guide sits behind the Guide button for anyone who wants the tour again.</li>
+</ul>
+
+<h2>3. Architecture and implementation</h2>
+<p><b>Front end.</b> React with Vite, Tailwind for the shell and hand-written CSS for the workspace. One screen: a left step rail, the working canvas, a right inspector, and sheets for projects, scenarios, export, add-ons and the five reviewers. No client-side state library; the analysis payload is the single source the panels read from.</p>
+<p><b>Server.</b> Python functions on Vercel, one module per job: <code>analyze</code>, <code>simulate</code>, <code>apply</code>, <code>projects</code>, <code>scenarios</code>, <code>compare</code>, <code>export</code>, <code>advisor</code>, <code>personas</code>, <code>health</code>, <code>models</code>. Standard library only, no third-party Python packages, no build step for the functions. The public contract is described in <code>public/openapi.json</code> and summarised for machines in <code>llms.txt</code> and <code>llms-full.txt</code>.</p>
+<p><b>The engine.</b> Requirement extraction, dependency links and effort are computed deterministically from work items and rule tables, so the same brief produces the same answer twice. The model sits in front of that engine, not in place of it: its output must pass the schema, and anything it cannot answer falls back to the rules. The advisor's alternatives and the five reviews are computed the same way: rules over the analysis, no model call, so the same brief always produces the same review.</p>
+<p><b>The store.</b> Four tables in Postgres: <code>projects</code>, <code>scenarios</code>, <code>brief_exports</code>, <code>decisions</code>. The same interface runs on SQLite when no connection string is configured, which is how the tests and the local build work. The connection string is assembled at runtime from environment variables; no credential is written to a file or a log.</p>
+<p><b>Deployment.</b> Vercel, with Supabase as a separate project. Model keys are configured for the production environment only, so the preview build and the local build run the deterministic rule path. The numbers in section 6 come from that path.</p>
+
+<h2>4. Testing</h2>
+<p><b>Unit tests.</b> 87 tests in eight files, all passing:</p>
+<ul>
+  <li><code>test_engine.py</code> (18): extraction, status bands, effort ranges, dependency links. Assertions are on bands and properties rather than exact strings, so a wording change does not fail the suite and a behaviour change does.</li>
+  <li><code>test_leash.py</code> (14): the schema contract, the single repair attempt, the confidence floor, the audit record, and the fallback when the chain is exhausted.</li>
+  <li><code>test_advise.py</code> (13): necessity levels and their reasons, the removal impact, curated alternatives and their deltas, and the generated options that answer a category with no library - their hours are their own work items' hours, and every one carries a disadvantage and a privacy line.</li>
+  <li><code>test_personas.py</code> (10): the five lenses, findings citing real requirements, conflicts pairing two reviewers, the debate answering by finding id, the consolidated counts summing to the finding count, and a single-persona request.</li>
+  <li><code>test_briefdoc.py</code> (12): document assembly, the assumption lines, the diff against the original brief, and the share snapshot.</li>
+  <li><code>test_store.py</code> (8) and <code>test_store_api.py</code> (8): the store interface on SQLite, and the endpoints that use it.</li>
+  <li><code>test_graph_unfamiliar.py</code> (4): a brief the rule tables were not written for, so the graph degrades instead of inventing links.</li>
+</ul>
+<p><b>Browser passes.</b> Every module was driven with real clicks and read back as a screenshot: module captures, a recorded journey through the whole flow, and a stranger pass on a fresh browser with no stored state. The stranger pass checks the first-visit welcome and tour, the empty states before a brief is analysed, the phone width (390 px, no horizontal overflow), the full flow from the example brief, and a clean console. The MacBook viewports were measured rather than eyeballed: 1280x800, 1440x900, 1512x982 and 1728x1117, with the card, the rings and the panel content inside the viewport at each size.</p>
+<p><b>What the tests do not cover.</b> The model path itself needs keys and network, so it is exercised by hand rather than in the suite. The exported PDF is checked by eye, because print CSS is browser-specific. The five-reviewer wording is varied by rule, not by a model, so a finding can miss a point a person would make; that boundary is stated in the app and in <code>docs/NOT-BUILT.md</code>.</p>
+
+<h2>5. What is not built</h2>
+<p>The full list is in <code>docs/NOT-BUILT.md</code>, and each line is also stated inside the app where a user meets it: curated alternatives for categories outside the six (the rest get structural options built from the requirement's own work items, and the panel says so), a model-written persona review (the five lenses are deterministic rules), editing acceptance criteria, client approval from the shared page, multi-user projects and roles, money estimates, a mobile app, a video walkthrough inside the app, and live collaboration. Nothing in the interface is a stub: where a feature could not be finished it is declared, not greyed out.</p>
+
+<h2>6. Numbers from the demo run</h2>
+<p class="kv"><b>Demo brief:</b> e-commerce site with authentication, product listings, cart and checkout, plus subscription billing.</p>
+<p class="kv"><b>Requirements:</b> 13. <b>Dependency links:</b> 22. <b>Effort:</b> 194 to 262 hours. <b>Status:</b> 5 confirmed, 8 missing.</p>
+<p class="kv"><b>Scenario "Add loyalty points customers can collect and spend":</b> 14 requirements, 2 links, +3 to +5 hours.</p>
+<p class="kv"><b>Scenario "Add customer reviews on products":</b> 14 requirements, 3 links, +6 to +8 hours.</p>
+<p class="kv"><b>Advisor on User authentication:</b> essential; removing it breaks the requirements that depend on it. Curated alternatives: magic-link sign-in, passkeys with an email fallback, anonymous sessions with an optional account, each with its own effort delta.</p>
+<p class="kv"><b>Advisor on Product Catalog</b> (no curated library for that category): three structural options - build the two heaviest pieces first, use an existing service for the heaviest piece, do the smallest useful slice - each costed from its own work items, with the panel stating that these come from the line's own work items.</p>
+<p class="kv"><b>Five reviewers on the same brief:</b> 33 findings, 17 high, 9 conflicts between reviewers, 8 requirements the brief never mentions, 23 questions for the client. By reviewer: client 8, developer 9, user 9, security 4, investor 3.</p>
+<p class="kv"><b>Promote:</b> promoting a scenario inside the app moves the baseline fingerprint without a reload, and the new fingerprint equals the simulation's own twin fingerprint.</p>
+
+<h2>7. Roadmap</h2>
+<p>In the order it would be built, with the reason each line is not here yet. The full version is in <code>docs/ROADMAP.md</code>.</p>
+<ol>
+  <li><b>A second reviewer on the exported brief.</b> The shared page already stores a snapshot per link; the missing half is approve and correct buttons with a write path and an owner check on the token that created the link.</li>
+  <li><b>Curated libraries for the remaining categories.</b> Every category already answers; six have a written library and the rest get structural options. Each new library is a written set of advantages, disadvantages, privacy lines and trade-offs, not a code change.</li>
+  <li><b>A model-written persona review.</b> The five lenses are rules today, so the wording varies by requirement but not by reading. A model behind the same shapes would catch what a rule cannot, and the interface would not change.</li>
+  <li><b>Real acceptance-criteria editing.</b> Needs a per-requirement override stored beside the project and a diff against the curated default.</li>
+  <li><b>Effort calibration.</b> The band is the engine's own arithmetic on work items; after a few real projects the ratio should come from recorded actuals.</li>
+  <li><b>Multi-user projects.</b> Today a project belongs to a browser token. Teams need an invite, a role and an audit line per change.</li>
+  <li><b>A change log per project.</b> Every simulation, promotion and export is already stored with a timestamp; one timeline over them would answer "what changed since the client last looked".</li>
+</ol>
+<p>Deliberately not on the roadmap: generating the requirement set with no deterministic engine behind it, a chat interface over the brief, and estimating in money rather than hours with a visible rate control.</p>
+
+<h2>8. Links</h2>
+<p class="kv"><b>Live:</b> https://briefready-scope-twin-1ccv.vercel.app</p>
+<p class="kv"><b>Repo:</b> https://github.com/Sanny1921/briefready-scope-twin</p>
+<p class="kv"><b>Walkthrough:</b> recorded from the build described here, with the actions, the cursor and the changed panel called out.</p>
+<p class="kv"><b>Sample export:</b> the PDF this build produces from the demo brief.</p>
+
+<p class="foot">BriefReady, Scope Twin. This document describes the build at commit <code>da105dc</code> on branch <code>round-3</code>; every claim in section 2 and section 6 was read back from the running build, not from the source.</p>
+
+</body>
+</html>

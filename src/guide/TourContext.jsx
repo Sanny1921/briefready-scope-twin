@@ -48,10 +48,20 @@ export function TourProvider({ state, nav, children }) {
   // A step whose component is not on screen is not part of the run. A gated
   // step stays in the run while it waits, so the tour can stop and ask for the
   // interaction that produces the missing screen.
-  const steps = useMemo(
+  const liveSteps = useMemo(
     () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true) || step.waitOn),
     [state],
   )
+
+  // The run is frozen the moment it starts: one list drives the step label and
+  // the "3 of 9" counter, and the total cannot shrink under the user when a
+  // gate opens halfway through.
+  const [runIds, setRunIds] = useState(null)
+  const steps = useMemo(() => {
+    if (!runIds) return liveSteps
+    const byId = new Map(TOUR_STEPS.map((item) => [item.id, item]))
+    return runIds.map((id) => byId.get(id)).filter(Boolean)
+  }, [runIds, liveSteps])
 
   const index = useMemo(() => {
     const found = steps.findIndex((item) => item.id === stepId)
@@ -106,6 +116,7 @@ export function TourProvider({ state, nav, children }) {
       const next = target ? target.id : ''
       setVisited(true)
       setPanelOpen(false)
+      setRunIds(list.map((item) => item.id))
       setStepId(next)
       setStatus('tour')
       remember({ visited: true, step: list.findIndex((item) => item.id === next), stepId: next })
@@ -119,6 +130,7 @@ export function TourProvider({ state, nav, children }) {
     const target = (saved && list.find((item) => item.id === saved)) || list[Math.min(resumeStep, Math.max(list.length - 1, 0))]
     setVisited(true)
     setPanelOpen(false)
+    setRunIds(list.map((item) => item.id))
     setStepId(target ? target.id : '')
     setStatus('tour')
   }, [state, resumeStep])

@@ -24,11 +24,21 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
   const [recommendation, setRecommendation] = useState(null)
   const [busy, setBusy] = useState(false)
 
+  // Reading the list must always finish: a loading line that never clears is
+  // how the sheet used to sit on "Reading the saved scenarios..." with a saved
+  // scenario already in the store. The watchdog is the belt to that braces.
   const refresh = async () => {
     setLoading(true)
-    const list = await cloudScenarios(projectId)
-    setRows(list)
-    setLoading(false)
+    const watchdog = setTimeout(() => setLoading(false), 8000)
+    try {
+      const list = await cloudScenarios(projectId)
+      setRows(list)
+    } catch (problem) {
+      setRows([])
+    } finally {
+      clearTimeout(watchdog)
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -170,7 +180,7 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
 
           <div className="s-sec" style={{ marginTop: 14 }}>
             <div className="s-sec-label">Saved scenarios · {rows.length}</div>
-            {loading ? (
+            {loading && !rows.length ? (
               <div className="s-empty" style={{ marginTop: 7 }}>
                 Reading the saved scenarios…
               </div>

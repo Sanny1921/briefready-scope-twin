@@ -85,20 +85,34 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
   }
 
   const promote = async (id) => {
-    setBusy(true)
-    const response = await fetch('/api/scenarios', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'promote', scenario_id: id }),
-    })
-    const data = await response.json().catch(() => ({}))
-    setBusy(false)
-    if (!response.ok) {
-      setError(data.error || 'That scenario could not be promoted.')
+    if (!id) {
+      setError('That scenario has no id, so it cannot be promoted. Save it again.')
       return
     }
-    await refresh()
+    setBusy(true)
+    setError(null)
+    let data = {}
+    let ok = false
+    try {
+      const response = await fetch('/api/scenarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'promote', scenario_id: id }),
+      })
+      data = await response.json().catch(() => ({}))
+      ok = response.ok
+      if (!ok) setError(data.error || 'That scenario could not be promoted.')
+    } catch (problem) {
+      setError('The promote did not reach the server. Try again.')
+    } finally {
+      setBusy(false)
+    }
+    if (!ok) return
+    // The project the store just wrote is in the response. Show it first, then
+    // re-read the list in the background: waiting for that list is what left the
+    // sheet on "Reading the saved scenarios..." with the old baseline on screen.
     if (onPromote) onPromote(data)
+    refresh().catch(() => {})
   }
 
   const totals = useMemo(() => {

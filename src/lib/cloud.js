@@ -21,11 +21,25 @@ export function ownerToken() {
 }
 
 async function post(path, body) {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  // A request that never settles is worse than one that fails: the screen sits
+  // on a loading line with no way out. Twenty seconds is longer than any of
+  // these calls takes, and short enough that a person still waits for it.
+  const control = typeof AbortController === 'function' ? new AbortController() : null
+  const timer = control ? setTimeout(() => control.abort(), 20000) : null
+  let response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: control ? control.signal : undefined,
+    })
+  } catch (error) {
+    if (error && error.name === 'AbortError') throw new Error('The server did not answer in time.')
+    throw error
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
   return data

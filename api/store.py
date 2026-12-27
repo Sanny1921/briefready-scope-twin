@@ -340,8 +340,42 @@ class PostgresStore(SQLiteStore):
 
     kind = "postgres"
 
+    EXPECTED = {
+        "projects": ["id", "owner_token", "title", "brief", "fingerprint", "engine",
+                     "analysis", "created_at", "updated_at"],
+        "scenarios": ["id", "project_id", "name", "change_text", "baseline_fingerprint",
+                      "snapshot", "impact", "created_at", "promoted_at"],
+        "brief_exports": ["id", "project_id", "fingerprint", "title", "document", "created_at"],
+        "decisions": ["project_id", "fingerprint", "requirement_id", "kind",
+                      "title_snapshot", "status_snapshot", "created_at"],
+    }
+
     def __init__(self, dsn: str):
         self.dsn = dsn
+        self._ensure_schema()
+
+    def _ensure_schema(self):
+        """Create the tables, and bring an older table up to this schema.
+
+        A table created by an earlier build keeps its columns: create-if-not-exists
+        does nothing to it. So every expected column is added when missing, and a
+        NOT NULL on a column this code does not write is dropped, which is what an
+        insert would otherwise trip over.
+        """
+        with self._connect() as conn:
+            conn.executescript(SCHEMA_SQLITE)
+            for table, columns in self.EXPECTED.items():
+                rows = conn.execute(
+                    "select column_name, is_nullable from information_schema.columns"
+                    " where table_schema='public' and table_name=?", (table,)
+                ).fetchall()
+                have = {row["column_name"]: row["is_nullable"] for row in rows}
+                for column in columns:
+                    if column not in have:
+                        conn.execute("alter table %s add column if not exists %s text" % (table, column))
+                for column, nullable in have.items():
+                    if column not in columns and nullable == "NO":
+                        conn.execute("alter table %s alter column %s drop not null" % (table, column))
 
     def _connect(self):  # pragma: no cover - exercised against the live project
         import psycopg2

@@ -5,6 +5,7 @@ tests hold the behaviour; the live project is checked separately with a real
 connection.
 """
 import os
+from unittest import mock
 import sys
 import tempfile
 import unittest
@@ -90,7 +91,10 @@ class StoreBehaviour(unittest.TestCase):
     def test_a_connection_string_selects_postgres(self):
         os.environ["DATABASE_URL"] = "postgresql://u:p@h:6543/postgres"
         try:
-            self.assertEqual(store.backend().kind, "postgres")
+            # choosing the backend must not need a reachable database: the schema
+            # check runs on first use, so a machine with no network still passes
+            with mock.patch.object(store.PostgresStore, "_ensure_schema", lambda self: None):
+                self.assertEqual(store.backend().kind, "postgres")
             self.assertTrue(store.describe()["hosted"])
         finally:
             os.environ.pop("DATABASE_URL", None)

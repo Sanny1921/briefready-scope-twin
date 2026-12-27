@@ -816,11 +816,9 @@ def _pdf_short(doc: Dict[str, Any]) -> bytes:
     risks = doc.get("risks") or []
     if risks:
         _short_section(pdf, "What can go wrong", "%d" % len(risks))
-        for risk in risks:
-            pdf.space(3)
-            pdf.para("%s (%s): %s" % (risk.get("title") or "", risk.get("severity") or "",
-                                      risk.get("reason") or ""),
-                     size=9.3, leading=12.2, colour=INK_SOFT, indent=12, width=pdf.width - 12)
+        pdf.bullets(["%s (%s): %s" % (risk.get("title") or "", risk.get("severity") or "",
+                                       risk.get("reason") or "") for risk in risks],
+                    size=9.3, leading=12.2, indent=4)
 
     effort = doc.get("effort") or {}
     _short_section(pdf, "Effort")

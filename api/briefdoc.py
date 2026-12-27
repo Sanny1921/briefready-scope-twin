@@ -601,7 +601,9 @@ def _short_done_when(requirement: Dict[str, Any], used: set) -> str:
             used.add(_norm(line))
             return line
     title = _clean(requirement.get("title") or "")
-    line = "Done when %s is in place and the client has seen it." % (
+    # No "Done when" prefix here: every renderer already puts one in front of
+    # this line, and two of them read as a mistake.
+    line = "%s is in place and the client has seen it." % (
         title[:1].lower() + title[1:] if title else "it")
     used.add(_norm(line))
     return line
@@ -617,13 +619,20 @@ def _short_rows(scope: Dict[str, Any],
     """
     settled = [item for item in scope["groups"][0]["items"]]
     by_id = {req.get("id"): req for req in (requirements or [])}
+    # How many requirements share each category. A category with one requirement
+    # was never split, so its work is its own and its line stands as written.
+    category_counts: Dict[str, int] = {}
+    for req in requirements or []:
+        category = req.get("category") or "Other"
+        category_counts[category] = category_counts.get(category, 0) + 1
     used: set = set()
     rows: List[Dict[str, Any]] = []
     for item in settled[:SHORT_BUILD_LIMIT]:
         req = by_id.get(item.get("id")) or item
-        if req.get("work_items") and not _names_its_work(req):
+        shared = category_counts.get(req.get("category") or "Other", 1) > 1
+        if req.get("work_items") and shared and not _names_its_work(req):
             title = _clean(item.get("title") or "")
-            done = "Done when %s is in place and the client has seen it." % (
+            done = "%s is in place and the client has seen it." % (
                 title[:1].lower() + title[1:] if title else "it")
             used.add(_norm(done))
         else:

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Failure from './Failure.jsx'
 
 /*
@@ -57,17 +57,34 @@ function Delta({ value }) {
   )
 }
 
-export default function Advisor({ analysis, requirement, project }) {
+export default function Advisor({ analysis, requirement, project, onOpenChange }) {
   const [open, setOpen] = useState(false)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+  const box = useRef(null)
+
+  // The tour needs to know when this panel is actually open, not when its
+  // button was pressed: an empty panel is not a screen worth pointing at.
+  useEffect(() => {
+    if (onOpenChange) onOpenChange(open)
+  }, [open, onOpenChange])
 
   useEffect(() => {
     setData(null)
     setError(null)
     setOpen(false)
   }, [requirement ? requirement.id : ''])
+
+  // The panel opens inside the inspector rail, which scrolls on its own. Without
+  // this the answer renders below the fold and the press looks like it did nothing.
+  useEffect(() => {
+    if (!open || !data) return
+    const node = box.current
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+  }, [open, data])
 
   const load = async () => {
     setLoading(true)
@@ -95,9 +112,11 @@ export default function Advisor({ analysis, requirement, project }) {
   }
 
   return (
-    <div className="s-sec adv">
-      <button type="button" className="s-btn s-btn-ghost adv-toggle" onClick={toggle} aria-expanded={open}>
-        {open ? 'Hide the alternatives' : 'Could this be done another way?'}
+    <div className="s-sec adv" ref={box} data-tour="advisor-panel">
+      <button type="button" className="s-btn s-btn-ghost adv-toggle" data-tour="advisor" onClick={toggle} aria-expanded={open}>
+        {open
+          ? (data && data.alternatives && data.alternatives.length ? 'Hide the alternatives' : 'Hide')
+          : 'Could this be done another way?'}
       </button>
 
       {open && loading ? <div className="s-empty" style={{ marginTop: 8 }}>Working through the options…</div> : null}
@@ -109,6 +128,46 @@ export default function Advisor({ analysis, requirement, project }) {
 
       {open && data ? (
         <>
+          <div className="adv-block">
+            <div className="s-sec-label">Other ways to get the same outcome</div>
+            {data.block_note ? <div className="adv-note">{data.block_note}</div> : null}
+            {data.shared_note ? <div className="adv-note">{data.shared_note}</div> : null}
+            {data.alternatives.length ? (
+              data.alternatives.map((option) => (
+                <div className="adv-option" key={option.name}>
+                  <div className="adv-option-head">
+                    <span className="adv-option-name">{option.name}</span>
+                    <Delta value={option.delta} />
+                  </div>
+                  <div className="adv-option-how">{option.how}</div>
+                  <ul className="adv-pros">
+                    {option.advantages.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <ul className="adv-cons">
+                    {option.disadvantages.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  {option.privacy.length ? (
+                    <div className="adv-privacy">Privacy: {option.privacy.join(' ')}</div>
+                  ) : null}
+                  {option.tradeoffs.length ? (
+                    <div className="adv-note">Trade-off: {option.tradeoffs.join(' ')}</div>
+                  ) : null}
+                  {option.delta.risks.length ? (
+                    <div className="adv-note">Adds risk: {option.delta.risks.join(', ')}.</div>
+                  ) : null}
+                </div>
+              ))
+            ) : (
+              <div className="s-empty" style={{ marginTop: 7 }}>
+                No curated alternatives for {requirement.category} yet. Curated in this build:{' '}
+                {data.categories.join(', ')}.
+              </div>
+            )}
+          </div>
           <div className="adv-block">
             <div className="s-sec-label">Is it needed?</div>
             <div className="adv-level" style={{ color: LEVEL_COLOR[data.necessity.level] }}>
@@ -155,46 +214,6 @@ export default function Advisor({ analysis, requirement, project }) {
             <div className="adv-note">{data.consequences.modify.note}</div>
           </div>
 
-          <div className="adv-block">
-            <div className="s-sec-label">Other ways to get the same outcome</div>
-            {data.block_note ? <div className="adv-note">{data.block_note}</div> : null}
-            {data.shared_note ? <div className="adv-note">{data.shared_note}</div> : null}
-            {data.alternatives.length ? (
-              data.alternatives.map((option) => (
-                <div className="adv-option" key={option.name}>
-                  <div className="adv-option-head">
-                    <span className="adv-option-name">{option.name}</span>
-                    <Delta value={option.delta} />
-                  </div>
-                  <div className="adv-option-how">{option.how}</div>
-                  <ul className="adv-pros">
-                    {option.advantages.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  <ul className="adv-cons">
-                    {option.disadvantages.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  {option.privacy.length ? (
-                    <div className="adv-privacy">Privacy: {option.privacy.join(' ')}</div>
-                  ) : null}
-                  {option.tradeoffs.length ? (
-                    <div className="adv-note">Trade-off: {option.tradeoffs.join(' ')}</div>
-                  ) : null}
-                  {option.delta.risks.length ? (
-                    <div className="adv-note">Adds risk: {option.delta.risks.join(', ')}.</div>
-                  ) : null}
-                </div>
-              ))
-            ) : (
-              <div className="s-empty" style={{ marginTop: 7 }}>
-                No curated alternatives for {requirement.category} yet. Curated in this build:{' '}
-                {data.categories.join(', ')}.
-              </div>
-            )}
-          </div>
         </>
       ) : null}
     </div>

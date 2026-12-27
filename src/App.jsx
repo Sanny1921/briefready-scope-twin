@@ -97,6 +97,7 @@ export default function App() {
   const [notice, setNotice] = useState(null)
   const [stage, setStage] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
+  const [advisorOpen, setAdvisorOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [addonsOpen, setAddonsOpen] = useState(false)
@@ -498,6 +499,12 @@ export default function App() {
   const guideNav = useMemo(
     () => ({
       openInspector: () => setMobileOpen(true),
+      openAdvisor: () => {
+        const list = (analysis && analysis.project && analysis.project.requirements) || []
+        const pick = list.find((item) => /auth|account|sign in|login/i.test(item.title || '')) || list[0]
+        if (pick) setSelectedId(pick.id)
+        setMobileOpen(true)
+      },
       closeInspector: () => setMobileOpen(false),
       openUpdatedBrief: () => setSheet('brief'),
       closeSheets: () => setSheet(null),
@@ -509,17 +516,18 @@ export default function App() {
         setChange((current) => (current.trim() ? current : TOUR_EXAMPLE))
       },
     }),
-    [],
+    [analysis],
   )
 
   const guideState = useMemo(
     () => ({
       hasBrief: Boolean(brief && brief.trim()),
       hasAnalysis: Boolean(analysis),
+      hasAdvisor: advisorOpen,
       hasSim: Boolean(sim),
       hasApplied: Boolean(applied),
     }),
-    [brief, analysis, sim, applied],
+    [brief, analysis, advisorOpen, sim, applied],
   )
 
   const requirement = analysis && selectedId
@@ -623,6 +631,7 @@ export default function App() {
         </main>
 
         <Inspector
+          onAdvisorChange={setAdvisorOpen}
           analysis={analysis}
           requirement={requirement}
           titles={titles}

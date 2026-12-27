@@ -9,6 +9,7 @@ import GuidePanel from './GuidePanel.jsx'
 // Where a waiting step points: at the control that produces the missing state.
 const WAIT_TARGETS = {
   analysis: ['[data-tour="brief-input"]', '[data-tour="analyse"]'],
+  advised: ['[data-tour="advisor"]'],
   sim: ['[data-tour="change-input"]', '[data-tour="simulate-button"]'],
   applied: ['[data-tour="apply"]'],
 }

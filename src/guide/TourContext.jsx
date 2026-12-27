@@ -3,7 +3,7 @@ import { STORAGE_KEY, TOUR_STEPS } from './tourConfig.js'
 
 const TourContext = createContext(null)
 
-const WAIT_STATE = { brief: 'hasBrief', analysis: 'hasAnalysis', sim: 'hasSim', applied: 'hasApplied' }
+const WAIT_STATE = { brief: 'hasBrief', analysis: 'hasAnalysis', advised: 'hasAdvisor', sim: 'hasSim', applied: 'hasApplied' }
 
 function readStore() {
   const empty = { completed: false, visited: false, step: 0, stepId: '' }

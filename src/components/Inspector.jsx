@@ -42,7 +42,7 @@ function Compare({ label, before, after, delta }) {
   )
 }
 
-function RequirementDetail({ requirement, titles, onClear, analysis, project }) {
+function RequirementDetail({ requirement, titles, onClear, analysis, project, onAdvisorChange }) {
   const req = requirement
   return (
     <>
@@ -115,7 +115,7 @@ function RequirementDetail({ requirement, titles, onClear, analysis, project }) 
         </div>
       ) : null}
 
-      <Advisor analysis={analysis} requirement={req} project={project} />
+      <Advisor analysis={analysis} requirement={req} project={project} onOpenChange={onAdvisorChange} />
 
       <div className="s-sec">
         <div className="s-sec-label">Needs</div>
@@ -501,6 +501,7 @@ export default function Inspector(props) {
     onDiscard,
     onOpenReport,
     onOpenBrief,
+    onAdvisorChange,
     onSelect,
     onClear,
     open = false,
@@ -537,6 +538,7 @@ export default function Inspector(props) {
         />
       ) : requirement ? (
         <RequirementDetail
+          onAdvisorChange={onAdvisorChange}
           requirement={requirement}
           titles={titles}
           onClear={onClear}

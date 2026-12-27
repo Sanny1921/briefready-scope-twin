@@ -1,16 +1,23 @@
 """BriefReady service layer: orchestrates extraction, simulation and apply."""
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
+import time
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import advise
+import briefdoc
 import engine  # noqa: E402
+import personas_engine  # noqa: E402
 import extract_rules  # noqa: E402
 import gemini  # noqa: E402
+import leash  # noqa: E402
 import providers  # noqa: E402
+import store  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
 EXAMPLE_CHANGE = "Include subscription payments with recurring billing."
@@ -43,19 +50,48 @@ def _engine_info(name: str, detail: str, model: Optional[str] = None, provider: 
 def _extract(brief: str, allow_llm: bool = True):
     """Return (requirements, engine_info). Falls back to rules, never raises."""
     if allow_llm and providers.providers():
+        started = time.time()
         try:
             result = providers.extract(brief)
             served = result["provider"]
+            # Improvement 1: the confidence floor is applied per line. A line
+            # the model is not sure about is not presented as the model's
+            # work; it is dropped here and the deterministic pass fills the
+            # scope instead, so the reader never sees a guess dressed as an
+            # answer.
+            kept, low = leash.split_by_floor(result["requirements"])
+            if not kept:
+                raise RuntimeError(
+                    "every line the model returned fell below the confidence floor (%.2f)" % leash.confidence_floor()
+                )
             detail = (
                 "The AI read the brief and marked each requirement Confirmed, Unclear or Missing. "
                 "Dependencies, effort and risk were computed by the Python engine."
             )
             if result.get("shifted"):
                 detail += " The first provider in the chain was unavailable, so the next one answered."
+            if low:
+                detail += " %d line%s fell below the confidence floor and the rules pass answered %s instead." % (
+                    len(low),
+                    "" if len(low) == 1 else "s",
+                    "it" if len(low) == 1 else "them",
+                )
             info = _engine_info("ai", detail, result["model"], served)
             info["shifted"] = bool(result.get("shifted"))
-            return result["requirements"], info
+            info["low_confidence"] = len(low)
+            info["repaired"] = any(item.get("repaired") for item in kept)
+            leash.record(
+                "repaired" if info["repaired"] else "ok",
+                provider=served,
+                model=result["model"],
+                latency_ms=int((time.time() - started) * 1000),
+                requirements_out=len(kept),
+                low_confidence=len(low),
+                repaired=info["repaired"],
+            )
+            return kept, info
         except Exception as error:  # noqa: BLE001 - fall back, never break the demo
+            leash.record("refused", latency_ms=int((time.time() - started) * 1000), detail=_short(str(error), 120))
             return extract_rules.detect_requirements(brief), _engine_info(
                 "rules",
                 "No AI provider could answer (%s), so the deterministic rule-based extractor was used."
@@ -219,5 +255,256 @@ def health() -> Dict[str, Any]:
         "ai_provider_count": len(chain),
         "gemini_key_present": bool(gemini.api_key()) or any(p["provider"].startswith("gemini") for p in chain),
         "last_extraction": dict(providers.LAST),
+        "extraction_audit": leash.summary(),
         "example": example(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Improvement 2: projects and scenarios
+# ---------------------------------------------------------------------------
+# Thin wrappers over the store. The API layer stays a router; every rule about
+# what a project or a scenario is lives here.
+
+def _owner(body: Dict[str, Any]) -> str:
+    token = str(body.get("owner_token") or "").strip()
+    if len(token) < 8:
+        raise ValueError("A browser token is required to save a project.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def save_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Nothing to save: analyse a brief first.")
+    return store.backend().save_project(_owner(body), analysis)
+
+
+def list_projects(body: Dict[str, Any]) -> Dict[str, Any]:
+    owner = _owner(body)
+    backend = store.backend()
+    return {"projects": backend.list_projects(owner), "store": store.describe()}
+
+
+def get_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    if not project_id:
+        raise ValueError("A project id is required.")
+    found = store.backend().get_project(project_id)
+    if not found:
+        raise ValueError("No project with that id.")
+    return found
+
+
+def save_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    name = str(body.get("name") or "").strip()
+    snapshot = body.get("snapshot")
+    impact = body.get("impact")
+    if not project_id or not name:
+        raise ValueError("A scenario needs a project and a name.")
+    if not isinstance(snapshot, dict) or not isinstance(impact, dict):
+        raise ValueError("A scenario needs the simulated project and its impact report.")
+    return store.backend().save_scenario(
+        project_id, name, str(body.get("change_text") or ""), snapshot, impact,
+        str(body.get("baseline_fingerprint") or ""),
+    )
+
+
+def list_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    if not project_id:
+        raise ValueError("A project id is required.")
+    return {"scenarios": store.backend().list_scenarios(project_id)}
+
+
+def delete_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    scenario_id = str(body.get("scenario_id") or "").strip()
+    if not scenario_id:
+        raise ValueError("A scenario id is required.")
+    return {"deleted": store.backend().delete_scenario(scenario_id)}
+
+
+def promote_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
+    scenario_id = str(body.get("scenario_id") or "").strip()
+    if not scenario_id:
+        raise ValueError("A scenario id is required.")
+    # The promoted project must carry the fingerprint of what it now holds, not
+    # the fingerprint it had before the change: that number is the only visible
+    # proof in the header that the baseline moved.
+    backend = store.backend()
+    snapshot = backend.scenario_snapshot(scenario_id)
+    # Rebuild the whole analysis for the promoted project, not just a fingerprint:
+    # the screen reads metrics, effort, risks and the graph straight off it, and a
+    # promoted project with empty numbers would break the panels that show them.
+    analysis = None
+    if isinstance(snapshot, dict) and snapshot.get("requirements"):
+        requirements = snapshot["requirements"]
+        edges = engine.graph_edges(requirements)
+        # The snapshot's own requirements are kept exactly as the scenario saved
+        # them, so the promoted project's fingerprint is the one the simulation
+        # reported for that change, not a number produced by rebuilding it.
+        analysis = {
+            "project": snapshot,
+            "fingerprint": engine.project_fingerprint(snapshot),
+            "graph": engine.build_graph(requirements, edges),
+            "effort": engine.compute_effort(requirements),
+            "metrics": {
+                "total": len(requirements),
+                "confirmed": sum(1 for r in requirements if r.get("status") == "confirmed"),
+                "unclear": sum(1 for r in requirements if r.get("status") == "unclear"),
+                "missing": sum(1 for r in requirements if r.get("status") == "missing"),
+                "dependencies": len(edges),
+                "blockers": engine.blockers(requirements),
+                "cycles": engine.detect_cycles(requirements),
+                "order": engine.topological_order(requirements),
+            },
+            "risks": engine.evaluate_risks(requirements),
+            "decisions": engine.open_decisions(requirements),
+            "questions": engine.clarification_questions(requirements),
+            "suggestions": engine.change_suggestions(requirements),
+            "engine": {"name": snapshot.get("engine", "rules")},
+        }
+    promoted = analysis["fingerprint"] if analysis else None
+    result = backend.promote_scenario(scenario_id, promoted, analysis)
+    if not result:
+        raise ValueError("No scenario with that id.")
+    return result
+
+
+def save_decisions(body: Dict[str, Any]) -> Dict[str, Any]:
+    project_id = str(body.get("project_id") or "").strip()
+    fingerprint = str(body.get("fingerprint") or "").strip()
+    decisions = body.get("decisions")
+    if not project_id or not fingerprint or not isinstance(decisions, list):
+        raise ValueError("A project, a fingerprint and a list of decisions are required.")
+    return {"written": store.backend().save_decisions(project_id, fingerprint, decisions)}
+
+
+# ---------------------------------------------------------------------------
+# The requirement advisor
+# ---------------------------------------------------------------------------
+
+def advise_requirement(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Analyse a brief before asking about a requirement.")
+    requirement_id = str(body.get("requirement_id") or "").strip()
+    if not requirement_id:
+        raise ValueError("A requirement id is required.")
+    project = body.get("project")
+    if isinstance(project, dict) and project.get("requirements"):
+        analysis = dict(analysis, project=project)
+    return advise.advise(analysis, requirement_id)
+
+
+# ---------------------------------------------------------------------------
+# Improvement 3: the exported brief
+# ---------------------------------------------------------------------------
+
+def build_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("There is nothing to export yet: analyse a brief first.")
+    baseline = body.get("baseline_requirements")
+    document = briefdoc.build(
+        analysis,
+        project=body.get("project") if isinstance(body.get("project"), dict) else None,
+        baseline=baseline if isinstance(baseline, list) else None,
+        change_text=str(body.get("change_text") or ""),
+        prepared_for=str(body.get("prepared_for") or ""),
+    )
+    return {"document": document, "store": store.describe()}
+
+
+def share_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    built = build_export(body)
+    document = built["document"]
+    saved = store.backend().save_export(
+        str(body.get("project_id") or ""),
+        str(body.get("fingerprint") or document.get("fingerprint") or ""),
+        document.get("title") or "Project scope",
+        document,
+    )
+    return {"share_id": saved["share_id"], "url_path": "/s/" + saved["share_id"],
+            "created_at": saved["created_at"], "store": built["store"]}
+
+
+def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    share_id = str(body.get("share_id") or "").strip()
+    if not share_id:
+        raise ValueError("A share id is required.")
+    found = store.backend().get_export(share_id)
+    if not found:
+        raise ValueError("That shared brief no longer exists.")
+    return found
+
+
+def persona_review(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Five independent reviews of one analysed project, then their debate."""
+    analysis = body.get("analysis")
+    if not isinstance(analysis, dict) or not analysis.get("project"):
+        raise ValueError("Analyse a brief before asking for the review.")
+    persona = str(body.get("persona") or "").strip().lower() or None
+    return personas_engine.assess(analysis, persona)
+
+
+def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
+    ids = [str(item).strip() for item in (body.get("scenario_ids") or []) if str(item).strip()]
+    if not 2 <= len(ids) <= 4:
+        raise ValueError("Pick two to four scenarios to compare.")
+    backend = store.backend()
+    rows = []
+    for scenario_id in ids:
+        rows.extend([row for row in backend.list_scenarios_by_id(scenario_id)])
+    if len(rows) != len(ids):
+        raise ValueError("One of those scenarios no longer exists.")
+    # Cost and complexity are computed here so the screen never multiplies or
+    # divides at render time. Cost is the effort range at the rate the caller
+    # passes (the rate control in the rail); complexity is link density: how many
+    # dependency links each requirement carries, which is a measure of how
+    # tangled the plan is rather than a guess at difficulty.
+    try:
+        rate = float(body.get("rate"))
+    except (TypeError, ValueError):
+        rate = None
+    for row in rows:
+        after = row.get("effort_after") or {}
+        low = after.get("low")
+        high = after.get("high")
+        row["cost_after"] = None if (rate is None or low is None or high is None) else {
+            "low": round(low * rate), "high": round(high * rate), "rate": rate}
+        before = row.get("effort_before") or {}
+        blow = before.get("low")
+        bhigh = before.get("high")
+        row["cost_before"] = None if (rate is None or blow is None or bhigh is None) else {
+            "low": round(blow * rate), "high": round(bhigh * rate), "rate": rate}
+        count = row.get("requirements") or 0
+        links = row.get("dependency_count") or 0
+        row["complexity"] = {"links_per_requirement": round(links / count, 2) if count else 0.0,
+                             "links": links, "requirements": count}
+    # One of them has to be named, so the app answers "which should we take"
+    # instead of leaving five columns and no opinion. The rule is stated in the
+    # response so the screen can say why.
+    def rank_key(row):
+        effort = row.get("effort_after") or {}
+        high = effort.get("high")
+        return (
+            high if isinstance(high, (int, float)) else float("inf"),
+            row.get("risks") or 0,
+            row.get("open_decisions") or 0,
+        )
+
+    ordered = sorted(rows, key=rank_key)
+    best = ordered[0] if ordered else None
+    recommended = None
+    if best is not None:
+        effort = best.get("effort_after") or {}
+        recommended = {
+            "id": best.get("id"),
+            "name": best.get("name"),
+            "reason": "lowest high-end effort (%s-%s h), then the fewest new risks (%s) and open decisions (%s)"
+                      % (effort.get("low"), effort.get("high"), best.get("risks") or 0, best.get("open_decisions") or 0),
+            "basis": "judgement from the numbers shown, not a computed optimum",
+        }
+    return {"rows": rows, "recommended": recommended}

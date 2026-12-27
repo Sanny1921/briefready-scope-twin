@@ -571,9 +571,21 @@ def detect_change(change_text: str) -> List[Dict[str, Any]]:
     assumptions = list(best["assumptions"])
     if vague:
         assumptions.append("The change says \u201c%s\u201d without measurable detail" % vague)
+    # The client asked for something in their own words. Where those words are
+    # specific enough to name the thing (three or more of them, and not a vague
+    # phrase), the requirement carries them, so a scenario kept under "reviews
+    # and star ratings" is recognisable later instead of reading "Product
+    # listings" - the category it happens to sit in.
+    title = best["title"]
+    spoken = _title_from_text(text)
+    spoken = re.sub(r"^(add|let customers|let users|allow customers|allow users)\s+", "", spoken, flags=re.IGNORECASE)
+    if spoken:
+        spoken = spoken[:1].upper() + spoken[1:]
+    if not vague and len(spoken.split()) >= 3:
+        title = spoken
     return [
         {
-            "title": best["title"] if not vague else best["title"],
+            "title": title,
             "category": best["category"],
             "status": status,
             "confidence": round(confidence, 2),

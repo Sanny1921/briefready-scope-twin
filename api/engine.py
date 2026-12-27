@@ -326,6 +326,128 @@ def make_requirement(
     }
 
 
+# ---------------------------------------------------------------------------
+# Which work belongs to which requirement inside one category
+# ---------------------------------------------------------------------------
+
+# A category's work items are a bundle, but a bundle is not a requirement. Five
+# page-level requirements in one brief used to each carry all five page work
+# items, so every one of them showed the same hours and the same promise, and a
+# client reading two rows saw the same sentence twice. These words say which
+# requirement a work item belongs to; the union across a category never changes,
+# so the total effort does not move - only the per-requirement line becomes its
+# own.
+WORK_SUBJECTS: Dict[str, Tuple[str, ...]] = {
+    "page_templates": ("page", "pages", "template", "templates", "about", "site"),
+    "page_copy": ("copy", "text", "texts", "words", "content", "about", "story"),
+    "seo_basics": ("seo", "search", "listing", "listings", "title", "titles", "description",
+                   "descriptions", "meta"),
+    "mobile_layout": ("mobile", "phone", "phones", "tablet", "responsive"),
+    "enquiry_form": ("contact", "enquiry", "enquiries", "form", "forms", "message", "messages"),
+    "catalog_model": ("catalog", "product", "products", "photo", "photos", "category", "categories"),
+    "catalog_ui": ("catalog", "product", "products", "photo", "photos", "browse", "listing"),
+    "auth_core": ("account", "accounts", "login", "sign", "signin", "authentication", "auth"),
+    "auth_recovery": ("password", "reset", "recovery", "forgot"),
+    "cart_ui": ("cart", "basket", "quantity"),
+    "order_model": ("order", "orders", "line", "items"),
+    "checkout_flow": ("checkout", "address", "delivery"),
+    "payment_integration": ("payment", "payments", "gateway", "pay"),
+    "search_index": ("search", "index", "indexing"),
+}
+
+_WORK_STOPWORDS = {"and", "or", "the", "a", "of", "for", "with", "to", "in", "on", "at", "is",
+                   "our", "we", "us", "it", "its", "your", "their", "page", "pages"}
+
+
+def _subject_words(text: str) -> Set[str]:
+    words = {word for word in re.split(r"[^a-z0-9]+", str(text or "").lower()) if word}
+    return words - _WORK_STOPWORDS
+
+
+def _requirement_effort(items: List[Dict[str, Any]]) -> Dict[str, int]:
+    total = sum(int(item.get("hours") or 0) for item in items)
+    return {"low": _round_hours(total * 0.85), "high": _round_hours(total * 1.15)}
+
+
+# Which requirement inside a category owns which work item, by the words its
+# title uses. Curated, deterministic and explainable: it is the sentence a person
+# would say about the row ("the mobile one is the phone work").
+CATEGORY_WORK_OWNERS: Dict[str, List[Tuple[Tuple[str, ...], str]]] = {
+    "Content & Pages": [
+        (("mobile", "phone", "phones", "tablet", "responsive"), "mobile_layout"),
+        (("contact", "enquiry", "enquiries", "form", "forms", "message"), "enquiry_form"),
+        (("seo", "search", "listing", "listings", "google", "meta", "titles"), "seo_basics"),
+        (("photos", "photo", "gallery", "images", "copy", "about", "story", "text", "words"), "page_copy"),
+        (("page", "pages", "hours", "location", "home", "opening"), "page_templates"),
+    ],
+    "Product Catalog": [
+        (("browse", "listing", "grid", "catalog", "catalogue"), "catalog_ui"),
+        (("product", "products", "category", "categories", "photo", "photos"), "catalog_model"),
+    ],
+}
+
+
+def distribute_work_items(requirements: List[Dict[str, Any]]) -> None:
+    """Give each requirement the work its own title names.
+
+    Every work item in a category still belongs to exactly one requirement, so
+    the category's total effort and the shared-work accounting do not change.
+    Only the per-requirement line becomes specific: "Mobile layout" carries the
+    phone work, "Contact page" the enquiry form, "Product photos" the catalog.
+    """
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+    for req in requirements:
+        groups.setdefault(req.get("category") or "Other", []).append(req)
+
+    for category, group in groups.items():
+        bundle = WORK_ITEMS.get(category, WORK_ITEMS["Other"])
+        if len(group) < 2 or len(bundle) < 2:
+            continue
+        titles = {req["id"]: _subject_words(req.get("title") or "") for req in group}
+        assigned: Dict[str, List[Dict[str, Any]]] = {req["id"]: [] for req in group}
+        owners = CATEGORY_WORK_OWNERS.get(category, [])
+
+        # A title that names its work keeps it. The order of the rows below is
+        # the order of precedence: "Mobile layout" is the phone work before it is
+        # the page template, and "Contact page" is the enquiry form.
+        for keywords, key in owners:
+            item = next((candidate for candidate in bundle if candidate["key"] == key), None)
+            if item is None:
+                continue
+            holders = [req for req in group
+                       if titles[req["id"]] & set(keywords) and not assigned[req["id"]]]
+            if holders:
+                assigned[holders[0]["id"]].append(item)
+
+        # Everything else falls to the requirement with the least work so far,
+        # so every work item is still held once and no row costs nothing.
+        for item in bundle:
+            if any(item["key"] == held["key"] for held in
+                   [held for items in assigned.values() for held in items]):
+                continue
+            holder = min(group, key=lambda other: (len(assigned[other["id"]]), other["id"]))
+            assigned[holder["id"]].append(item)
+
+        for req in group:
+            items = [dict(item, requirement_id=req["id"]) for item in assigned[req["id"]]]
+            req["work_items"] = items
+
+        # A requirement whose title names none of the category's work still needs
+        # a line: it takes one from the requirement holding the most, so every
+        # work item is still held once and the category total does not move.
+        for req in group:
+            if req["work_items"]:
+                continue
+            donor = max(group, key=lambda other: len(other["work_items"]))
+            if len(donor["work_items"]) < 2:
+                continue
+            moved = donor["work_items"].pop()
+            req["work_items"] = [dict(moved, requirement_id=req["id"])]
+
+        for req in group:
+            req["effort"] = _requirement_effort(req["work_items"])
+
+
 def infer_dependencies(requirements: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     """Category rules only, resolved to real requirement ids."""
     by_category: Dict[str, List[str]] = {}
@@ -671,6 +793,10 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
             )
         )
 
+    # Each requirement carries the work its own title names, not the whole
+    # bundle of its category. The union per category is unchanged, so the total
+    # effort and the shared-work accounting are unchanged too.
+    distribute_work_items(requirements)
     apply_dependencies(requirements)
     edges = graph_edges(requirements)
     effort = compute_effort(requirements)
@@ -777,6 +903,7 @@ def simulate(project: Dict[str, Any], change_text: str, extracted_change: List[D
     # With nothing added (every proposal was already in the brief) the links
     # stay exactly as the baseline has them, so a no-op apply is a no-op.
     if added:
+        distribute_work_items(added)
         apply_dependencies(requirements)
         requested_id = added[0]["id"]
         for req in added[1:]:

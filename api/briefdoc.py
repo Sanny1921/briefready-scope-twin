@@ -561,7 +561,54 @@ def _one_line(text: Any, limit: int) -> str:
     return cut + "\u2026"
 
 
-def _short_rows(scope: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
+_DONE_STOP = {"and", "or", "the", "a", "of", "for", "with", "to", "in", "on", "at", "is",
+              "its", "it", "this", "that"}
+
+
+def _words(text: Any) -> set:
+    return {word for word in _norm(text).split() if word and word not in _DONE_STOP}
+
+
+def _names_its_work(requirement: Dict[str, Any]) -> bool:
+    """Does the work this requirement carries actually name it?
+
+    A row whose work was handed to it because nothing else claimed it ("Product
+    photos" taking content entry) must not promise the content-entry line: a
+    client reading it would see a promise about the wrong thing. That row gets a
+    sentence built from its own title instead.
+    """
+    title = _words(requirement.get("title"))
+    items = requirement.get("work_items") or []
+    if not items:
+        return False
+    for item in items:
+        words = _words(item.get("label")) | _words(str(item.get("key") or "").replace("_", " "))
+        if title & words:
+            return True
+    return False
+
+
+def _short_done_when(requirement: Dict[str, Any], used: set) -> str:
+    """One line, this requirement's own, never the same line twice on the page."""
+    lines = acceptance_for(requirement)
+    title_words = _words(requirement.get("title"))
+    for line in lines:
+        if _norm(line) not in used and (_words(line) & title_words):
+            used.add(_norm(line))
+            return line
+    for line in lines:
+        if _norm(line) not in used:
+            used.add(_norm(line))
+            return line
+    title = _clean(requirement.get("title") or "")
+    line = "Done when %s is in place and the client has seen it." % (
+        title[:1].lower() + title[1:] if title else "it")
+    used.add(_norm(line))
+    return line
+
+
+def _short_rows(scope: Dict[str, Any],
+                requirements: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[Dict[str, Any]], str]:
     """The rows a client reads under "What we will build", and the heading.
 
     Settled requirements come first because they are the part the client can
@@ -569,9 +616,18 @@ def _short_rows(scope: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
     the proposal is what there is to answer.
     """
     settled = [item for item in scope["groups"][0]["items"]]
+    by_id = {req.get("id"): req for req in (requirements or [])}
+    used: set = set()
     rows: List[Dict[str, Any]] = []
     for item in settled[:SHORT_BUILD_LIMIT]:
-        done = _one_line(item["acceptance"][0], SHORT_DONE_WHEN) if item["acceptance"] else ""
+        req = by_id.get(item.get("id")) or item
+        if req.get("work_items") and not _names_its_work(req):
+            title = _clean(item.get("title") or "")
+            done = "Done when %s is in place and the client has seen it." % (
+                title[:1].lower() + title[1:] if title else "it")
+            used.add(_norm(done))
+        else:
+            done = _one_line(_short_done_when(req, used), SHORT_DONE_WHEN)
         rows.append({
             "id": item.get("id"),
             "title": item.get("title"),
@@ -611,7 +667,7 @@ def build_short(analysis: Dict[str, Any], project: Optional[Dict[str, Any]] = No
     scope = full["scope"]
     counts = scope["counts"]
     summary = full["summary"]
-    rows, heading = _short_rows(scope)
+    rows, heading = _short_rows(scope, (project or analysis.get("project") or {}).get("requirements"))
 
     questions = [{
         "number": index,

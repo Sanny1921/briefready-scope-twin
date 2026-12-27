@@ -41,7 +41,9 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [share, setShare] = useState(null)
-  const [busy, setBusy] = useState(false)
+  // One action in flight at a time, named: a button that is working says so, and
+  // the other buttons do not pretend to be working too.
+  const [pending, setPending] = useState(null)
   const [copied, setCopied] = useState(false)
   const input = useRef(null)
 
@@ -84,14 +86,14 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
 
   const saveFile = async (format) => {
     if (!doc) return
-    setBusy(true)
+    setPending(format)
     setError(null)
     try {
       await downloadBriefFile({ format, document: doc })
     } catch (problem) {
       setError(problem.message || 'The file could not be prepared.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -103,7 +105,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
 
   const createShare = async () => {
     if (!doc) return
-    setBusy(true)
+    setPending('share')
     setError(null)
     try {
       const result = await shareBriefDocument({ analysis, project, baseline, changeText, variant })
@@ -111,7 +113,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     } catch (problem) {
       setError(problem.message || 'The link could not be created.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -191,7 +193,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
             <button type="button" className="s-btn s-btn-primary" onClick={copy}>
               {copied ? 'Copied' : 'Copy link'}
             </button>
-            <button type="button" className="s-btn s-btn-ghost" onClick={createShare} disabled={busy}>
+            <button type="button" className="s-btn s-btn-ghost" onClick={createShare} disabled={pending === 'share'}>
               New link
             </button>
           </div>
@@ -201,9 +203,9 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
               type="button"
               className="s-btn s-btn-primary xp-share-cta"
               onClick={createShare}
-              disabled={!doc || busy}
+              disabled={!doc || Boolean(pending)}
             >
-              {busy ? 'Creating the link…' : 'Create a share link'}
+              {pending === 'share' ? 'Creating the link…' : 'Create a share link'}
             </button>
             <span className="xp-link-note">Opens the {version.name.toLowerCase()} as a page.</span>
           </div>
@@ -213,11 +215,21 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
       <section className="xp-files" aria-labelledby="xp-files-title">
         <h3 id="xp-files-title">Or download a file</h3>
         <div className="xp-file-row">
-          <button type="button" className="s-btn s-btn-ghost" onClick={() => saveFile('pdf')} disabled={!doc || busy}>
-            {busy ? 'Preparing…' : 'PDF'}
+          <button
+            type="button"
+            className="s-btn s-btn-ghost"
+            onClick={() => saveFile('pdf')}
+            disabled={!doc || Boolean(pending)}
+          >
+            {pending === 'pdf' ? 'Preparing…' : 'PDF'}
           </button>
-          <button type="button" className="s-btn s-btn-ghost" onClick={() => saveFile('docx')} disabled={!doc || busy}>
-            Word
+          <button
+            type="button"
+            className="s-btn s-btn-ghost"
+            onClick={() => saveFile('docx')}
+            disabled={!doc || Boolean(pending)}
+          >
+            {pending === 'docx' ? 'Preparing…' : 'Word'}
           </button>
           <button type="button" className="s-btn s-btn-ghost" onClick={saveMarkdown} disabled={!doc}>
             Markdown

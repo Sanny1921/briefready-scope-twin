@@ -96,6 +96,56 @@ class DocumentTests(unittest.TestCase):
             briefdoc.build({"project": {"requirements": []}})
 
 
+class WorkItemDistributionTests(unittest.TestCase):
+    """A category's work items are a bundle, but a requirement is not the bundle."""
+
+    def setUp(self):
+        self.analysis = analysis()
+        self.requirements = self.analysis["project"]["requirements"]
+
+    def test_two_requirements_in_one_category_never_share_a_work_item(self):
+        import engine
+        groups = {}
+        for req in self.requirements:
+            groups.setdefault(req["category"], []).append(req)
+        for category, group in groups.items():
+            if len(group) < 2:
+                continue
+            seen = {}
+            for req in group:
+                for item in req["work_items"]:
+                    self.assertNotIn(item["key"], seen,
+                                     "%s is held by %s and %s" % (item["key"], seen.get(item["key"]), req["id"]))
+                    seen[item["key"]] = req["id"]
+            bundle = {item["key"] for item in engine.WORK_ITEMS.get(category, engine.WORK_ITEMS["Other"])}
+            self.assertEqual(set(seen), bundle, "the category lost or gained work in %s" % category)
+
+    def test_the_category_total_effort_does_not_move(self):
+        import engine
+        total = sum(int(req["effort"]["high"]) for req in self.requirements)
+        bundle_total = 0
+        categories = {req["category"] for req in self.requirements}
+        for category in categories:
+            items = engine.WORK_ITEMS.get(category, engine.WORK_ITEMS["Other"])
+            bundle_total += sum(int(item["hours"]) for item in items) * 1.15
+        self.assertLessEqual(total, bundle_total + len(self.requirements))
+
+    def test_the_page_rows_differ_in_line_and_hours(self):
+        # The five page-level requirements used to carry the same category bundle,
+        # so every one of them showed 31-43 h and the same promise.
+        doc = briefdoc.build(self.analysis)
+        items = [item for group in doc["scope"]["groups"] for item in group["items"]]
+        by_category = {}
+        for item in items:
+            by_category.setdefault(item["category"], []).append(item)
+        category, rows = max(by_category.items(), key=lambda pair: len(pair[1]))
+        self.assertGreaterEqual(len(rows), 2)
+        self.assertEqual(len({(row["effort"]["low"], row["effort"]["high"]) for row in rows}),
+                         len(rows), "two rows in %s share their hours" % category)
+        self.assertEqual(len({row["acceptance"][0] for row in rows}), len(rows),
+                         "two rows in %s share their first acceptance line" % category)
+
+
 class ShortBriefTests(unittest.TestCase):
     """The client brief: the same analysis, as one or two pages a client reads."""
 

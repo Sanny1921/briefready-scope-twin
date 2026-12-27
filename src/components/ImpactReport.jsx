@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import StatusPill from './StatusPill.jsx'
+import { cloudSaveScenario } from '../lib/cloud.js'
 import EffortChart from './EffortChart.jsx'
 import Failure from './Failure.jsx'
 
@@ -32,9 +33,46 @@ function MiniCard({ label, value, sub, children }) {
   )
 }
 
-export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0, error, onRetry }) {
+export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0, error, onRetry, projectId, baselineFingerprint, onSaved }) {
   const impact = sim.impact
+
+  // Keeping the change is a decision of its own, separate from applying it: a
+  // simulation the client is not ready for is still worth keeping, so it can be
+  // found in Scenarios later and applied then. Discarding the simulation does
+  // not touch the saved scenario.
+  const saveScenario = async () => {
+    const name = scenarioName.trim()
+    if (!projectId || !sim || !name) return
+    setSavingScenario(true)
+    setSaveError(null)
+    try {
+      const result = await cloudSaveScenario({
+        projectId,
+        name,
+        changeText: (impact.requested_requirement && impact.requested_requirement.title) || name,
+        snapshot: sim.twin,
+        impact,
+        baselineFingerprint,
+      })
+      if (!result) {
+        setSaveError('That scenario could not be saved. The store may be unavailable.')
+      } else {
+        setSavedScenario(name)
+        setScenarioName('')
+        if (onSaved) onSaved(name)
+      }
+    } catch (problem) {
+      setSaveError('That scenario could not be saved.')
+    } finally {
+      setSavingScenario(false)
+    }
+  }
+
   const [confirming, setConfirming] = useState(false)
+  const [scenarioName, setScenarioName] = useState('')
+  const [savingScenario, setSavingScenario] = useState(false)
+  const [savedScenario, setSavedScenario] = useState(null)
+  const [saveError, setSaveError] = useState(null)
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
 
@@ -280,6 +318,44 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
                 />
               </div>
             ) : null}
+        <div className="save-scenario">
+          <div className="save-scenario-head">Keep this change without applying it</div>
+          {savedScenario ? (
+            <p className="helper" style={{ marginTop: 4 }}>
+              Saved as "{savedScenario}". It is in Scenarios now, so it can be compared with another one or applied to
+              the baseline later. Discarding the simulation does not remove it.
+            </p>
+          ) : (
+            <>
+              <div className="row" style={{ marginTop: 6 }}>
+                <input
+                  className="s-input"
+                  type="text"
+                  value={scenarioName}
+                  placeholder={projectId ? 'Name this change, for example "With UPI payments"' : 'Save the project first'}
+                  onChange={(event) => setScenarioName(event.target.value)}
+                  disabled={!projectId || savingScenario}
+                  aria-label="Scenario name"
+                />
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={saveScenario}
+                  disabled={!projectId || savingScenario || scenarioName.trim().length < 2}
+                >
+                  {savingScenario ? 'Saving...' : 'Save to Scenarios'}
+                </button>
+              </div>
+              <p className="helper" style={{ marginTop: 4 }}>
+                {projectId
+                  ? 'Saving keeps this change in Scenarios. It does not change the project; apply it now or later.'
+                  : 'This project is not saved on the server yet, so a scenario cannot be kept.'}
+              </p>
+              {saveError ? <p className="helper" style={{ color: 'var(--missing)' }}>{saveError}</p> : null}
+            </>
+          )}
+        </div>
+
         <div className="row" style={{ marginTop: 16 }}>
           <button
             type="button"

@@ -44,7 +44,6 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
   }
 
   const showPersonas = Boolean(hasRun && onPersonas)
-  const showAddons = Boolean(hasRun && onAddons)
   const showScenarios = Boolean(hasRun && onScenarios)
   const showExport = Boolean(hasRun && onExport)
   const { openPanel } = useTour()
@@ -87,17 +86,6 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             onClick={onPersonas}
           >
             Four reviewers
-          </button>
-        ) : null}
-
-        {showAddons ? (
-          <button
-            type="button"
-            className="s-btn s-btn-ghost s-top-inline s-addons-btn"
-            style={{ height: 33, padding: '0 13px' }}
-            onClick={onAddons}
-          >
-            Add-ons
           </button>
         ) : null}
 
@@ -162,11 +150,6 @@ export default function Header({ title, fingerprint, hasRun, onNewBrief, onProje
             {showPersonas ? (
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
                 Four reviewers
-              </button>
-            ) : null}
-            {showAddons ? (
-              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onAddons)}>
-                Add-ons
               </button>
             ) : null}
             {showScenarios ? (

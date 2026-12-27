@@ -3289,3 +3289,18 @@ textarea:focus {
   color: var(--text-dim);
   opacity: 0.75;
 }
+
+/* Saving a simulation as a scenario, from the result itself. */
+.save-scenario {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.save-scenario-head {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text);
+}

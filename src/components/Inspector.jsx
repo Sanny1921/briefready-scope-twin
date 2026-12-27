@@ -421,6 +421,17 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
             {applying ? 'Applying…' : nothingNew ? 'Nothing to apply' : 'Apply to project'}
           </button>
         ) : null}
+        {onSaveScenario ? (
+          <button
+            type="button"
+            className="s-btn s-btn-ghost"
+            onClick={onSaveScenario}
+            disabled={savingScenario}
+            title="Keep this change in Scenarios without applying it"
+          >
+            {savingScenario ? 'Saving…' : savedScenario ? `Saved as "${savedScenario}"` : 'Save to Scenarios'}
+          </button>
+        ) : null}
         <button type="button" className="s-btn s-btn-ghost" onClick={onOpenReport}>
           Open the full report
         </button>
@@ -490,6 +501,7 @@ function Panel({ open, onClose, resetKey, children }) {
 }
 
 export default function Inspector(props) {
+  const { onSaveScenario, savingScenario, savedScenario } = props
   const {
     analysis,
     requirement,

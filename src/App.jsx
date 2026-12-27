@@ -5,7 +5,6 @@ import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
 import Inspector from './components/Inspector.jsx'
 import ScopeTwin from './components/ScopeTwin.jsx'
-import AddOns from './components/AddOns.jsx'
 import Personas from './components/Personas.jsx'
 import Sheet from './components/Sheet.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
@@ -14,7 +13,7 @@ import Projects from './components/Projects.jsx'
 import Scenarios from './components/Scenarios.jsx'
 import ExportBrief from './components/ExportBrief.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
-import { cloudGet, cloudList, cloudSave } from './lib/cloud.js'
+import { cloudGet, cloudList, cloudSave, cloudSaveScenario } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
 import { TourProvider } from './guide/TourContext.jsx'
@@ -101,10 +100,11 @@ export default function App() {
   const [advisorOpen, setAdvisorOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [addonsOpen, setAddonsOpen] = useState(false)
   const [personasOpen, setPersonasOpen] = useState(false)
   const [scenariosOpen, setScenariosOpen] = useState(false)
   const [cloudProjectId, setCloudProjectId] = useState(null)
+  const [savingScenario, setSavingScenario] = useState(false)
+  const [savedScenario, setSavedScenario] = useState(null)
 
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
@@ -347,6 +347,38 @@ export default function App() {
     setApplied(null)
   }, [sim])
 
+  // Keeping the change is separate from applying it: a simulation the client is
+  // not ready for is still worth keeping, and it can be applied later from
+  // Scenarios. Discarding the simulation does not remove the saved scenario.
+  const saveScenarioFromResult = useCallback(async () => {
+    if (!sim || !sim.twin || !sim.impact) return
+    if (!cloudProjectId) {
+      setNotice('This project is not saved on the server yet, so a scenario cannot be kept.')
+      return
+    }
+    const title = (sim.impact.requested_requirement && sim.impact.requested_requirement.title) || change.trim()
+    const name = (title || 'Simulated change').slice(0, 80)
+    setSavingScenario(true)
+    try {
+      const saved = await cloudSaveScenario({
+        projectId: cloudProjectId,
+        name,
+        changeText: title || name,
+        snapshot: sim.twin,
+        impact: sim.impact,
+        baselineFingerprint: analysis ? analysis.fingerprint : '',
+      })
+      if (!saved) {
+        setNotice('That scenario could not be saved. The store may be unavailable.')
+      } else {
+        setSavedScenario(name)
+        setNotice(`Saved as scenario "${name}". It is in Scenarios; applying it is still your call.`)
+      }
+    } finally {
+      setSavingScenario(false)
+    }
+  }, [sim, cloudProjectId, change, analysis])
+
   const openProject = useCallback(async (id) => {
     const found = projects.find((item) => item.id === id)
     if (found && found.cloudId && !found.analysis) {
@@ -556,7 +588,6 @@ export default function App() {
         fingerprint={analysis ? analysis.fingerprint : ''}
         hasRun={Boolean(analysis)}
         onPersonas={() => setPersonasOpen(true)}
-        onAddons={() => setAddonsOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
         onExport={() => setExportOpen(true)}
         onSimulateSection={() => {
@@ -645,6 +676,9 @@ export default function App() {
           applying={applying}
           onApply={apply}
           onDiscard={discard}
+          onSaveScenario={sim ? saveScenarioFromResult : null}
+          savingScenario={savingScenario}
+          savedScenario={savedScenario}
           onOpenReport={() => setSheet('report')}
           onOpenBrief={() => setSheet('brief')}
           onSelect={setSelectedId}
@@ -671,6 +705,9 @@ export default function App() {
             error={simError}
             onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+            projectId={cloudProjectId}
+            baselineFingerprint={analysis ? analysis.fingerprint : ''}
+            onSaved={(name) => setNotice(`Saved as scenario "${name}". It is in Scenarios.`)}
           />
         </Sheet>
       ) : null}
@@ -681,19 +718,6 @@ export default function App() {
         </Sheet>
       ) : null}
 
-      {addonsOpen && analysis ? (
-        <Sheet title="Add-ons simulation" onClose={() => setAddonsOpen(false)}>
-          <AddOns
-            analysis={analysis}
-            onClose={() => setAddonsOpen(false)}
-            onApplyTwin={async (twin) => {
-              const result = await applyTwin(twin)
-              setNotice('Add-ons applied. The project and the updated brief include them now.')
-              return result
-            }}
-          />
-        </Sheet>
-      ) : null}
 
       {scenariosOpen ? (
         <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>

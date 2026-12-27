@@ -625,6 +625,9 @@ export default function App() {
           collapsed={inspectorCollapsed}
           onToggleCollapse={() => setInspectorCollapsed((value) => !value)}
           onSimulateChange={startSimulate}
+          projectId={cloudProjectId}
+          baselineFingerprint={analysis ? analysis.fingerprint : ''}
+          onSavedScenario={(name) => setNotice(`Saved as scenario "${name}". It is in Scenarios.`)}
           rate={rate}
           onRate={updateRate}
           previousBaseline={previousBaseline}

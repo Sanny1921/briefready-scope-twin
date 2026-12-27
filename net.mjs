@@ -1,0 +1,15 @@
+import puppeteer from 'puppeteer-core'
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms))
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage'],defaultViewport:{width:1440,height:900}})
+const p=await b.newPage()
+p.on('response', async (r)=>{ if(/\/api\//.test(r.url())) { let body=''; try { body=(await r.text()).slice(0,120) } catch(e){ body='<no body>' } console.log('RESP', r.status(), r.url().split('/api/')[1], body.replace(/\s+/g,' ')) } })
+p.on('requestfailed', (r)=>{ if(/\/api\//.test(r.url())) console.log('FAIL', r.url().split('/api/')[1], r.failure()&&r.failure().errorText) })
+await p.goto('https://briefready-scope-twin-1ccv.vercel.app/',{waitUntil:'domcontentloaded'}); await wait(2200)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(n=>/skip|explore on my own/i.test(n.innerText)); if(el) el.click()}); await wait(700)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(n=>/use example brief/i.test(n.innerText)); if(el) el.click()}); await wait(600)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(n=>/analyse brief/i.test(n.innerText)); if(el) el.click()})
+for(let i=0;i<30;i++){await wait(1500); if(await p.evaluate(()=>document.querySelectorAll('[class*="req"]').length>0)) break}
+await wait(6000)
+const tok=await p.evaluate(()=>window.localStorage.getItem('briefready:owner:v1'))
+console.log('OWNER TOKEN', tok)
+await b.close()

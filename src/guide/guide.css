@@ -168,6 +168,10 @@
   outline: none;
   opacity: 0;
   transform: translateY(6px);
+  /* A card that has been capped to a band scrolls inside it rather than
+     reaching over the control it is pointing at. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 

@@ -389,6 +389,7 @@ function ImpactSummary({ sim, analysis, applied, applying, onApply, onDiscard, o
               <button
                 type="button"
                 className="s-btn s-btn-primary"
+                data-tour="confirm-apply"
                 style={{ height: 32, flex: 1 }}
                 onClick={() => {
                   setConfirming(false)

@@ -39,19 +39,25 @@ export default function TourRoot() {
 
   // Each step can move the app to where it is talking about, and can tidy up
   // after itself when the tour moves on.
+  const enteredFor = useRef('')
   useEffect(() => {
     const actions = navRef.current
     if (!running) {
       const last = previous.current
       previous.current = null
+      enteredFor.current = ''
       if (last && last.exit && actions[last.exit]) actions[last.exit](stateRef.current)
       return
     }
-    if (waiting) return
     const last = previous.current
     if (last && last.id !== stepId && last.exit && actions[last.exit]) actions[last.exit](stateRef.current)
     previous.current = step
-    if (step.enter && actions[step.enter]) actions[step.enter](stateRef.current)
+    // A waiting step still gets its navigation: that is what puts the control
+    // it is asking about on screen and fills the field it wants pressed.
+    const key = `${stepId}:${waiting ? 'wait' : 'ready'}`
+    if (enteredFor.current === key) return
+    enteredFor.current = key
+    if (step && step.enter && actions[step.enter]) actions[step.enter](stateRef.current)
   }, [running, waiting, stepId, index])
 
   // A step that asks the user to do one thing moves on by itself the moment

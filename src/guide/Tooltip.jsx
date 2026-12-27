@@ -2,61 +2,83 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const GAP = 16
 const EDGE = 12
+const CLEAR = 10
 
 function measureCard(node) {
   if (!node) return { width: 340, height: 220 }
   return { width: node.offsetWidth, height: node.offsetHeight }
 }
 
-function place(rect, size, viewport, preferred) {
-  const vw = viewport.width
-  const vh = viewport.height
-  const space = {
-    right: vw - rect.right - GAP,
-    left: rect.left - GAP,
-    bottom: vh - rect.bottom - GAP,
-    top: rect.top - GAP,
+function unionOf(rects) {
+  if (!rects.length) return null
+  return {
+    top: Math.min(...rects.map((r) => r.top)),
+    left: Math.min(...rects.map((r) => r.left)),
+    right: Math.max(...rects.map((r) => r.right)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
   }
-  const fits = {
-    right: space.right >= size.width,
-    left: space.left >= size.width,
-    bottom: space.bottom >= size.height,
-    top: space.top >= size.height,
-  }
-  const order = [preferred, 'right', 'left', 'bottom', 'top'].filter((side) => side && side !== 'center')
-  let side = order.find((candidate) => fits[candidate]) || null
+}
 
-  // A target that fills the screen has no honest side to sit on: the card goes
-  // to the bottom edge, where it covers the least of what it is describing.
-  if (!side) {
+// The card must never sit on the thing it is pointing at: the highlighted
+// control stays readable and tappable while the card talks about it.
+function covers(candidate, rects) {
+  return rects.some((rect) => !(
+    candidate.top + candidate.height + CLEAR <= rect.top
+    || candidate.top >= rect.bottom + CLEAR
+    || candidate.left + candidate.width + CLEAR <= rect.left
+    || candidate.left >= rect.right + CLEAR
+  ))
+}
+
+function clamp(value, lo, hi) {
+  return Math.max(lo, Math.min(hi, value))
+}
+
+function candidates(anchor, size, viewport, preferred) {
+  const list = []
+  const centred = (rect, side) => {
+    if (side === 'right') {
+      return {
+        side,
+        left: rect.right + GAP,
+        top: clamp(rect.top + rect.height / 2 - size.height / 2, EDGE, viewport.height - size.height - EDGE),
+      }
+    }
+    if (side === 'left') {
+      return {
+        side,
+        left: rect.left - GAP - size.width,
+        top: clamp(rect.top + rect.height / 2 - size.height / 2, EDGE, viewport.height - size.height - EDGE),
+      }
+    }
+    if (side === 'bottom') {
+      return {
+        side,
+        top: rect.bottom + GAP,
+        left: clamp(rect.left + rect.width / 2 - size.width / 2, EDGE, viewport.width - size.width - EDGE),
+      }
+    }
     return {
-      side: 'center',
-      top: Math.max(EDGE, vh - size.height - 20),
-      left: Math.max(EDGE, Math.min(vw - size.width - EDGE, (vw - size.width) / 2)),
+      side,
+      top: rect.top - GAP - size.height,
+      left: clamp(rect.left + rect.width / 2 - size.width / 2, EDGE, viewport.width - size.width - EDGE),
     }
   }
-
-  let top = 0
-  let left = 0
-  if (side === 'right') {
-    left = rect.right + GAP
-    top = rect.top + rect.height / 2 - size.height / 2
-  } else if (side === 'left') {
-    left = rect.left - GAP - size.width
-    top = rect.top + rect.height / 2 - size.height / 2
-  } else if (side === 'bottom') {
-    top = rect.bottom + GAP
-    left = rect.left + rect.width / 2 - size.width / 2
-  } else {
-    top = rect.top - GAP - size.height
-    left = rect.left + rect.width / 2 - size.width / 2
-  }
-
-  return {
-    side,
-    top: Math.max(EDGE, Math.min(vh - size.height - EDGE, top)),
-    left: Math.max(EDGE, Math.min(vw - size.width - EDGE, left)),
-  }
+  const order = [preferred, 'right', 'left', 'bottom', 'top'].filter((side, i, all) => side && side !== 'center' && all.indexOf(side) === i)
+  order.forEach((side) => list.push(centred(anchor, side)))
+  // Docked to an edge, which is what a narrow screen needs.
+  list.push({ side: 'top', top: EDGE, left: clamp((viewport.width - size.width) / 2, EDGE, viewport.width - size.width - EDGE) })
+  list.push({
+    side: 'bottom',
+    top: viewport.height - size.height - EDGE,
+    left: clamp((viewport.width - size.width) / 2, EDGE, viewport.width - size.width - EDGE),
+  })
+  return list
+    .map((candidate) => ({
+      ...candidate,
+      top: clamp(candidate.top, EDGE, Math.max(EDGE, viewport.height - size.height - EDGE)),
+      left: clamp(candidate.left, EDGE, Math.max(EDGE, viewport.width - size.width - EDGE)),
+    }))
 }
 
 export default function Tooltip({
@@ -72,63 +94,80 @@ export default function Tooltip({
   onExit,
 }) {
   const cardRef = useRef(null)
-  const [pos, setPos] = useState({ side: 'bottom', top: 0, left: 0 })
+  const [pos, setPos] = useState({ side: 'bottom', top: 0, left: 0, maxHeight: 0 })
   const [ready, setReady] = useState(false)
 
-  // The first target is the one the card talks about; extra holes are context.
-  const anchor = rects[0] || null
   const placement = step.placement || 'right'
-
   const lastScroll = useRef(0)
 
   useLayoutEffect(() => {
     const card = cardRef.current
     if (!card) return
-    const size = measureCard(card)
     const viewport = { width: window.innerWidth, height: window.innerHeight }
+    const union = unionOf(rects)
+    const narrow = viewport.width <= 820
 
-    // On a phone the card takes the full width, so it sits at the top or the
-    // bottom edge and the page scrolls the target into the space that is left.
-    // Nothing is ever pointed at from on top of itself.
-    if (viewport.width <= 820 && rects.length) {
-      const union = {
-        top: Math.min(...rects.map((rect) => rect.top)),
-        bottom: Math.max(...rects.map((rect) => rect.bottom)),
-      }
-      const fitsTop = union.bottom - union.top + size.height + 56 <= viewport.height
-      // Converge instead of guessing once: the page is measured every frame,
-      // so a correction is applied whenever the target is still out of place,
-      // at most three times a second.
-      const target = fitsTop ? union.bottom - (viewport.height - 16) : union.top - 72
+    // On a phone the card takes the width, so it docks to the band with more
+    // room and the page scrolls the target into the other one. Its height is
+    // capped to the band, so it cannot reach over the spotlight however long
+    // the step's text is.
+    if (narrow && union) {
+      const above = union.top - EDGE
+      const below = viewport.height - union.bottom - EDGE
+      const dockTop = above >= below
+      const band = Math.max(160, (dockTop ? above : below) - 12)
+      const size = measureCard(card)
+      const height = Math.min(size.height, band)
+      const target = dockTop ? union.bottom - (viewport.height - 16) : union.top - 72
       if (Math.abs(target) > 12 && Date.now() - lastScroll.current > 340) {
         lastScroll.current = Date.now()
         const before = window.scrollY
         window.scrollBy({ top: target, behavior: 'auto' })
-        // At the end of the page there is nothing left to scroll, so stop
-        // asking: the dim still shows the part that fits.
         if (Math.abs(window.scrollY - before) < 2) lastScroll.current = Number.MAX_SAFE_INTEGER
       }
-      setPos(
-        fitsTop
-          ? { side: 'center', top: 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
-          : { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) },
-      )
-      setReady(true)
-      return
-    }
-
-    if (!anchor) {
       setPos({
-        side: 'center',
-        top: Math.max(EDGE, viewport.height - size.height - 20),
-        left: Math.max(EDGE, Math.min(viewport.width - size.width - EDGE, (viewport.width - size.width) / 2)),
+        side: dockTop ? 'top' : 'bottom',
+        top: dockTop ? EDGE : viewport.height - height - EDGE,
+        left: Math.max(EDGE, (viewport.width - size.width) / 2),
+        maxHeight: height,
       })
       setReady(true)
       return
     }
-    setPos(place(anchor, size, viewport, placement))
+
+    const size = measureCard(card)
+    if (!union) {
+      setPos({
+        side: 'center',
+        top: Math.max(EDGE, viewport.height - size.height - 20),
+        left: Math.max(EDGE, Math.min(viewport.width - size.width - EDGE, (viewport.width - size.width) / 2)),
+        maxHeight: 0,
+      })
+      setReady(true)
+      return
+    }
+
+    const options = candidates(rects[0], size, viewport, placement)
+    const clean = options.find((candidate) => !covers(candidate, rects))
+    if (clean) {
+      setPos({ ...clean, maxHeight: 0 })
+      setReady(true)
+      return
+    }
+    // Nothing fits beside it: dock in the roomier band and let the card scroll
+    // inside that band rather than sit on the control.
+    const above = union.top - EDGE
+    const below = viewport.height - union.bottom - EDGE
+    const dockTop = above >= below
+    const band = Math.max(160, (dockTop ? above : below) - 12)
+    setPos({
+      side: dockTop ? 'top' : 'bottom',
+      top: dockTop ? EDGE : viewport.height - Math.min(size.height, band) - EDGE,
+      left: Math.max(EDGE, Math.min(viewport.width - size.width - EDGE, (viewport.width - size.width) / 2)),
+      maxHeight: Math.min(size.height, band),
+    })
     setReady(true)
-  }, [anchor, placement, waiting, index, rects])
+  }, [rects, placement, waiting, index])
 
   // A new step is a new subject: focus moves to the card so the arrow keys and
   // Enter work, unless the user is being asked to type into the app itself.
@@ -146,13 +185,13 @@ export default function Tooltip({
       className="guide-card"
       data-side={pos.side}
       data-ready={ready ? 'true' : 'false'}
-      style={{ top: pos.top, left: pos.left }}
+      style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight ? `${pos.maxHeight}px` : undefined }}
       role="dialog"
       aria-labelledby="guide-step-title"
       aria-describedby="guide-step-body"
       tabIndex={-1}
     >
-      {arrow && anchor ? <span className={`guide-arrow guide-arrow-${pos.side}`} aria-hidden="true" /> : null}
+      {arrow && rects.length ? <span className={`guide-arrow guide-arrow-${pos.side}`} aria-hidden="true" /> : null}
 
       <div className="guide-card-top">
         <span className="guide-eyebrow">

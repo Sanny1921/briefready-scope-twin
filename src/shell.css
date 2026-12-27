@@ -2855,8 +2855,33 @@ textarea:focus {
 
 .adv-toggle {
   width: 100%;
-  justify-content: flex-start;
+  justify-content: space-between;
   text-align: left;
+  border: 1px solid rgba(244, 119, 22, 0.45);
+  background: rgba(244, 119, 22, 0.08);
+  color: #b8540a;
+  font-weight: 600;
+}
+
+.adv-toggle:hover,
+.adv-toggle:focus-visible {
+  background: rgba(244, 119, 22, 0.14);
+  border-color: rgba(244, 119, 22, 0.7);
+}
+
+.adv-toggle::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.18s ease;
+}
+
+.adv-toggle[aria-expanded='true']::after {
+  transform: rotate(225deg) translateY(-2px);
 }
 
 .adv-block {

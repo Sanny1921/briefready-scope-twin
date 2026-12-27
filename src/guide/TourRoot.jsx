@@ -61,6 +61,23 @@ export default function TourRoot() {
     if (step && step.enter && actions[step.enter]) actions[step.enter](stateRef.current)
   }, [running, waiting, stepId, index])
 
+  // A step's target can sit below the fold on a phone, which leaves the ring
+  // off-screen and the card pointing at nothing. Bring the first target into
+  // view when the step changes; 'nearest' leaves an already-visible target
+  // exactly where it is, so this only ever moves the page when it has to.
+  useEffect(() => {
+    if (!running) return undefined
+    const list = waiting ? step.waitTargets || WAIT_TARGETS[step.waitOn] : step.targets
+    if (!list || !list.length) return undefined
+    const id = setTimeout(() => {
+      const node = document.querySelector(list[0])
+      if (node && typeof node.scrollIntoView === 'function') {
+        node.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      }
+    }, 120)
+    return () => clearTimeout(id)
+  }, [running, waiting, stepId])
+
   // A step that asks the user to do one thing moves on by itself the moment
   // that thing is done: the tap is the Next button, so there is nothing to
   // press twice.

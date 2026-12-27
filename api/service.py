@@ -328,7 +328,13 @@ def promote_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
     scenario_id = str(body.get("scenario_id") or "").strip()
     if not scenario_id:
         raise ValueError("A scenario id is required.")
-    result = store.backend().promote_scenario(scenario_id)
+    # The promoted project must carry the fingerprint of what it now holds, not
+    # the fingerprint it had before the change: that number is the only visible
+    # proof in the header that the baseline moved.
+    backend = store.backend()
+    snapshot = backend.scenario_snapshot(scenario_id)
+    promoted = engine.project_fingerprint(snapshot) if isinstance(snapshot, dict) and snapshot.get("requirements") else None
+    result = backend.promote_scenario(scenario_id, promoted)
     if not result:
         raise ValueError("No scenario with that id.")
     return result

@@ -121,10 +121,13 @@ class Store:
     def list_scenarios_by_id(self, scenario_id: str) -> List[Dict[str, Any]]:
         raise NotImplementedError
 
+    def scenario_snapshot(self, scenario_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
     def delete_scenario(self, scenario_id: str) -> bool:
         raise NotImplementedError
 
-    def promote_scenario(self, scenario_id: str) -> Optional[Dict[str, Any]]:
+    def promote_scenario(self, scenario_id: str, fingerprint: Optional[str] = None) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
 
     def save_decisions(self, project_id: str, fingerprint: str, decisions: List[Dict[str, Any]]) -> int:
@@ -262,12 +265,19 @@ class SQLiteStore(Store):
             "open_decisions": len(impact.get("decisions") or impact.get("open_decisions") or []),
         }]
 
+    def scenario_snapshot(self, scenario_id):
+        with self._connect() as conn:
+            row = conn.execute("select snapshot from scenarios where id=?", (scenario_id,)).fetchone()
+        if not row:
+            return None
+        return json.loads(row["snapshot"]) or {}
+
     def delete_scenario(self, scenario_id):
         with self._connect() as conn:
             cur = conn.execute("delete from scenarios where id=?", (scenario_id,))
             return cur.rowcount > 0
 
-    def promote_scenario(self, scenario_id):
+    def promote_scenario(self, scenario_id, fingerprint=None):
         with self._connect() as conn:
             row = conn.execute("select * from scenarios where id=?", (scenario_id,)).fetchone()
             if not row:
@@ -276,7 +286,7 @@ class SQLiteStore(Store):
             now = _now()
             conn.execute(
                 "update projects set analysis=?, updated_at=? where id=?",
-                (json.dumps({"project": snapshot, "fingerprint": row["baseline_fingerprint"],
+                (json.dumps({"project": snapshot, "fingerprint": fingerprint or row["baseline_fingerprint"],
                              "metrics": {}, "effort": {}, "engine": {"name": snapshot.get("engine", "rules")}}),
                  now, row["project_id"]),
             )

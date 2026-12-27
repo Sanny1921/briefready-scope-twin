@@ -2996,12 +2996,16 @@ textarea:focus {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 
 .adv-option-name {
   font-weight: 600;
   font-size: 13px;
   color: var(--text);
+  flex: 1 1 auto;
+  min-width: 14ch;
 }
 
 .adv-delta {
@@ -3009,6 +3013,8 @@ textarea:focus {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
   font-size: 11px;
 }

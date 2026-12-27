@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer-core'
-const base='http://127.0.0.1:8000'; const wait=(ms)=>new Promise(r=>setTimeout(r,ms))
+const base='https://briefready-scope-twin-1ccv.vercel.app'; const wait=(ms)=>new Promise(r=>setTimeout(r,ms))
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage'],defaultViewport:{width:1440,height:900}})
 const p=await b.newPage(); const logs=[]; p.on('console',m=>logs.push(m.type()+': '+m.text().slice(0,200)))
 await p.goto(base+'/',{waitUntil:'domcontentloaded'}); await wait(2000)

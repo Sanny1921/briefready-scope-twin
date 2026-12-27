@@ -201,6 +201,9 @@ export default function Tooltip({
           Back
         </button>
         <span className="s-spacer" />
+        <button type="button" className="guide-btn guide-btn-ghost guide-skip" onClick={onExit}>
+          Skip tour
+        </button>
         {waiting ? (
           <button type="button" className="guide-btn guide-btn-ghost" onClick={onSkip}>
             Skip this step

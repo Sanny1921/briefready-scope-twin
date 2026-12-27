@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core'
+const base='http://127.0.0.1:8000'
+const post = async (p,b) => { const r=await fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); return { status:r.status, body: await r.json().catch(()=>({})) } }
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--disable-dev-shm-usage'], defaultViewport: { width: 1440, height: 900 } })
+const p = await b.newPage()
+p.on('pageerror', e => console.log('PAGE ERROR:', String(e).slice(0,160)))
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms))
+const header = () => p.evaluate(()=>{ const m = document.body.innerText.match(/BASELINE\s+([0-9A-F]{8,})/i); return m? m[1] : null })
+await p.goto(base+'/',{waitUntil:'domcontentloaded'}); await wait(2000)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(b=>/start guided tour/i.test(b.innerText)); if(el) el.click()}); await wait(400); await p.keyboard.press('Escape'); await wait(300)
+await p.evaluate(()=>{const el=document.querySelector('[data-tour="example-brief"]'); if(el) el.click()}); await wait(300)
+await p.evaluate(()=>{const el=document.querySelector('[data-tour="analyse"]'); if(el) el.click()}); await wait(10000)
+const before = await header()
+console.log('header before:', before)
+const token = await p.evaluate(()=>{ const keys=Object.keys(localStorage); for(const k of keys){ const v=localStorage.getItem(k); if(v && /^[0-9a-f]{8,}$/i.test(v)) return v } return null })
+const list = await post('/api/projects',{action:'list', owner_token: token})
+const proj = (list.body.projects||[])[0]
+const full = await post('/api/projects',{action:'get', project_id: proj.id, owner_token: token})
+const analysis = full.body.project
+const sim = await post('/api/simulate',{ project: analysis.project, change:'Add customer reviews and star ratings on products.' })
+const sc = await post('/api/scenarios',{action:'save', project_id: proj.id, name:'With reviews', change_text:'Add customer reviews and star ratings on products.', snapshot: sim.body.twin, impact: sim.body.impact, baseline_fingerprint: analysis.fingerprint})
+console.log('scenario:', sc.status, 'expected new fp:', sim.body.twin_fingerprint)
+await p.evaluate(()=>{const el=[...document.querySelectorAll('button')].find(b=>/^scenarios$/i.test((b.innerText||'').trim())); if(el) el.click()}); await wait(3000)
+const clicked = await p.evaluate(()=>{ const btn=[...document.querySelectorAll('button')].find(b=>/promote to the plan/i.test((b.innerText||'').trim())); if(!btn) return false; btn.click(); return true })
+await wait(6000)
+const after = await header()
+console.log('promote clicked:', clicked, 'header after (no reload):', after)
+console.log('changed:', before !== after, 'matches twin:', after === sim.body.twin_fingerprint)
+console.log('requirements on screen:', await p.evaluate(()=>{ const m=document.body.innerText.match(/(\d+)\s+requirements/i); return m? m[1]:null }))
+await p.screenshot({ path: '/tmp/promote-header.png' })
+await b.close()

@@ -333,8 +333,39 @@ def promote_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
     # proof in the header that the baseline moved.
     backend = store.backend()
     snapshot = backend.scenario_snapshot(scenario_id)
-    promoted = engine.project_fingerprint(snapshot) if isinstance(snapshot, dict) and snapshot.get("requirements") else None
-    result = backend.promote_scenario(scenario_id, promoted)
+    # Rebuild the whole analysis for the promoted project, not just a fingerprint:
+    # the screen reads metrics, effort, risks and the graph straight off it, and a
+    # promoted project with empty numbers would break the panels that show them.
+    analysis = None
+    if isinstance(snapshot, dict) and snapshot.get("requirements"):
+        requirements = snapshot["requirements"]
+        edges = engine.graph_edges(requirements)
+        # The snapshot's own requirements are kept exactly as the scenario saved
+        # them, so the promoted project's fingerprint is the one the simulation
+        # reported for that change, not a number produced by rebuilding it.
+        analysis = {
+            "project": snapshot,
+            "fingerprint": engine.project_fingerprint(snapshot),
+            "graph": engine.build_graph(requirements, edges),
+            "effort": engine.compute_effort(requirements),
+            "metrics": {
+                "total": len(requirements),
+                "confirmed": sum(1 for r in requirements if r.get("status") == "confirmed"),
+                "unclear": sum(1 for r in requirements if r.get("status") == "unclear"),
+                "missing": sum(1 for r in requirements if r.get("status") == "missing"),
+                "dependencies": len(edges),
+                "blockers": engine.blockers(requirements),
+                "cycles": engine.detect_cycles(requirements),
+                "order": engine.topological_order(requirements),
+            },
+            "risks": engine.evaluate_risks(requirements),
+            "decisions": engine.open_decisions(requirements),
+            "questions": engine.clarification_questions(requirements),
+            "suggestions": engine.change_suggestions(requirements),
+            "engine": {"name": snapshot.get("engine", "rules")},
+        }
+    promoted = analysis["fingerprint"] if analysis else None
+    result = backend.promote_scenario(scenario_id, promoted, analysis)
     if not result:
         raise ValueError("No scenario with that id.")
     return result

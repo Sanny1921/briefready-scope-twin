@@ -127,7 +127,8 @@ class Store:
     def delete_scenario(self, scenario_id: str) -> bool:
         raise NotImplementedError
 
-    def promote_scenario(self, scenario_id: str, fingerprint: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    def promote_scenario(self, scenario_id: str, fingerprint: Optional[str] = None,
+                         analysis: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
 
     def save_decisions(self, project_id: str, fingerprint: str, decisions: List[Dict[str, Any]]) -> int:
@@ -277,21 +278,23 @@ class SQLiteStore(Store):
             cur = conn.execute("delete from scenarios where id=?", (scenario_id,))
             return cur.rowcount > 0
 
-    def promote_scenario(self, scenario_id, fingerprint=None):
+    def promote_scenario(self, scenario_id, fingerprint=None, analysis=None):
         with self._connect() as conn:
             row = conn.execute("select * from scenarios where id=?", (scenario_id,)).fetchone()
             if not row:
                 return None
             snapshot = json.loads(row["snapshot"])
             now = _now()
+            written = analysis or {"project": snapshot, "fingerprint": fingerprint or row["baseline_fingerprint"],
+                                   "metrics": {}, "effort": {}, "engine": {"name": snapshot.get("engine", "rules")}}
             conn.execute(
                 "update projects set analysis=?, updated_at=? where id=?",
-                (json.dumps({"project": snapshot, "fingerprint": fingerprint or row["baseline_fingerprint"],
-                             "metrics": {}, "effort": {}, "engine": {"name": snapshot.get("engine", "rules")}}),
-                 now, row["project_id"]),
+                (json.dumps(written), now, row["project_id"]),
             )
             conn.execute("update scenarios set promoted_at=? where id=?", (now, scenario_id))
-        return {"project_id": row["project_id"], "promoted_at": now}
+        # Hand the promoted project back: the screen that asked for the promote
+        # then shows the new baseline without guessing which copy is current.
+        return {"project_id": row["project_id"], "promoted_at": now, "analysis": written}
 
     def save_decisions(self, project_id, fingerprint, decisions):
         now = _now()

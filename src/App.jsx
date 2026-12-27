@@ -690,8 +690,27 @@ export default function App() {
             projectId={cloudProjectId}
             sim={sim}
             baselineFingerprint={analysis ? analysis.fingerprint : ''}
-            onPromote={() => {
+            onPromote={(result) => {
               setScenariosOpen(false)
+              // The store hands back the project it just wrote. Showing that is
+              // what keeps the header honest the moment the promote lands,
+              // instead of leaving the previous baseline on screen.
+              if (result && result.analysis) {
+                analyseToken.current += 1
+                runningRef.current = false
+                setAnalysis(result.analysis)
+                const text = result.analysis.project.brief || brief
+                setBrief(text)
+                briefRef.current = text
+                setStage({ key: 'done', label: DONE_LABEL, done: true, tone: 'done' })
+                setSim(null)
+                setApplied(null)
+                setSimError(null)
+                setAnalyseError(null)
+                setSelectedId(null)
+                setNotice('Scenario promoted. The project now carries the new baseline.')
+                return
+              }
               setNotice('Scenario promoted. Reopen the brief to work from the new baseline.')
             }}
             onClose={() => setScenariosOpen(false)}

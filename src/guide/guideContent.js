@@ -65,8 +65,9 @@ export const GUIDE_SECTIONS = [
     id: 'simulation',
     title: 'Scope Twin simulation',
     stepId: 'simulate',
-    intro: 'One change at a time, compared against the baseline you already have.',
+    intro: 'Optional. One change at a time, compared against the baseline you already have.',
     points: [
+      'You do not have to simulate anything: the client brief is ready to send straight after the analysis, from Export in the header.',
       'Type one new requirement and press Simulate impact. The baseline is not modified: the change is built beside it.',
       'The result lists the effort delta, dependencies added, requirements affected, new risks and the decisions still open.',
       'Apply merges the change and changes the fingerprint. Discard leaves the baseline exactly as it was.',
@@ -86,8 +87,9 @@ export const GUIDE_SECTIONS = [
     id: 'client-brief',
     title: 'Client brief and export',
     stepId: 'brief-document',
-    intro: 'After a change is applied, the client-ready brief is written for you.',
+    intro: 'The client-ready brief is written as soon as the brief is analysed, and updated when you apply a change.',
     points: [
+      'Export in the header opens it at any point after the analysis: PDF, Word, Markdown or a share link.',
       'It consolidates confirmed requirements, open questions, proposed items and the illustrative effort range.',
       'It is the original brief plus what the applied change added, with the new fingerprint, so the client can see both versions.',
       'Copy brief puts the whole document on your clipboard to send for approval or correction.',

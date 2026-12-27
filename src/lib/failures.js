@@ -30,6 +30,27 @@ const SENTENCES = {
   projects: {
     unknown: 'Your projects could not be saved on this device. The project you are working on stays open in this session.',
   },
+  brief: {
+    network: 'The brief could not be built. Check your connection, then try again.',
+    timeout: 'Building the brief took longer than we allow and was stopped. Try again.',
+    shape: 'The brief came back in a form this screen could not read. Try again, and if it repeats, close and open the sheet.',
+    server: 'The brief could not be built. Try again in a moment.',
+    unknown: 'The brief could not be built. Try again.',
+  },
+  share: {
+    network: 'The link could not be created. Check your connection, then try again.',
+    timeout: 'Creating the link took longer than we allow and was stopped. Nothing was sent to anyone. Try again.',
+    shape: 'The link could not be created, because the reply carried no link. Try again, and if it repeats, close and open the sheet.',
+    server: 'The link could not be created. Nothing was sent to anyone. Try again in a moment.',
+    unknown: 'The link could not be created. Nothing was sent to anyone. Try again.',
+  },
+  file: {
+    network: 'The file could not be prepared. Check your connection, then try again.',
+    timeout: 'Preparing the file took longer than we allow and was stopped. Try again.',
+    shape: 'The file came back in a form this browser could not save. Try again.',
+    server: 'The file could not be prepared. Try again in a moment.',
+    unknown: 'The file could not be prepared. Try again.',
+  },
   crash: {
     unknown: 'Something in this screen broke. Every analysed brief is saved on this device, so your projects are still in the list.',
   },

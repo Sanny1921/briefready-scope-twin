@@ -192,7 +192,7 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
 
           {error ? (
             <div style={{ marginTop: 10 }}>
-              <Failure compact title="That did not work" message={error} />
+              <Failure compact title="That did not work" sentence={error} />
             </div>
           ) : null}
 

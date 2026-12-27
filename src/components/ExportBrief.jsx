@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BriefDocument from './BriefDocument.jsx'
 import Failure from './Failure.jsx'
+import { describe, logFailure } from '../lib/failures.js'
 import {
   buildBriefDocument,
   downloadBriefFile,
@@ -38,16 +39,29 @@ const VERSIONS = [
 export default function ExportBrief({ analysis, project, baseline, changeText, onClose }) {
   const [variant, setVariant] = useState('short')
   const [docs, setDocs] = useState({})
-  const [error, setError] = useState(null)
+  // One failure, named by the action that produced it, so a panel never sits
+  // under the link explaining something the link did not do.
+  const [failure, setFailure] = useState(null)
   const [loading, setLoading] = useState(true)
   const [share, setShare] = useState(null)
   // One action in flight at a time, named: a button that is working says so, and
   // the other buttons do not pretend to be working too.
   const [pending, setPending] = useState(null)
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   const input = useRef(null)
 
   const doc = docs[variant] || null
+
+  const buildFailure = (problem) => ({
+    where: 'brief',
+    title: 'The brief could not be built',
+    sentence: describe('brief', problem).sentence,
+    retry: () => {
+      setFailure(null)
+      setAttempt((count) => count + 1)
+    },
+  })
 
   useEffect(() => {
     let live = true
@@ -56,13 +70,14 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
       return undefined
     }
     setLoading(true)
-    setError(null)
+    setFailure((current) => (current && current.where === 'brief' ? null : current))
     buildBriefDocument({ analysis, project, baseline, changeText, variant })
       .then((built) => {
         if (live) setDocs((current) => ({ ...current, [variant]: built }))
       })
       .catch((problem) => {
-        if (live) setError(problem.message || 'The brief could not be built.')
+        logFailure('export-build', problem)
+        if (live) setFailure(buildFailure(problem))
       })
       .finally(() => {
         if (live) setLoading(false)
@@ -72,7 +87,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     }
     // `docs` is deliberately not a dependency: it is written here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [analysis, project, baseline, changeText, variant])
+  }, [analysis, project, baseline, changeText, variant, attempt])
 
   // A link is for one version of the document. Switching version makes the old
   // link the wrong thing to send, so it is dropped rather than left looking
@@ -80,18 +95,24 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const choose = (next) => {
     setVariant(next)
     setShare(null)
-    setCopied(false)
-    setError(null)
+    setCopyState(null)
+    setFailure(null)
   }
 
   const saveFile = async (format) => {
     if (!doc) return
     setPending(format)
-    setError(null)
+    setFailure(null)
     try {
       await downloadBriefFile({ format, document: doc })
     } catch (problem) {
-      setError(problem.message || 'The file could not be prepared.')
+      logFailure('export-file', problem)
+      setFailure({
+        where: format,
+        title: format === 'pdf' ? 'The PDF was not prepared' : 'The Word file was not prepared',
+        sentence: describe('file', problem).sentence,
+        retry: () => saveFile(format),
+      })
     } finally {
       setPending(null)
     }
@@ -106,12 +127,22 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const createShare = async () => {
     if (!doc) return
     setPending('share')
-    setError(null)
+    setFailure(null)
+    setCopyState(null)
     try {
       const result = await shareBriefDocument({ analysis, project, baseline, changeText, variant })
       setShare({ ...result, variant })
     } catch (problem) {
-      setError(problem.message || 'The link could not be created.')
+      logFailure('export-share', problem)
+      const sentence = describe('share', problem).sentence
+      setFailure({
+        where: 'share',
+        title: 'The link was not created',
+        // A link that is already on screen still works, and the panel has to say
+        // so, or the user throws away a link that is fine.
+        sentence: share ? `${sentence} The link above still works.` : sentence,
+        retry: createShare,
+      })
     } finally {
       setPending(null)
     }
@@ -120,18 +151,30 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const copy = async () => {
     if (!share) return
     try {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        throw new Error('This browser does not offer the clipboard to the page')
+      }
       await navigator.clipboard.writeText(share.url)
-      setCopied(true)
+      setCopyState('copied')
     } catch (problem) {
-      // A browser that refuses the clipboard still gets the link selected, so
-      // the next keystroke copies it.
+      // A browser that refuses the clipboard is not a failure of the link: it
+      // stays on screen, selected, and one keystroke copies it.
+      logFailure('export-copy', problem)
       if (input.current) {
         input.current.focus()
         input.current.select()
       }
-      setCopied(false)
+      setCopyState('blocked')
     }
   }
+
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '')
+
+  const banner = (...wheres) => (failure && wheres.includes(failure.where) ? (
+    <div className="xp-error" data-error={failure.where}>
+      <Failure compact title={failure.title} sentence={failure.sentence} onRetry={failure.retry} />
+    </div>
+  ) : null)
 
   const version = VERSIONS.find((item) => item.id === variant)
   const pages = doc && doc.pages ? `${doc.pages} ${doc.pages === 1 ? 'page' : 'pages'}` : null
@@ -191,11 +234,17 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
               onFocus={(event) => event.target.select()}
             />
             <button type="button" className="s-btn s-btn-primary" onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
+              {copyState === 'copied' ? 'Copied' : 'Copy link'}
             </button>
             <button type="button" className="s-btn s-btn-ghost" onClick={createShare} disabled={pending === 'share'}>
               New link
             </button>
+            {copyState === 'blocked' ? (
+              <p className="xp-link-note xp-copy-note" role="status">
+                Copying is not allowed in this browser. The link is selected, so press {isMac ? '⌘C' : 'Ctrl+C'} to
+                copy it.
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="xp-link">
@@ -210,6 +259,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
             <span className="xp-link-note">Opens the {version.name.toLowerCase()} as a page.</span>
           </div>
         )}
+        {banner('share')}
       </section>
 
       <section className="xp-files" aria-labelledby="xp-files-title">
@@ -238,19 +288,15 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
             Typeset pages with a running footer{pages ? ` · ${pages}` : ''}. The same file the link downloads.
           </span>
         </div>
+        {banner('pdf', 'docx')}
       </section>
-
-      {error ? (
-        <div className="xp-error">
-          <Failure compact title="That did not work" message={error} />
-        </div>
-      ) : null}
 
       <section className="xp-preview" aria-labelledby="xp-preview-title">
         <h3 id="xp-preview-title">
           What the client reads
           {pages ? <span className="xp-preview-pages">{pages}</span> : null}
         </h3>
+        {!doc && !loading ? banner('brief') : null}
         <div className={doc && doc.variant === 'short' ? 'bd-scroll bd-scroll-short' : 'bd-scroll'}>
           {loading && !doc ? <div className="s-empty">Building the brief…</div> : null}
           {doc ? <BriefDocument document={doc} /> : null}

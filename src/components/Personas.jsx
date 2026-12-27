@@ -269,7 +269,7 @@ export default function Personas({ analysis }) {
   }, [data])
 
   if (loading) return <div className="s-empty">The four reviewers are reading the plan…</div>
-  if (error) return <Failure compact title="That did not work" message={error} onRetry={load} />
+  if (error) return <Failure compact title="That did not work" sentence={error} onRetry={load} />
   if (!data) return null
 
   const persona = (data.personas || []).find((entry) => entry.id === who) || data.personas?.[0]

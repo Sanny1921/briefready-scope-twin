@@ -461,6 +461,22 @@ def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
     return found
 
 
+def usable_document(value: Any) -> bool:
+    """Whether this is a document the renderer can typeset.
+
+    Both versions are real documents, and they do not share a shape: the full
+    scope carries `scope`, the short client brief carries `build` and a
+    `variant` of "short". Testing for `scope` alone rejected the client brief
+    and sent the download down the build-from-analysis path, which a client
+    that already holds a document does not fill in.
+    """
+    if not isinstance(value, dict):
+        return False
+    if value.get("scope"):
+        return True
+    return value.get("variant") == "short" and isinstance(value.get("build"), list)
+
+
 def render_export(body: Dict[str, Any]) -> Dict[str, Any]:
     """The same document as a typeset PDF or a real Word file.
 
@@ -472,7 +488,7 @@ def render_export(body: Dict[str, Any]) -> Dict[str, Any]:
     if fmt not in ("pdf", "docx"):
         raise ValueError("That format is not available for download.")
     document = body.get("document")
-    if not isinstance(document, dict) or not document.get("scope"):
+    if not usable_document(document):
         document = build_export(body)["document"]
 
     payload = render.pdf_bytes(document) if fmt == "pdf" else render.docx_bytes(document)

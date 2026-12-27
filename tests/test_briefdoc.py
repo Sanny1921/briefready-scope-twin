@@ -5,6 +5,7 @@ the promises the page makes to a client: every requirement has acceptance
 criteria, the groups add up to the requirement count, the diff says what came
 from the brief and what did not, and a shared link returns the same document.
 """
+import base64
 import os
 import sys
 import tempfile
@@ -257,6 +258,27 @@ class ShareTests(unittest.TestCase):
     def test_an_unknown_share_id_is_a_clear_error(self):
         with self.assertRaises(ValueError):
             service.load_export({"share_id": "doesnotexist"})
+
+    def test_the_client_brief_downloads_as_a_pdf_and_a_word_file(self):
+        # The short brief is a document with its own shape: it carries `build`,
+        # not `scope`. A download from the sheet or from a share page sends that
+        # document and nothing else, so the server has to typeset it as it is.
+        short = service.build_export({"analysis": analysis(), "variant": "short"})["document"]
+        self.assertFalse(short.get("scope"))
+        for fmt, head in (("pdf", b"%PDF"), ("docx", b"PK")):
+            reply = service.render_export({"format": fmt, "document": short})
+            raw = base64.b64decode(reply["base64"])
+            self.assertTrue(raw.startswith(head), fmt)
+            self.assertEqual(reply["bytes"], len(raw))
+
+    def test_the_full_document_downloads_from_its_own_body(self):
+        full = service.build_export({"analysis": analysis()})["document"]
+        reply = service.render_export({"format": "pdf", "document": full})
+        self.assertTrue(base64.b64decode(reply["base64"]).startswith(b"%PDF"))
+
+    def test_a_download_with_no_usable_document_still_asks_for_the_analysis(self):
+        with self.assertRaises(ValueError):
+            service.render_export({"format": "pdf", "document": {"title": "nothing to typeset"}})
 
 
 if __name__ == "__main__":

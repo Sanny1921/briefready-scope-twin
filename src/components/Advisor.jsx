@@ -122,7 +122,7 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       {open && loading ? <div className="s-empty" style={{ marginTop: 8 }}>Working through the options…</div> : null}
       {open && error ? (
         <div style={{ marginTop: 8 }}>
-          <Failure compact title="That did not work" message={error} onRetry={load} />
+          <Failure compact title="That did not work" sentence={error} onRetry={load} />
         </div>
       ) : null}
 

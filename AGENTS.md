@@ -149,6 +149,9 @@ the interface.
 - Every error state carries a way forward: `Try again`, `New brief`, or `Reload`.
 - Panels use the shared `Failure` component: light red, readable at 390px.
   A crash is caught by `ErrorBoundary`, which keeps the frame and never shows raw text.
+- `Failure` takes `sentence`, not `message`, and a caller that passes the wrong
+  prop renders a title over an empty paragraph. Every panel names the action that
+  failed in the title and explains it in the sentence.
 
 ## Product rules that must not drift
 
@@ -175,6 +178,14 @@ the interface.
 - `POST /api/export` with `action: "download"` and `format: "pdf" | "docx"`
   returns `{filename, mime, base64, bytes}`. The browser decodes the base64 into
   a Blob and saves it (`downloadBriefFile` in `src/lib/exportbrief.js`).
+- Both versions download. They do not share a shape: the full scope carries
+  `scope`, the client brief carries `build` and `variant: "short"`.
+  `service.usable_document()` is the one test for "this is a document, typeset
+  it", and it has to accept both, because the sheet and the share page send the
+  document they already hold and no analysis. A guard that only looked for
+  `scope` sent every client-brief download back through `build_export`, which
+  then failed with "analyse a brief first" on a page that had already been
+  analysed.
 - Markdown comes from `to_markdown()` on the same document: title block, one
   metadata line, one section per group, one block per requirement.
 - The date on the document is the reader's date: the client sends `prepared_at`
@@ -210,6 +221,16 @@ the interface.
 - All three open the same sheet, and the sheet opens on the share block: version
   switch, then `Send it to the client`, then the file row, then the preview. The
   link is created there and copied there; the files sit one row below it.
+- A failure belongs to the action that produced it. `ExportBrief` holds one
+  failure with the action's name in it (`share`, `pdf`, `docx`, `brief`),
+  renders it under the row that failed, gives it that action's title and
+  sentence, and offers the same action as `Try again`. A failed link never
+  appears under the file row, and a failed file never appears under a link that
+  works: the panel says so in words ("The link above still works.").
+- The clipboard is not an error path. A browser that refuses
+  `navigator.clipboard.writeText` leaves the link on screen and selected, and
+  the sheet says copying was not allowed and which keystroke copies it. Only a
+  call that really failed raises the red panel.
 
 ## Buttons
 

@@ -3215,6 +3215,19 @@ table.grid td:first-child {
   color: var(--text-4);
 }
 
+/* The clipboard was refused. That is a note about the copy, never an error
+   about the link: the link stays on screen, selected and usable. */
+.xp-copy-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--text-3);
+}
+
+/* A failure sits under the row that produced it, never under the link. */
+.xp-error {
+  margin-top: 10px;
+}
+
 .xp-share-cta {
   min-width: 190px;
 }
@@ -3360,7 +3373,9 @@ table.grid td:first-child {
     width: 100%;
   }
 
-  .xp-link-input {
-    flex-basis: 100%;
+  /* The whole link on one line at phone width: the row wraps, and the input
+     takes the line instead of sharing it with the two buttons. */
+  .xp-link .xp-link-input {
+    flex: 1 1 100%;
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import BriefDocument from './BriefDocument.jsx'
+import { describe, logFailure } from '../lib/failures.js'
 import { downloadBriefFile, loadSharedBrief } from '../lib/exportbrief.js'
 
 /*
@@ -12,6 +13,7 @@ export default function SharedBrief({ shareId }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [fileError, setFileError] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -41,8 +43,12 @@ export default function SharedBrief({ shareId }) {
           disabled={!doc || busy}
           onClick={async () => {
             setBusy(true)
+            setFileError(null)
             try {
               await downloadBriefFile({ format: 'pdf', document: doc })
+            } catch (problem) {
+              logFailure('shared-pdf', problem)
+              setFileError(describe('file', problem).sentence)
             } finally {
               setBusy(false)
             }
@@ -53,6 +59,7 @@ export default function SharedBrief({ shareId }) {
       </div>
       {loading ? <div className="s-empty">Opening the brief…</div> : null}
       {error ? <div className="s-empty">{error}</div> : null}
+      {fileError ? <div className="s-empty">{fileError}</div> : null}
       {doc ? <BriefDocument document={doc} /> : null}
     </div>
   )

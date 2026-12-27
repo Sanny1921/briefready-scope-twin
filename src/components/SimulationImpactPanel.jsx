@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import StatusPill from './StatusPill.jsx'
+import { cloudSaveScenario } from '../lib/cloud.js'
 
 /*
   The simulation's own panel. It opens in the inspector column the moment a
@@ -34,14 +35,53 @@ export default function SimulationImpactPanel({
   onDiscard,
   onOpenReport,
   onSelect,
+  projectId,
+  baselineFingerprint,
+  onSavedScenario,
 }) {
   const [confirming, setConfirming] = useState(false)
+  const [scenarioName, setScenarioName] = useState('')
+  const [savingScenario, setSavingScenario] = useState(false)
+  const [savedScenario, setSavedScenario] = useState(null)
+  const [saveError, setSaveError] = useState(null)
   const impact = sim.impact
   const requested = impact.requested_requirement
   const proposed = impact.proposed_requirements || []
   const affected = impact.existing_affected || []
   const effort = impact.effort
   const baselineCount = analysis ? analysis.metrics.total : 0
+
+  // Keeping the change is separate from applying it: a simulation the client is
+  // not ready for is still worth keeping, and it can be applied from Scenarios
+  // later. Discarding the simulation does not remove the saved scenario.
+  const saveScenario = async () => {
+    const name = scenarioName.trim()
+    if (!projectId || !sim || !name) return
+    setSavingScenario(true)
+    setSaveError(null)
+    try {
+      const result = await cloudSaveScenario({
+        projectId,
+        name,
+        changeText: (requested && requested.title) || name,
+        snapshot: sim.twin,
+        impact,
+        baselineFingerprint,
+      })
+      if (!result) {
+        setSaveError('That scenario could not be saved. The store may be unavailable.')
+      } else {
+        setSavedScenario(name)
+        setScenarioName('')
+        if (onSavedScenario) onSavedScenario(name)
+      }
+    } catch (problem) {
+      setSaveError('That scenario could not be saved.')
+    } finally {
+      setSavingScenario(false)
+    }
+  }
+
   const afterCount = sim.twin.requirements.length
   const newCount = Math.max(0, afterCount - baselineCount)
   const nothingNew = !requested && proposed.length === 0
@@ -202,6 +242,44 @@ export default function SimulationImpactPanel({
             {applying ? 'Applying…' : nothingNew ? 'Nothing to apply' : 'Apply to project'}
           </button>
         ) : null}
+        <div className="save-scenario">
+          <div className="save-scenario-head">Keep this change without applying it</div>
+          {savedScenario ? (
+            <p className="helper" style={{ marginTop: 4 }}>
+              Saved as "{savedScenario}". It is in Scenarios, so it can be compared or applied to the baseline later.
+              Discarding this simulation does not remove it.
+            </p>
+          ) : (
+            <>
+              <div className="row" style={{ marginTop: 6 }}>
+                <input
+                  className="s-input"
+                  type="text"
+                  value={scenarioName}
+                  placeholder={projectId ? 'Name this change, for example "With UPI payments"' : 'Save the project first'}
+                  onChange={(event) => setScenarioName(event.target.value)}
+                  disabled={!projectId || savingScenario}
+                  aria-label="Scenario name"
+                />
+                <button
+                  type="button"
+                  className="s-btn s-btn-ghost"
+                  onClick={saveScenario}
+                  disabled={!projectId || savingScenario || scenarioName.trim().length < 2}
+                >
+                  {savingScenario ? 'Saving…' : 'Save to Scenarios'}
+                </button>
+              </div>
+              <p className="helper" style={{ marginTop: 4 }}>
+                {projectId
+                  ? 'Saving keeps this change in Scenarios. It does not change the project.'
+                  : 'This project is not saved on the server yet, so a scenario cannot be kept.'}
+              </p>
+              {saveError ? <p className="helper" style={{ color: 'var(--missing)' }}>{saveError}</p> : null}
+            </>
+          )}
+        </div>
+
         <button type="button" className="s-btn s-btn-ghost" onClick={onOpenReport}>
           Open the full report
         </button>

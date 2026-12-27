@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import StatusPill from './StatusPill.jsx'
-import { cloudSaveScenario } from '../lib/cloud.js'
+import { cloudSave, cloudSaveScenario } from '../lib/cloud.js'
 
 /*
   The simulation's own panel. It opens in the inspector column the moment a
@@ -56,12 +56,21 @@ export default function SimulationImpactPanel({
   // later. Discarding the simulation does not remove the saved scenario.
   const saveScenario = async () => {
     const name = scenarioName.trim()
-    if (!projectId || !sim || !name) return
+    if (!sim || !name) return
     setSavingScenario(true)
     setSaveError(null)
     try {
+      let id = projectId
+      if (!id && analysis) {
+        const saved = await cloudSave(analysis, analysis.project && analysis.project.brief)
+        if (saved && saved.project_id) id = saved.project_id
+      }
+      if (!id) {
+        setSaveError('That scenario could not be saved. The store may be unavailable.')
+        return
+      }
       const result = await cloudSaveScenario({
-        projectId,
+        projectId: id,
         name,
         changeText: (requested && requested.title) || name,
         snapshot: sim.twin,
@@ -258,14 +267,14 @@ export default function SimulationImpactPanel({
                   value={scenarioName}
                   placeholder={projectId ? 'Name this change, for example "With UPI payments"' : 'Save the project first'}
                   onChange={(event) => setScenarioName(event.target.value)}
-                  disabled={!projectId || savingScenario}
+                  disabled={savingScenario}
                   aria-label="Scenario name"
                 />
                 <button
                   type="button"
                   className="s-btn s-btn-ghost"
                   onClick={saveScenario}
-                  disabled={!projectId || savingScenario || scenarioName.trim().length < 2}
+                  disabled={savingScenario || scenarioName.trim().length < 2}
                 >
                   {savingScenario ? 'Saving…' : 'Save to Scenarios'}
                 </button>

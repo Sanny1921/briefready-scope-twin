@@ -4363,3 +4363,24 @@ textarea:focus {
 .s-sim > * {
   flex: 0 0 auto;
 }
+
+/* The canvas fills the card it sits in: an auto height here lets React Flow
+   measure a taller pane than the card and fit the graph to the wrong box. */
+.s-graph .graph-canvas {
+  height: 100% !important;
+  min-height: 0;
+}
+
+.s-graph .react-flow {
+  height: 100%;
+}
+
+.s-metrics-grid .s-metric .v {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.s-metrics-grid .s-metric .v small {
+  font-size: 10px;
+}

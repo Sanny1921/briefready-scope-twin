@@ -325,10 +325,11 @@ export default function DependencyGraph({
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(externalSelected)
 
-  // The shell turns into a phone layout at 820px. The graph itself stays a
-  // left-to-right flow at every width: on a phone the canvas is panned across
-  // instead of restacked into one tall column.
-  const compact = vw <= 820
+  // Below 1024px a fitted graph would be shrunk past reading size, so the
+  // canvas opens at a readable zoom and is panned instead of restacked. The
+  // layout itself stays a left-to-right flow at every width, and Fit view
+  // still fits every node when the whole picture is what you want.
+  const compact = vw <= 1024
   const vertical = false
 
   // Keep the graph highlight in step with the rail and the inspector.

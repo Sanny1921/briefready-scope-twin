@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { describe, logFailure } from '../lib/failures'
 import Failure from './Failure.jsx'
@@ -34,6 +34,17 @@ export default function AddOns({ analysis, onClose, onApplyTwin }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)
   const [applying, setApplying] = useState(false)
+  const resultBox = useRef(null)
+
+  // The result renders below the builder inside the sheet, which scrolls on its
+  // own. Without this the run finishes off-screen and the press looks dead.
+  useEffect(() => {
+    if (!rows || rows.length === 0) return
+    const node = resultBox.current
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+  }, [rows])
 
   const baseline = analysis
     ? { count: analysis.metrics.total, hours: hours(analysis.effort), fingerprint: analysis.fingerprint }
@@ -231,7 +242,7 @@ export default function AddOns({ analysis, onClose, onApplyTwin }) {
       ) : null}
 
       {summary ? (
-        <div className="addons-result">
+        <div className="addons-result" ref={resultBox}>
           <div className="addons-headline">
             <div className="addons-stat">
               <span className="addons-stat-value">+{summary.added}</span>

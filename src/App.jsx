@@ -111,6 +111,9 @@ export default function App() {
   const analyseToken = useRef(0)
   const runningRef = useRef(false)
   const briefRef = useRef('')
+  // The one server save in flight, so a sheet that opens mid-save waits for it
+  // instead of starting a second one.
+  const cloudSaveRef = useRef(null)
 
   useEffect(() => {
     briefRef.current = brief
@@ -136,6 +139,37 @@ export default function App() {
   // back only when the user presses Open, so opening the site never traps
   // anyone inside the last brief they analysed.
 
+  // The same project goes to the store, because a scenario needs a project id
+  // on the server to belong to. One save at a time: a sheet that opens while
+  // this is in flight waits on this promise rather than starting another.
+  const startCloudSave = useCallback(() => {
+    if (!analysis || !analysis.project) return Promise.resolve(null)
+    if (!cloudSaveRef.current) {
+      cloudSaveRef.current = cloudSave(analysis, briefRef.current)
+        .then((saved) => (saved && saved.project_id ? saved.project_id : null))
+        .catch(() => null)
+        .then((id) => {
+          cloudSaveRef.current = null
+          if (id) setCloudProjectId(id)
+          return id
+        })
+    }
+    return cloudSaveRef.current
+  }, [analysis])
+
+  // A sheet asks for the project id instead of telling the user the project
+  // cannot be kept: the save that follows an analysis takes a few seconds, and
+  // opening Scenarios inside that window used to read as a dead end.
+  const ensureCloudProject = useCallback(async () => {
+    if (cloudProjectId) return cloudProjectId
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const id = await startCloudSave()
+      if (id) return id
+      await new Promise((resolve) => setTimeout(resolve, 900))
+    }
+    return null
+  }, [cloudProjectId, startCloudSave])
+
   // Every finished analysis becomes a saved project. Nothing to press.
   useEffect(() => {
     if (!analysis || !analysis.project || analysing) return
@@ -146,13 +180,8 @@ export default function App() {
       logFailure('projects-save', result.error)
       setProjectsError(describe('projects', result.error))
     }
-    // The same project goes to the store, because a scenario needs a project id
-    // on the server to belong to. Without this the Scenarios sheet has nothing
-    // to save against, which reads as a dead control.
-    cloudSave(analysis, briefRef.current).then((saved) => {
-      if (saved && saved.project_id) setCloudProjectId(saved.project_id)
-    }).catch(() => {})
-  }, [analysis, analysing, stage])
+    startCloudSave()
+  }, [analysis, analysing, stage, startCloudSave])
 
   const runAnalyse = useCallback(async (text) => {
     if (runningRef.current) return
@@ -627,6 +656,7 @@ export default function App() {
           onToggleCollapse={() => setInspectorCollapsed((value) => !value)}
           onSimulateChange={startSimulate}
           projectId={cloudProjectId}
+          ensureProject={ensureCloudProject}
           baselineFingerprint={analysis ? analysis.fingerprint : ''}
           onSavedScenario={(name) => setNotice(`Saved as scenario "${name}". It is in Scenarios.`)}
           rate={rate}
@@ -666,6 +696,7 @@ export default function App() {
         <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>
           <Scenarios
             projectId={cloudProjectId}
+            ensureProject={ensureCloudProject}
             sim={sim}
             rate={rate}
             baselineFingerprint={analysis ? analysis.fingerprint : ''}

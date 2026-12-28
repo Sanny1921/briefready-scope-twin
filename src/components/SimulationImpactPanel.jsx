@@ -36,6 +36,7 @@ export default function SimulationImpactPanel({
   onOpenReport,
   onSelect,
   projectId,
+  ensureProject,
   baselineFingerprint,
   onSavedScenario,
 }) {
@@ -61,6 +62,7 @@ export default function SimulationImpactPanel({
     setSaveError(null)
     try {
       let id = projectId
+      if (!id && ensureProject) id = await ensureProject()
       if (!id && analysis) {
         const saved = await cloudSave(analysis, analysis.project && analysis.project.brief)
         if (saved && saved.project_id) id = saved.project_id
@@ -265,7 +267,7 @@ export default function SimulationImpactPanel({
                   className="s-input"
                   type="text"
                   value={scenarioName}
-                  placeholder={projectId ? 'Name this change, for example "With UPI payments"' : 'Save the project first'}
+                  placeholder={'Name this change, for example "With UPI payments"'}
                   onChange={(event) => setScenarioName(event.target.value)}
                   disabled={savingScenario}
                   aria-label="Scenario name"
@@ -280,9 +282,9 @@ export default function SimulationImpactPanel({
                 </button>
               </div>
               <p className="helper" style={{ marginTop: 4 }}>
-                {projectId
-                  ? 'Saving keeps this change in Scenarios. It does not change the project.'
-                  : 'This project is not saved on the server yet, so a scenario cannot be kept.'}
+                {savingScenario && !projectId
+                  ? 'Saving this project first, then the change…'
+                  : 'Saving keeps this change in Scenarios. It does not change the project.'}
               </p>
               {saveError ? <p className="helper" style={{ color: 'var(--missing)' }}>{saveError}</p> : null}
             </>

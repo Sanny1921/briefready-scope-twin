@@ -14,7 +14,7 @@ const money = (value) => (value === null || value === undefined ? '—' : '₹' 
   working plan. Everything here reads from the server store; if there is no
   store, the panel says so rather than pretending.
 */
-export default function Scenarios({ projectId, sim, baselineFingerprint, rate, onPromote, onClose }) {
+export default function Scenarios({ projectId, ensureProject, sim, baselineFingerprint, rate, onPromote, onClose }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -23,6 +23,12 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
   const [comparison, setComparison] = useState(null)
   const [recommendation, setRecommendation] = useState(null)
   const [busy, setBusy] = useState(false)
+  // The project reaches the server a few seconds after an analysis. While that
+  // save is in flight this sheet waits for it, and only says the project cannot
+  // be kept if the wait really ends without an id.
+  const [preparing, setPreparing] = useState(false)
+  const [prepareFailed, setPrepareFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   // Reading the list must always finish: a loading line that never clears is
   // how the sheet used to sit on "Reading the saved scenarios..." with a saved
@@ -48,6 +54,27 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
     }
     refresh()
   }, [projectId])
+
+  useEffect(() => {
+    if (projectId || !ensureProject) return undefined
+    let cancelled = false
+    setPreparing(true)
+    setPrepareFailed(false)
+    ensureProject()
+      .then((id) => {
+        if (cancelled) return
+        setPreparing(false)
+        if (!id) setPrepareFailed(true)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setPreparing(false)
+        setPrepareFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [projectId, ensureProject, attempt])
 
   const canSave = Boolean(projectId && sim && sim.twin && sim.impact && name.trim().length > 1)
 
@@ -166,10 +193,20 @@ export default function Scenarios({ projectId, sim, baselineFingerprint, rate, o
       </p>
 
       {!projectId ? (
-        <div className="s-empty" style={{ marginTop: 10 }}>
-          This project is not saved on the server yet, so scenarios cannot be kept. Analyse a brief and it saves
-          itself.
-        </div>
+        preparing ? (
+          <div className="s-empty" style={{ marginTop: 10 }}>
+            Saving this project so a scenario can be kept…
+          </div>
+        ) : (
+          <div className="s-empty" style={{ marginTop: 10 }}>
+            This project has not reached the server yet, so a scenario cannot be kept.{' '}
+            {ensureProject ? (
+              <button type="button" className="link-title" onClick={() => setAttempt((value) => value + 1)}>
+                Try again
+              </button>
+            ) : null}
+          </div>
+        )
       ) : (
         <>
           <div className="s-bar-field" style={{ marginTop: 4 }}>

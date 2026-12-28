@@ -297,6 +297,7 @@ export default function RequirementInspector(props) {
     onToggleCollapse,
     onSimulateChange,
     projectId,
+    ensureProject,
     baselineFingerprint,
     onSavedScenario,
     rate = 1200,
@@ -394,6 +395,7 @@ export default function RequirementInspector(props) {
             onOpenReport={onOpenReport}
             onSelect={onSelect}
             projectId={projectId}
+            ensureProject={ensureProject}
             baselineFingerprint={baselineFingerprint}
             onSavedScenario={onSavedScenario}
           />

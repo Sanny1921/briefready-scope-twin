@@ -78,12 +78,25 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
 
   // The panel opens inside the inspector rail, which scrolls on its own. Without
   // this the answer renders below the fold and the press looks like it did nothing.
+  // It scrolls the rail, not the page, and lands the toggle just under the rail's
+  // top edge: a plain scrollIntoView left the confidence bar sliced in half above it.
   useEffect(() => {
     if (!open || !data) return
     const node = box.current
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    if (!node || typeof node.getBoundingClientRect !== 'function') return
+    let scroller = node.parentElement
+    while (scroller && scroller !== document.body) {
+      const style = getComputedStyle(scroller)
+      if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) break
+      scroller = scroller.parentElement
     }
+    if (!scroller || scroller === document.body) {
+      if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
+      return
+    }
+    const delta = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+    if (Math.abs(delta) < 2) return
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, data])
 
   const load = async () => {

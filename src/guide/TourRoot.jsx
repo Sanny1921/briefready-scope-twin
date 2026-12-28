@@ -43,7 +43,10 @@ export default function TourRoot() {
   const stepId = step ? step.id : ''
 
   // Each step can move the app to where it is talking about, and can tidy up
-  // after itself when the tour moves on.
+  // after itself when the tour moves on. A waiting step runs its entry action
+  // too: that is how the example brief is filled before the person is asked to
+  // press Analyse. It runs once per step, so a re-render cannot repeat it.
+  const entered = useRef(new Set())
   useEffect(() => {
     const actions = navRef.current
     if (!running) {
@@ -52,12 +55,14 @@ export default function TourRoot() {
       if (last && last.exit && actions[last.exit]) actions[last.exit](stateRef.current)
       return
     }
-    if (waiting) return
     const last = previous.current
     if (last && last.id !== stepId && last.exit && actions[last.exit]) actions[last.exit](stateRef.current)
     previous.current = step
-    if (step.enter && actions[step.enter]) actions[step.enter](stateRef.current)
-  }, [running, waiting, stepId, index])
+    if (step.enter && actions[step.enter] && !entered.current.has(stepId)) {
+      entered.current.add(stepId)
+      actions[step.enter](stateRef.current)
+    }
+  }, [running, waiting, stepId, index, step])
 
   // A step whose component never appears is skipped rather than pointed at
   // nothing. One attempt per step, so the run always moves forward.

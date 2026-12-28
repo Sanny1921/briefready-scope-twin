@@ -50,6 +50,11 @@ async function post(path, body) {
   if (path === '/api/apply') {
     if (!payload.project || !payload.brief) throw fail('shape', 'The applied response was not usable')
   }
+  if (path === '/api/advisor') {
+    if (!payload.necessity || !payload.criticality || !payload.consequences) {
+      throw fail('shape', 'The plan check response was not usable')
+    }
+  }
   if (path === '/api/alternatives') {
     if (payload.change) {
       // An apply or an undo: the screen replaces the project with this one.
@@ -73,6 +78,7 @@ export const api = {
   // Alternative approaches for one requirement. The first call only reads;
   // apply and undo are the two that change the project, and each runs only when
   // a person presses the control that names it.
+  advisor: (analysis, requirementId) => post('/api/advisor', { analysis, requirement_id: requirementId }),
   alternatives: (analysis, requirementId) => post('/api/alternatives', { analysis, requirement_id: requirementId }),
   applyAlternative: (analysis, requirementId, alternative) =>
     post('/api/alternatives', { analysis, requirement_id: requirementId, action: 'apply', alternative }),

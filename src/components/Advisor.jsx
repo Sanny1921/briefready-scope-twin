@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Failure from './Failure.jsx'
-import { friendly, requestJson, useAsyncAction } from '../lib/request.js'
+import { friendly, useAsyncAction } from '../lib/request.js'
+import { api } from '../api'
 
 /*
   Is this requirement actually needed, what happens without it, and what else
@@ -38,18 +39,14 @@ const LEVEL_COLOR = {
 
 // What the API needs to answer, and nothing more: the whole analysis object
 // carries the graph, the risks and the questions, which the advisor never reads.
-function requestBody(analysis, requirement, extra) {
-  const body = {
-    analysis: {
-      project: analysis.project,
-      effort: analysis.effort,
-      metrics: analysis.metrics,
-      fingerprint: analysis.fingerprint,
-      engine: analysis.engine,
-    },
-    requirement_id: requirement.id,
+function contextOf(analysis) {
+  return {
+    project: analysis.project,
+    effort: analysis.effort,
+    metrics: analysis.metrics,
+    fingerprint: analysis.fingerprint,
+    engine: analysis.engine,
   }
-  return Object.assign(body, extra || {})
 }
 
 function hours(value) {
@@ -84,11 +81,12 @@ function Axis({ name, axis }) {
 }
 
 function Impact({ impact }) {
+  const source = impact || {}
   const rows = [
-    ['Dependencies', impact.dependencies],
-    ['Scope', impact.scope],
-    ['Cost', impact.cost],
-    ['Timeline', impact.timeline],
+    ['Dependencies', source.dependencies],
+    ['Scope', source.scope],
+    ['Cost', source.cost],
+    ['Timeline', source.timeline],
   ]
   return (
     <dl className="adv-impact">
@@ -170,18 +168,17 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, options.data, facts.data])
 
+  // Both calls go through api.js, which holds the answer to its own shape: a
+  // reply that arrives but carries no approaches is a failure this panel can
+  // word, not an object it renders from and crashes on.
   const loadOptions = async () => {
     if (!analysis || !requirement) return
-    await options.run(({ deadlineMs }) =>
-      requestJson('/api/alternatives', { body: requestBody(analysis, requirement), deadlineMs }),
-    )
+    await options.run(() => api.alternatives(contextOf(analysis), requirement.id))
   }
 
   const loadFacts = async () => {
     if (!analysis || !requirement) return
-    await facts.run(({ deadlineMs }) =>
-      requestJson('/api/advisor', { body: requestBody(analysis, requirement), deadlineMs }),
-    )
+    await facts.run(() => api.advisor(contextOf(analysis), requirement.id))
   }
 
   // Opening an option that sits below the fold looks like a press that did
@@ -243,16 +240,21 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
   }
 
   const data = options.data
+  // Only a reply that really carries an approach and its alternatives is
+  // rendered as one. Anything else falls through to the panel below, which says
+  // so and offers Try again, because an open panel showing nothing is not an
+  // answer in any state.
+  const usable = Boolean(data && data.current && Array.isArray(data.alternatives) && data.alternatives.length)
   const applied = requirement && requirement.approach ? requirement.approach : null
   // After an apply, the approach in the plan is the one now on the requirement.
   // The proposal was written against the earlier one, so it cannot answer this.
   const current = applied
     ? { name: applied.name, implementation: applied.implementation, effort: requirement.effort }
-    : data
+    : usable
       ? data.current
       : null
   const history = (requirement && requirement.approach_history) || []
-  const alternatives = data ? data.alternatives || [] : []
+  const alternatives = usable ? data.alternatives : []
 
   return (
     <div className="s-sec adv" ref={box} data-tour="advisor-panel">
@@ -286,7 +288,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
             </div>
           ) : null}
 
-          {!options.loading && !optionError && data ? (
+          {!options.loading && !optionError && usable ? (
             <>
               <div className="adv-current" data-applied={applied ? 'true' : 'false'}>
                 <div className="adv-current-top">
@@ -383,7 +385,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           <div>
                             <div className="s-sec-label">Advantages</div>
                             <ul className="adv-pros">
-                              {alternative.advantages.map((line) => (
+                              {(alternative.advantages || []).map((line) => (
                                 <li key={line}>{line}</li>
                               ))}
                             </ul>
@@ -391,7 +393,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           <div>
                             <div className="s-sec-label">Trade-offs</div>
                             <ul className="adv-cons">
-                              {alternative.tradeoffs.map((line) => (
+                              {(alternative.tradeoffs || []).map((line) => (
                                 <li key={line}>{line}</li>
                               ))}
                             </ul>
@@ -457,6 +459,18 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                 </div>
               ) : null}
             </>
+          ) : null}
+
+          {!options.loading && !optionError && !usable ? (
+            <div style={{ marginTop: 8 }}>
+              <Failure
+                compact
+                title="No approaches came back"
+                sentence="The answer arrived without any usable approaches for this requirement. Try again; if it stays empty, the analysis service is not answering for this line."
+                onRetry={loadOptions}
+                retryLabel="Try again"
+              />
+            </div>
           ) : null}
         </div>
       ) : null}

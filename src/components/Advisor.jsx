@@ -117,10 +117,11 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
   // loading line on screen for good, which reads as a control that does nothing:
   // the answer arrives or the panel says it did not, within a few seconds.
   const inFlight = useRef(false)
+  const [slow, setSlow] = useState(false)
 
-  const request = async () => {
+  const request = async (deadlineMs) => {
     const control = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = control ? setTimeout(() => control.abort(), 6000) : null
+    const timer = control ? setTimeout(() => control.abort(), deadlineMs) : null
     try {
       const response = await fetch('/api/advisor', {
         method: 'POST',
@@ -141,27 +142,36 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
     inFlight.current = true
     setLoading(true)
     setError(null)
+    setSlow(false)
+    // A wait the user can read: the line changes if the answer is taking longer
+    // than a moment, so a slow call never looks like a dead control.
+    const slowTimer = setTimeout(() => setSlow(true), 2500)
     try {
       let payload = null
       try {
-        payload = await request()
+        payload = await request(5000)
       } catch (first) {
         // One retry: a dropped connection or a cold function is worth a second
         // try before the panel tells the user anything went wrong.
-        await new Promise((resolve) => setTimeout(resolve, 700))
-        payload = await request()
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        payload = await request(4000)
       }
       setData(payload)
     } catch (problem) {
       const timedOut = problem && problem.name === 'AbortError'
+      const network = problem && /failed to fetch|load failed|network/i.test(problem.message || '')
       setError(
         timedOut
           ? 'The options did not arrive in time. Nothing else on this page is affected; try again.'
-          : (problem && problem.message) || 'The options could not be fetched. Try again.',
+          : network
+            ? 'The options could not be fetched. Check the connection, then try again.'
+            : (problem && problem.message) || 'The options could not be fetched. Try again.',
       )
     } finally {
+      clearTimeout(slowTimer)
       inFlight.current = false
       setLoading(false)
+      setSlow(false)
     }
   }
 
@@ -179,7 +189,11 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
           : 'Could this be done another way?'}
       </button>
 
-      {open && loading ? <div className="s-empty" style={{ marginTop: 8 }}>Working through the options…</div> : null}
+      {open && loading ? (
+        <div className="s-empty" style={{ marginTop: 8 }}>
+          {slow ? 'Still fetching the options…' : 'Working through the options…'}
+        </div>
+      ) : null}
       {open && !loading && !error && !data ? (
         <div className="s-empty" style={{ marginTop: 8 }}>
           The advisor has not answered for {requirement.title} yet. Press again; if it stays quiet, the advice service is

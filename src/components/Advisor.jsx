@@ -149,12 +149,12 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
     try {
       let payload = null
       try {
-        payload = await request(5000)
+        payload = await request(4500)
       } catch (first) {
         // One retry: a dropped connection or a cold function is worth a second
         // try before the panel tells the user anything went wrong.
         await new Promise((resolve) => setTimeout(resolve, 600))
-        payload = await request(4000)
+        payload = await request(3000)
       }
       setData(payload)
     } catch (problem) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { friendly, requestJson, useAsyncAction } from '../lib/request.js'
 import Failure from './Failure.jsx'
 
 /*
@@ -181,9 +182,13 @@ function Group({ id, icon, title, count, hint, open, onToggle, children }) {
 }
 
 export default function Personas({ analysis }) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  // The shared treatment: deadline per attempt, one retry (a read), a slow line,
+  // and an error with a retry that runs again.
+  const action = useAsyncAction({ deadlineMs: 20000, attempts: 2, gapMs: 800, slowAfterMs: 3000 })
+  const data = action.data
+  const loading = action.loading
+  const slow = action.slow
+  const error = action.error ? friendly(action.error, 'The reviewers could not read this plan. Try again.') : null
   const [who, setWho] = useState(null)
   const [resolved, setResolved] = useState({})
   const [open, setOpen] = useState({
@@ -224,23 +229,10 @@ export default function Personas({ analysis }) {
   }
 
   const load = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch('/api/personas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ analysis }),
-      })
-      const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(payload.error || 'The reviewers could not read this plan.')
-      setData(payload)
-      setWho(payload.personas?.[0]?.id || null)
-    } catch (problem) {
-      setError(problem.message || 'The reviewers could not read this plan.')
-    } finally {
-      setLoading(false)
-    }
+    const payload = await action.run(({ deadlineMs }) =>
+      requestJson('/api/personas', { body: { analysis }, deadlineMs }),
+    )
+    if (payload) setWho(payload.personas?.[0]?.id || null)
   }
 
   useEffect(() => {
@@ -268,8 +260,14 @@ export default function Personas({ analysis }) {
     return map
   }, [data])
 
-  if (loading) return <div className="s-empty">The four reviewers are reading the plan…</div>
-  if (error) return <Failure compact title="That did not work" sentence={error} onRetry={load} />
+  if (loading) {
+    return (
+      <div className="s-empty">
+        {slow ? 'Still reading the plan. The reviewers take a few seconds…' : 'The four reviewers are reading the plan…'}
+      </div>
+    )
+  }
+  if (error) return <Failure compact title="The reviewers could not read this plan" sentence={error} onRetry={load} />
   if (!data) return null
 
   const persona = (data.personas || []).find((entry) => entry.id === who) || data.personas?.[0]

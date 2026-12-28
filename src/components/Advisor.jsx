@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Failure from './Failure.jsx'
+import { friendly, requestJson, useAsyncAction } from '../lib/request.js'
 
 /*
   Is this requirement actually needed, what happens without it, and what else
@@ -59,10 +60,14 @@ function Delta({ value }) {
 
 export default function Advisor({ analysis, requirement, project, onOpenChange }) {
   const [open, setOpen] = useState(false)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
-  const [loading, setLoading] = useState(false)
   const box = useRef(null)
+
+  // The shared treatment: a deadline per attempt, one retry (this call only
+  // reads), a "still working" line if it is slow, and an error the panel can
+  // word. It never leaves the loading line on screen by itself.
+  const action = useAsyncAction({ deadlineMs: 4500, attempts: 2, gapMs: 600, slowAfterMs: 2500 })
+  const { data, loading, slow } = action
+  const error = action.error ? friendly(action.error) : null
 
   // The tour needs to know when this panel is actually open, not when its
   // button was pressed: an empty panel is not a screen worth pointing at.
@@ -71,8 +76,7 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
   }, [open, onOpenChange])
 
   useEffect(() => {
-    setData(null)
-    setError(null)
+    action.reset()
     setOpen(false)
   }, [requirement ? requirement.id : ''])
 
@@ -113,66 +117,14 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, data])
 
-  // One call, one deadline. A request that never settles used to leave the
-  // loading line on screen for good, which reads as a control that does nothing:
-  // the answer arrives or the panel says it did not, within a few seconds.
-  const inFlight = useRef(false)
-  const [slow, setSlow] = useState(false)
-
-  const request = async (deadlineMs) => {
-    const control = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = control ? setTimeout(() => control.abort(), deadlineMs) : null
-    try {
-      const response = await fetch('/api/advisor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ analysis, project: project || null, requirement_id: requirement.id }),
-        signal: control ? control.signal : undefined,
-      })
-      const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(payload.error || 'The advisor could not answer.')
-      return payload
-    } finally {
-      if (timer) clearTimeout(timer)
-    }
-  }
-
   const load = async () => {
-    if (inFlight.current) return
-    inFlight.current = true
-    setLoading(true)
-    setError(null)
-    setSlow(false)
-    // A wait the user can read: the line changes if the answer is taking longer
-    // than a moment, so a slow call never looks like a dead control.
-    const slowTimer = setTimeout(() => setSlow(true), 2500)
-    try {
-      let payload = null
-      try {
-        payload = await request(4500)
-      } catch (first) {
-        // One retry: a dropped connection or a cold function is worth a second
-        // try before the panel tells the user anything went wrong.
-        await new Promise((resolve) => setTimeout(resolve, 600))
-        payload = await request(3000)
-      }
-      setData(payload)
-    } catch (problem) {
-      const timedOut = problem && problem.name === 'AbortError'
-      const network = problem && /failed to fetch|load failed|network/i.test(problem.message || '')
-      setError(
-        timedOut
-          ? 'The options did not arrive in time. Nothing else on this page is affected; try again.'
-          : network
-            ? 'The options could not be fetched. Check the connection, then try again.'
-            : (problem && problem.message) || 'The options could not be fetched. Try again.',
-      )
-    } finally {
-      clearTimeout(slowTimer)
-      inFlight.current = false
-      setLoading(false)
-      setSlow(false)
-    }
+    const payload = await action.run(({ deadlineMs }) =>
+      requestJson('/api/advisor', {
+        body: { analysis, project: project || null, requirement_id: requirement.id },
+        deadlineMs,
+      }),
+    )
+    return payload
   }
 
   const toggle = () => {

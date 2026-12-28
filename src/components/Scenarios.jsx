@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { cloudCompare, cloudSaveScenario, cloudScenarios } from '../lib/cloud.js'
 import Failure from './Failure.jsx'
+import { friendly } from '../lib/request.js'
 
 const hours = (delta) => (delta && typeof delta.low === 'number' ? `+${delta.low}–${delta.high} h` : '—')
 const money = (value) => (value === null || value === undefined ? '—' : '₹' + Number(value).toLocaleString('en-IN'))
@@ -26,6 +27,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   // The project reaches the server a few seconds after an analysis. While that
   // save is in flight this sheet waits for it, and only says the project cannot
   // be kept if the wait really ends without an id.
+  const [loadError, setLoadError] = useState(null)
   const [preparing, setPreparing] = useState(false)
   const [prepareFailed, setPrepareFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -35,12 +37,17 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   // scenario already in the store. The watchdog is the belt to that braces.
   const refresh = async () => {
     setLoading(true)
-    const watchdog = setTimeout(() => setLoading(false), 8000)
+    setLoadError(null)
+    // A read that fails is not an empty list: "no scenarios saved" and "the
+    // store did not answer" are different sentences, and only one of them is
+    // true when the call failed.
+    const watchdog = setTimeout(() => setLoading(false), 15000)
     try {
       const list = await cloudScenarios(projectId)
       setRows(list)
     } catch (problem) {
       setRows([])
+      setLoadError(friendly(problem, 'The saved scenarios could not be read. Try again.'))
     } finally {
       clearTimeout(watchdog)
       setLoading(false)
@@ -158,7 +165,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
       ok = response.ok
       if (!ok) setError(data.error || 'That scenario could not be promoted.')
     } catch (problem) {
-      setError('The promote did not reach the server. Try again.')
+      setError(friendly(problem, 'The promote did not reach the server. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -235,6 +242,9 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
 
           <div className="s-sec" style={{ marginTop: 14 }}>
             <div className="s-sec-label">Saved scenarios · {rows.length}</div>
+            {loadError ? (
+              <Failure compact title="The saved scenarios could not be read" sentence={loadError} onRetry={refresh} />
+            ) : null}
             {loading && !rows.length ? (
               <div className="s-empty" style={{ marginTop: 7 }}>
                 Reading the saved scenarios…

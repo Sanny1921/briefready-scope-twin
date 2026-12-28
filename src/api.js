@@ -1,3 +1,5 @@
+import { RequestError, requestJson } from './lib/request.js'
+
 const BASE = import.meta.env.VITE_API_BASE || ''
 
 // How long a call may take before it is stopped. The analyse chain runs three
@@ -7,39 +9,16 @@ const TIMEOUTS = { '/api/analyze': 75000, '/api/simulate': 30000, '/api/apply': 
 function fail(code, message) {
   const error = new Error(message)
   error.code = code
+  error.kind = code
   return error
 }
 
 async function call(path, options) {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-  const limit = TIMEOUTS[path] || 30000
-  const timer = controller ? setTimeout(() => controller.abort(), limit) : null
-  let response
-  try {
-    response = await fetch(`${BASE}${path}`, { ...options, signal: controller ? controller.signal : undefined })
-  } catch (error) {
-    if (error && (error.name === 'AbortError' || error.code === 20)) {
-      throw fail('timeout', 'The request took too long')
-    }
-    throw fail('network', 'The request could not be sent')
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
-
-  let payload = null
-  try {
-    payload = await response.json()
-  } catch (parseError) {
-    payload = null
-  }
-
-  if (!response.ok) {
-    const message = (payload && payload.error) || ''
-    throw fail('server', message || 'The service could not complete this request')
-  }
-  if (!payload || typeof payload !== 'object') {
-    throw fail('shape', 'The service returned an empty response')
-  }
+  const payload = await requestJson(`${BASE}${path}`, {
+    ...options,
+    deadlineMs: TIMEOUTS[path] || 30000,
+  })
+  if (!payload || typeof payload !== 'object') throw fail('shape', 'The service returned an empty response')
   return payload
 }
 

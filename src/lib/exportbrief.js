@@ -4,51 +4,16 @@
 // holds, so the screen, the download and the shared link are the same object.
 // Nothing here decides scope; it only asks for the document and hands it on.
 
+import { RequestError, requestJson } from './request.js'
+
 // The document is dated the day the reader is having, not the server's.
 export function localDate() {
   return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-function fail(code, message) {
-  const error = new Error(message)
-  error.code = code
-  return error
-}
-
 async function post(path, body, limit = 30000) {
-  // A call that never answers is a failure of its own kind: stopped here, in
-  // words the sheet can explain, instead of leaving a button saying "Creating…".
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => controller.abort(), limit) : null
-  let response
-  try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: controller ? controller.signal : undefined,
-    })
-  } catch (error) {
-    if (error && (error.name === 'AbortError' || error.code === 20)) {
-      throw fail('timeout', 'The request took too long')
-    }
-    throw fail('network', 'The request could not be sent')
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
-
-  let data = null
-  try {
-    data = await response.json()
-  } catch (parseError) {
-    data = null
-  }
-  if (!response.ok) {
-    throw fail('server', (data && data.error) || 'The service could not complete this request')
-  }
-  if (!data || typeof data !== 'object') {
-    throw fail('shape', 'The service returned an empty response')
-  }
+  const data = await requestJson(path, { body, deadlineMs: limit })
+  if (!data || typeof data !== 'object') throw new RequestError('The service returned an empty response', { kind: 'shape' })
   return data
 }
 

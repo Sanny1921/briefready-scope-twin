@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import BriefDocument from './BriefDocument.jsx'
 import { describe, logFailure } from '../lib/failures.js'
 import { downloadBriefFile, loadSharedBrief } from '../lib/exportbrief.js'
+import { friendly } from '../lib/request.js'
 
 /*
   The page behind a share link. A client opens it and reads the same document the
@@ -22,7 +23,7 @@ export default function SharedBrief({ shareId }) {
         if (live) setDoc(data.document)
       })
       .catch((problem) => {
-        if (live) setError(problem.message || 'That brief could not be opened.')
+        if (live) setError(friendly(problem, 'That brief could not be opened. Try again.'))
       })
       .finally(() => {
         if (live) setLoading(false)
@@ -58,7 +59,14 @@ export default function SharedBrief({ shareId }) {
         </button>
       </div>
       {loading ? <div className="s-empty">Opening the brief…</div> : null}
-      {error ? <div className="s-empty">{error}</div> : null}
+      {error ? (
+        <div className="s-empty">
+          {error}{' '}
+          <button type="button" className="link-title" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      ) : null}
       {fileError ? <div className="s-empty">{fileError}</div> : null}
       {doc ? <BriefDocument document={doc} /> : null}
     </div>

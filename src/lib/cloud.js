@@ -6,6 +6,8 @@
 // cleared cache. A missing store is not an error the user has to see: the
 // Projects panel simply shows what is local.
 
+import { RequestError, requestJson } from './request.js'
+
 const OWNER_KEY = 'briefready:owner:v1'
 
 export function ownerToken() {
@@ -20,97 +22,62 @@ export function ownerToken() {
   return token
 }
 
-async function post(path, body) {
-  // A request that never settles is worse than one that fails: the screen sits
-  // on a loading line with no way out. Twenty seconds is longer than any of
-  // these calls takes, and short enough that a person still waits for it.
-  const control = typeof AbortController === 'function' ? new AbortController() : null
-  const timer = control ? setTimeout(() => control.abort(), 20000) : null
-  let response
-  try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: control ? control.signal : undefined,
-    })
-  } catch (error) {
-    if (error && error.name === 'AbortError') throw new Error('The server did not answer in time.')
-    throw error
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-  return data
+async function post(path, body, deadlineMs = 12000) {
+  // Every store call has a deadline and reports its own failure. It used to
+  // swallow the error and hand back null or an empty list, which made a failed
+  // load look like an empty result: "no scenarios" is not the same answer as
+  // "the store did not answer".
+  return requestJson(path, { body, deadlineMs })
 }
 
+// Best effort: the project save that runs after an analysis must not interrupt
+// the screen, so this one keeps its null-on-failure shape. Anything a person
+// pressed uses the throwing functions below.
 export async function cloudSave(analysis, brief) {
   const token = ownerToken()
   if (!token || !analysis || !analysis.project) return null
-  try {
-    return await post('/api/projects', {
-      action: 'save',
-      owner_token: token,
-      analysis: { ...analysis, project: { ...analysis.project, brief: brief || analysis.project.brief } },
-    })
-  } catch (error) {
-    return null
-  }
+  return post('/api/projects', {
+    action: 'save',
+    owner_token: token,
+    analysis: { ...analysis, project: { ...analysis.project, brief: brief || analysis.project.brief } },
+  })
 }
 
 export async function cloudList() {
   const token = ownerToken()
   if (!token) return []
-  try {
-    const data = await post('/api/projects', { action: 'list', owner_token: token })
-    return Array.isArray(data.projects) ? data.projects : []
-  } catch (error) {
-    return []
-  }
+  const data = await post('/api/projects', { action: 'list', owner_token: token })
+  if (!Array.isArray(data.projects)) throw new RequestError('The store returned no list of projects', { kind: 'shape' })
+  return data.projects
 }
 
 export async function cloudGet(projectId) {
-  try {
-    const data = await post('/api/projects', { action: 'get', project_id: projectId })
-    return data && data.project ? data.project : null
-  } catch (error) {
-    return null
-  }
+  const data = await post('/api/projects', { action: 'get', project_id: projectId })
+  if (!data || !data.project) throw new RequestError('That project could not be opened', { kind: 'shape' })
+  return data.project
 }
 
 export async function cloudSaveScenario({ projectId, name, changeText, snapshot, impact, baselineFingerprint }) {
-  if (!projectId) return null
-  try {
-    return await post('/api/scenarios', {
-      action: 'save',
-      project_id: projectId,
-      name,
-      change_text: changeText,
-      snapshot,
-      impact,
-      baseline_fingerprint: baselineFingerprint,
-    })
-  } catch (error) {
-    return null
-  }
+  if (!projectId) throw new RequestError('This project is not on the server yet, so a scenario cannot be kept', { kind: 'shape' })
+  return post('/api/scenarios', {
+    action: 'save',
+    project_id: projectId,
+    name,
+    change_text: changeText,
+    snapshot,
+    impact,
+    baseline_fingerprint: baselineFingerprint,
+  })
 }
 
 export async function cloudScenarios(projectId) {
   if (!projectId) return []
-  try {
-    const data = await post('/api/scenarios', { action: 'list', project_id: projectId })
-    return Array.isArray(data.scenarios) ? data.scenarios : []
-  } catch (error) {
-    return []
-  }
+  const data = await post('/api/scenarios', { action: 'list', project_id: projectId })
+  if (!Array.isArray(data.scenarios)) throw new RequestError('The store returned no list of scenarios', { kind: 'shape' })
+  return data.scenarios
 }
 
 export async function cloudCompare(scenarioIds, rate) {
-  try {
-    const data = await post('/api/compare', { scenario_ids: scenarioIds, rate: rate || null })
-    return { rows: Array.isArray(data.rows) ? data.rows : [], recommended: data.recommended || null }
-  } catch (error) {
-    return []
-  }
+  const data = await post('/api/compare', { scenario_ids: scenarioIds, rate: rate || null })
+  return { rows: Array.isArray(data.rows) ? data.rows : [], recommended: data.recommended || null }
 }

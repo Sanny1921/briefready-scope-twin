@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import StatusPill from './StatusPill.jsx'
 import { cloudSave, cloudSaveScenario } from '../lib/cloud.js'
+import { friendly } from '../lib/request.js'
 
 /*
   The simulation's own panel. It opens in the inspector column the moment a
@@ -68,7 +69,7 @@ export default function SimulationImpactPanel({
         if (saved && saved.project_id) id = saved.project_id
       }
       if (!id) {
-        setSaveError('That scenario could not be saved. The store may be unavailable.')
+        setSaveError('This project has not reached the server yet, so the change could not be kept. Try again in a moment.')
         return
       }
       const result = await cloudSaveScenario({
@@ -80,14 +81,14 @@ export default function SimulationImpactPanel({
         baselineFingerprint,
       })
       if (!result) {
-        setSaveError('That scenario could not be saved. The store may be unavailable.')
+        setSaveError('That scenario could not be saved. Try again.')
       } else {
         setSavedScenario(name)
         setScenarioName('')
         if (onSavedScenario) onSavedScenario(name)
       }
     } catch (problem) {
-      setSaveError('That scenario could not be saved.')
+      setSaveError(friendly(problem, 'That scenario could not be saved. Try again.'))
     } finally {
       setSavingScenario(false)
     }
@@ -286,7 +287,14 @@ export default function SimulationImpactPanel({
                   ? 'Saving this project first, then the change…'
                   : 'Saving keeps this change in Scenarios. It does not change the project.'}
               </p>
-              {saveError ? <p className="helper" style={{ color: 'var(--missing)' }}>{saveError}</p> : null}
+              {saveError ? (
+                <p className="helper" style={{ color: 'var(--missing)' }}>
+                  {saveError}{' '}
+                  <button type="button" className="link-title" onClick={saveScenario} disabled={savingScenario}>
+                    Try saving again
+                  </button>
+                </p>
+              ) : null}
             </>
           )}
         </div>

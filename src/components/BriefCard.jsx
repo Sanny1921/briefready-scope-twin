@@ -88,7 +88,8 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
 
         {loading ? (
           <p className="helper" style={{ marginTop: 10 }}>
-            Reading the brief usually takes five to ten seconds. You can leave this page open.
+            Reading the brief usually takes five to ten seconds. Nothing is concluded until the reading
+            finishes, so the workspace stays empty until then. You can leave this page open.
           </p>
         ) : null}
 

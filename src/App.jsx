@@ -287,7 +287,11 @@ export default function App() {
           done: true,
           tone: 'done',
         })
-        setNotice(`Requirements were re-read with ${full.engine.label}.`)
+        setNotice(
+          full.no_readable_requirements
+            ? 'Nothing in that text could be read as a requirement.'
+            : `Requirements were re-read with ${full.engine.label}.`,
+        )
       }
       ask(1)
     } catch (error) {

@@ -203,8 +203,12 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
         requirements, readable = _ground(requirements, brief)
         return {"requirements": requirements, "engine": info, "readable_count": readable}
     if mode == "engine":
-        if not isinstance(requirements, list) or not requirements:
+        if not isinstance(requirements, list):
             raise ValueError("No requirements were supplied for the engine step.")
+        # An empty list is a real answer: the text held nothing readable. The
+        # engine still runs, so the result can say that plainly instead of the
+        # screen failing.
+        requirements = list(requirements)
         info = dict(engine_info or {})
         name = "ai" if info.get("ai") else "rules"
         info.setdefault("name", name)

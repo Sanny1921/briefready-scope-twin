@@ -4,13 +4,42 @@ const BASE = import.meta.env.VITE_API_BASE || ''
 
 // How long a call may take before it is stopped. The analyse chain runs three
 // steps and a model call, so it gets the most room; the rest are quick.
-const TIMEOUTS = { '/api/analyze': 75000, '/api/simulate': 30000, '/api/apply': 30000, '/api/health': 10000 }
+const TIMEOUTS = {
+  '/api/analyze': 75000,
+  '/api/simulate': 30000,
+  '/api/apply': 30000,
+  '/api/health': 10000,
+  // The model is asked with the whole project in front of it, and the provider
+  // chain is allowed thirty seconds before it gives up. This is the screen's
+  // own ceiling on that, a little above it, so the server's sentence wins.
+  '/api/alternatives': 40000,
+}
 
 function fail(code, message) {
   const error = new Error(message)
   error.code = code
   error.kind = code
   return error
+}
+
+const isRange = (value) => Boolean(value) && typeof value.low === 'number' && typeof value.high === 'number'
+
+// Every field the panel draws with, checked once here so a half-filled answer is
+// a sentence with Try again instead of a render that throws three steps later.
+function usableApproach(item) {
+  return (
+    Boolean(item) &&
+    typeof item === 'object' &&
+    Boolean(item.name) &&
+    isRange(item.effort) &&
+    isRange(item.delta)
+  )
+}
+
+function usableAlternatives(payload) {
+  if (!payload || !Array.isArray(payload.alternatives) || !payload.alternatives.length) return false
+  if (!payload.current || !payload.current.name || !isRange(payload.current.effort)) return false
+  return payload.alternatives.every(usableApproach)
 }
 
 async function call(path, options) {
@@ -41,6 +70,23 @@ async function post(path, body) {
   if (path === '/api/apply') {
     if (!payload.project || !payload.brief) throw fail('shape', 'The applied response was not usable')
   }
+  if (path === '/api/advisor') {
+    if (!payload.necessity || !payload.criticality || !payload.consequences) {
+      throw fail('shape', 'The plan check response was not usable')
+    }
+  }
+  if (path === '/api/alternatives') {
+    if (payload.change) {
+      // An apply or an undo: the screen replaces the project with this one.
+      if (!payload.project || !payload.fingerprint || !payload.effort) {
+        throw fail('shape', 'The applied response was not usable')
+      }
+    } else if (!usableAlternatives(payload)) {
+      // A proposal with no alternatives, or with an approach this screen cannot
+      // draw, is a failure it can word, not an object it renders from.
+      throw fail('shape', 'The alternatives response was not usable')
+    }
+  }
   return payload
 }
 
@@ -50,6 +96,15 @@ export const api = {
   plan: async () => call('/api/models', {}),
   simulate: (project, change) => post('/api/simulate', { project, change }),
   apply: (twin) => post('/api/apply', { twin }),
+  // Alternative approaches for one requirement. The first call only reads;
+  // apply and undo are the two that change the project, and each runs only when
+  // a person presses the control that names it.
+  advisor: (analysis, requirementId) => post('/api/advisor', { analysis, requirement_id: requirementId }),
+  alternatives: (analysis, requirementId) => post('/api/alternatives', { analysis, requirement_id: requirementId }),
+  applyAlternative: (analysis, requirementId, alternative) =>
+    post('/api/alternatives', { analysis, requirement_id: requirementId, action: 'apply', alternative }),
+  undoAlternative: (analysis, requirementId) =>
+    post('/api/alternatives', { analysis, requirement_id: requirementId, action: 'undo' }),
   health: async () => call('/api/health', {}),
 }
 

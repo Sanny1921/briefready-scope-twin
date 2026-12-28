@@ -164,6 +164,17 @@ the interface.
 - English interface. One typeface, settled; do not change it.
 - No invented metrics, testimonials or logos.
 
+## Alternative approaches ("Could this be done another way?")
+
+- Two halves, two modules. `api/advise.py` answers is-it-needed, how-critical and what-removal-saves, all deterministic. `api/altways.py` answers what else would deliver the outcome, and that half is a model call.
+- There is no library of canned alternatives in the repository, and there must never be one again. A list kept in the code is a list for the category, not for this project; it cannot know that this client's search is the one they want to settle later. `propose()` sends the brief, the requirement's own words, evidence and assumptions, its work items, its links, its siblings and the plan's status mix, and refuses to answer when the model cannot: a 400 with one sentence, never a stand-in list.
+- `ALTERNATIVE_SCHEMA` plus `problems()`/`clean()` is the contract: 2 or 3 alternatives, a name, an implementation, at least 2 advantages, at least 2 trade-offs, whole-hour effort and four impact sentences. A broken answer goes back to the same model once with the problems listed, exactly like `leash.py` does for extraction. A second failure is an error.
+- `providers.ask()` is the one way to ask the chain anything that is not requirement extraction. It walks the same steps, honours the same cooldowns and the same deadline, and returns the raw text; the caller validates.
+- Applying is arithmetic and never calls a model. `apply()` replaces the line's work items with one item named after the approach (hours = the middle of its range), recomputes the line's effort with `engine.requirement_effort`, re-runs `engine.apply_dependencies`, and rebuilds the whole analysis with `engine.rebuild` - the same envelope `/api/analyze` returns. `undo()` pops one step and restores the work items, effort and approach exactly.
+- The earlier approach lives on the requirement under `approach_history`, newest last. The original is never lost, a second apply keeps both steps, and `project_fingerprint` includes the applied approach name so the baseline in the header moves when the plan really changes.
+- The screen: `Advisor.jsx` shows the current approach, a comparison table, one expandable card per alternative and an "Apply this approach" button; `App.jsx` merges the returned analysis back with `mergeAnalysis`. Nothing on the panel changes the project except that one button, and its caption says so.
+- The two loads are separate on purpose: the model's half has its own loading line ("Analyzing alternative approaches..."), its own failure panel and its own Try again, and the arithmetic half is not held up by it.
+
 ## The exported document
 
 - One document, four ways out. `api/briefdoc.py` `build()` produces the document

@@ -5364,7 +5364,7 @@ textarea:focus {
 }
 
 /* The requirement advisor, inside the inspector: its own row, never over the actions. */
-.adv-toggle {
+.ways-toggle {
   position: static;
   display: block;
   width: 100%;
@@ -5381,73 +5381,43 @@ textarea:focus {
   cursor: pointer;
 }
 
-.adv-toggle[aria-expanded='true'] {
+.ways-toggle[aria-expanded='true'] {
   border-color: var(--cta);
   background: #fff7ef;
 }
 
-.adv-block {
+.ways-block {
   margin-top: 12px;
 }
 
-.adv-option {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-top: 9px;
-  background: var(--surface);
-}
-
-.adv-option-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.adv-option-name {
-  font-weight: 600;
-  font-size: 12.5px;
-  color: var(--text);
-  flex: 1 1 auto;
-}
-
-.adv-option-how {
-  margin-top: 5px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text);
-}
-
-.adv-pros,
-.adv-cons,
-.adv-reasons {
+.ways-pros,
+.ways-cons,
+.ways-reasons {
   margin: 6px 0 0;
   padding-left: 4.5mm;
   font-size: 12px;
   line-height: 1.5;
 }
 
-.adv-cons {
+.ways-cons {
   color: var(--text-dim);
 }
 
-.adv-privacy,
-.adv-note {
+.ways-note {
   margin-top: 6px;
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-dim);
 }
 
-.adv-level {
+.ways-level {
   font-weight: 600;
   font-size: 12.5px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
-.adv-level-copy {
+.ways-level-copy {
   display: block;
   margin-top: 2px;
   font-weight: 400;
@@ -5457,59 +5427,36 @@ textarea:focus {
   color: var(--text-dim);
 }
 
-.adv-axis {
+.ways-axis {
   margin-top: 8px;
 }
 
-.adv-axis-top {
+.ways-axis-top {
   display: flex;
   gap: 8px;
   align-items: baseline;
 }
 
-.adv-axis-name {
+.ways-axis-name {
   font-size: 12px;
   color: var(--text-dim);
 }
 
-.adv-axis-label {
+.ways-axis-label {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.adv-axis-reason {
+.ways-axis-reason {
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-dim);
 }
 
-.adv-delta {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 11px;
-}
-
-.adv-delta[data-tone='save'] .adv-delta-hours {
-  color: #0f766e;
-}
-
-.adv-delta[data-tone='cost'] .adv-delta-hours {
-  color: #b45309;
-}
-
-.adv-delta-meta {
-  color: var(--text-dim);
-}
-
 /* Two facts, two lines' worth of room: "saves 17-23 h" and "2 links lost" are
    separate spans, and without a gap they run together as "h2 links lost". */
-.adv-remove {
+.ways-remove {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -5517,12 +5464,12 @@ textarea:focus {
   margin-top: 6px;
 }
 
-.adv-remove-hours {
+.ways-remove-hours {
   font-weight: 600;
   font-size: 12.5px;
 }
 
-.adv-remove-meta {
+.ways-remove-meta {
   font-size: 12px;
   color: var(--text-dim);
 }
@@ -5552,5 +5499,440 @@ textarea:focus {
     flex-wrap: wrap;
     overflow-x: visible;
     row-gap: 2px;
+  }
+}
+/* ---------- alternative approaches ----------
+   The comparison, one expandable option, and the record of what an apply
+   changed. Same hairline borders and 10px cards as the rest of the rail; the
+   numbers stay in the mono face so two ranges line up when they are compared. */
+.ways-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ways-spin {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--cta);
+  animation: ways-spin 0.9s linear infinite;
+}
+
+@keyframes ways-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ways-spin {
+    animation: none;
+  }
+}
+
+.ways-current {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.ways-current[data-applied='true'] {
+  border-color: rgba(244, 119, 22, 0.35);
+  background: #fffaf5;
+}
+
+.ways-current-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ways-current-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-3);
+}
+
+.ways-current-hours {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ways-current-name {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ways-current-how {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ways-cmp-wrap {
+  margin-top: 9px;
+  overflow-x: auto;
+}
+
+.ways-cmp {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+/* The name gets the room; the two numbers are fixed, because a wrapped
+   approach name is unreadable. The widths are measured against the longest
+   string each column can hold - "10-14 h" and "-14 to -16 h" - not guessed:
+   a clipped "same effor" is worse than a shorter column. */
+.ways-cmp th:nth-child(2),
+.ways-cmp td:nth-child(2) {
+  width: 68px;
+}
+
+.ways-cmp th:nth-child(3),
+.ways-cmp td:nth-child(3) {
+  width: 96px;
+}
+
+.ways-cmp th:nth-child(2),
+.ways-cmp th:nth-child(3),
+.ways-cmp td:nth-child(2),
+.ways-cmp td:nth-child(3) {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.ways-cmp th {
+  padding: 0 8px 6px;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.ways-cmp td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--text-2);
+}
+
+.ways-cmp td:nth-child(2),
+.ways-cmp td:nth-child(3) {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ways-cmp tr[data-tone='save'] td:nth-child(3) {
+  color: #0f766e;
+}
+
+.ways-cmp tr[data-tone='cost'] td:nth-child(3) {
+  color: #b45309;
+}
+
+.ways-cmp tr[data-active='true'] {
+  background: var(--surface-2);
+}
+
+.ways-cmp-current td {
+  color: var(--text-3);
+}
+
+.ways-cmp-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ways-cmp-name:hover {
+  color: var(--cta-hover);
+}
+
+.ways-cmp-id {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+.ways-alt {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.ways-alt[data-applied='true'] {
+  border-color: rgba(22, 132, 91, 0.35);
+}
+
+.ways-alt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ways-alt-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ways-chev {
+  flex: 0 0 auto;
+  color: var(--text-4);
+  transition: transform 0.15s ease;
+}
+
+.ways-alt[data-open='true'] .ways-chev {
+  transform: rotate(180deg);
+}
+
+.ways-alt-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ways-alt-sec {
+  margin-top: 10px;
+}
+
+.ways-alt-how {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+/* One column, always: the rail is 368px wide on a desktop and narrower on a
+   phone, and two lists side by side at that width wrap to a word a line. */
+.ways-alt-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ways-alt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ways-foot-note {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.ways-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--confirmed-bg);
+  color: var(--confirmed);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ways-impact {
+  display: grid;
+  gap: 5px;
+  margin: 5px 0 0;
+}
+
+.ways-impact-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ways-impact dt {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.ways-impact dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ways-change {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.ways-change-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ways-change-lines {
+  margin: 6px 0 0;
+  padding-left: 4.5mm;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.ways-change-deps {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.ways-undo {
+  margin-top: 9px;
+}
+
+/* On a phone the comparison reads as one card per approach, with the column
+   name beside each number, because a three-column table at 390px clips the
+   approach names that matter most. */
+@media (max-width: 560px) {
+  .ways-cmp thead {
+    display: none;
+  }
+
+  .ways-cmp,
+  .ways-cmp tbody,
+  .ways-cmp tr,
+  .ways-cmp td {
+    display: block;
+    width: 100%;
+  }
+
+  .ways-cmp tr {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .ways-cmp td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .ways-cmp td::before {
+    content: attr(data-label);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .ways-cmp td:first-child {
+    display: block;
+    font-weight: 600;
+  }
+
+  .ways-cmp td:first-child::before {
+    display: none;
+  }
+
+  .ways-impact-row {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+/* A tab that was open before a deploy keeps its old bundle. This says so, at the
+   top of the frame, so nobody has to work out whether a fix actually landed. */
+.version-notice {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.version-notice-btn {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cta);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .version-notice {
+    left: 10px;
+    right: 10px;
+    transform: none;
+    justify-content: space-between;
   }
 }

@@ -13,6 +13,7 @@ import ExportBrief from './components/ExportBrief.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
+import VersionNotice from './components/VersionNotice.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
@@ -58,6 +59,19 @@ function metricsFrom(project, dependencies) {
     cycles: [],
     order: requirements.map((req) => req.id),
   }
+}
+
+// A recomputed project replaces the derived half of the analysis and nothing
+// else: the engine label, the brief the user pasted and the panels that read
+// them stay exactly as they were.
+function mergeAnalysis(previous, result) {
+  const next = previous ? { ...previous } : {}
+  ;['project', 'fingerprint', 'graph', 'effort', 'metrics', 'risks', 'decisions', 'questions', 'suggestions'].forEach(
+    (key) => {
+      if (result[key] !== undefined) next[key] = result[key]
+    },
+  )
+  return next
 }
 
 const DONE_LABEL = 'Your analysis is complete. Pick a requirement to see the evidence behind it.'
@@ -329,6 +343,25 @@ export default function App() {
     return result
   }, [analysis])
 
+  // An alternative approach applied to one requirement. The server does the
+  // arithmetic - work items, effort range, dependency links - and hands back the
+  // whole analysis again, so every panel on screen reads the same project.
+  const applyAlternative = useCallback(async (requirementId, alternative) => {
+    if (!analysis) throw new Error('There is no project to change')
+    const result = await api.applyAlternative(analysis, requirementId, alternative)
+    setAnalysis((prev) => mergeAnalysis(prev, result))
+    setNotice(`Approach applied to ${requirementId}. The effort range moved; the earlier approach is kept on the requirement.`)
+    return result
+  }, [analysis])
+
+  const undoAlternative = useCallback(async (requirementId) => {
+    if (!analysis) throw new Error('There is no project to change')
+    const result = await api.undoAlternative(analysis, requirementId)
+    setAnalysis((prev) => mergeAnalysis(prev, result))
+    setNotice(`The earlier approach is back on ${requirementId}.`)
+    return result
+  }, [analysis])
+
   const apply = useCallback(async () => {
     if (!sim) return
     setApplying(true)
@@ -547,6 +580,8 @@ export default function App() {
         BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
       </h1>
 
+      <VersionNotice />
+
       <TopNavigation
         title={analysis ? analysis.project.title : ''}
         meta={navMeta}
@@ -662,6 +697,8 @@ export default function App() {
           rate={rate}
           onRate={updateRate}
           previousBaseline={previousBaseline}
+          onApplyAlternative={applyAlternative}
+          onUndoAlternative={undoAlternative}
         />
       </div>
 

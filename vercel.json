@@ -30,6 +30,9 @@
     },
     "api/advisor.py": {
       "maxDuration": 30
+    },
+    "api/alternatives.py": {
+      "maxDuration": 45
     }
   },
   "rewrites": [

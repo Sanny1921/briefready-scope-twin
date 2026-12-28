@@ -236,20 +236,27 @@ def _round_hours(hours: float) -> int:
 
 
 def project_fingerprint(project: Dict[str, Any]) -> str:
-    """Stable hash of the baseline, used to prove the original is untouched."""
-    payload = {
-        "brief": project.get("brief", ""),
-        "requirements": [
-            {
-                "id": r["id"],
-                "title": r["title"],
-                "category": r["category"],
-                "status": r["status"],
-                "depends_on": sorted(r.get("depends_on", [])),
-            }
-            for r in project.get("requirements", [])
-        ],
-    }
+    """Stable hash of the baseline, used to prove the original is untouched.
+
+    A chosen approach is part of it, because applying an alternative changes
+    what the project is and the header's baseline number has to move with it.
+    The key is only added when there is one, so a project with no approach
+    applied hashes exactly as it did before this field existed.
+    """
+    lines: List[Dict[str, Any]] = []
+    for r in project.get("requirements", []):
+        line = {
+            "id": r["id"],
+            "title": r["title"],
+            "category": r["category"],
+            "status": r["status"],
+            "depends_on": sorted(r.get("depends_on", [])),
+        }
+        approach = (r.get("approach") or {}).get("name")
+        if approach:
+            line["approach"] = approach
+        lines.append(line)
+    payload = {"brief": project.get("brief", ""), "requirements": lines}
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:12]
 
@@ -367,6 +374,12 @@ def _subject_words(text: str) -> Set[str]:
 def _requirement_effort(items: List[Dict[str, Any]]) -> Dict[str, int]:
     total = sum(int(item.get("hours") or 0) for item in items)
     return {"low": _round_hours(total * 0.85), "high": _round_hours(total * 1.15)}
+
+
+def requirement_effort(items: List[Dict[str, Any]]) -> Dict[str, int]:
+    """One requirement's own band, from its work items. The same arithmetic the
+    plan uses, so a line and the plan can never disagree about the hours."""
+    return _requirement_effort(items)
 
 
 # Which requirement inside a category owns which work item, by the words its
@@ -808,12 +821,25 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
         "requirements": requirements,
         "engine": engine_name,
     }
+    return rebuild(project)
 
+
+def rebuild(project: Dict[str, Any]) -> Dict[str, Any]:
+    """The analysis envelope for a project that already has its requirements.
+
+    The graph, the effort, the risks and the questions are all derived, so a
+    project that changed after the analysis - a simulated change applied, an
+    alternative approach applied - gets the same shape the analysis produces,
+    recomputed from what it now holds. Nothing here is a second source of truth.
+    """
+    requirements = project.get("requirements") or []
+    edges = graph_edges(requirements)
+    cycles = detect_cycles(requirements)
     return {
         "project": project,
         "fingerprint": project_fingerprint(project),
         "graph": build_graph(requirements, edges),
-        "effort": effort,
+        "effort": compute_effort(requirements),
         "metrics": {
             "total": len(requirements),
             "confirmed": sum(1 for r in requirements if r["status"] == "confirmed"),

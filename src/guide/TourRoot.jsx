@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTour, useTargetRects } from './TourContext.jsx'
 import Spotlight from './Spotlight.jsx'
 import Pointer from './Pointer.jsx'
@@ -34,6 +34,9 @@ export default function TourRoot() {
   // on. When a step is waiting it points at the control that ends the wait.
   const pointerSelector = running ? (waiting ? (step.pointer || targets[targets.length - 1]) : step.pointer || '') : ''
   const pointerRects = useTargetRects(pointerSelector ? [pointerSelector] : [], running && Boolean(pointerSelector))
+  // Where the card ended up. The spotlight uses it to stop the lit region at the
+  // card's edge, so a tall panel is never lit behind the card that describes it.
+  const [cardRect, setCardRect] = useState(null)
   const previous = useRef(null)
   const skipped = useRef(-1)
   // The app's callbacks and state are read through refs so a re-render never
@@ -118,7 +121,7 @@ export default function TourRoot() {
 
       {running ? (
         <>
-          <Spotlight rects={rects} />
+          <Spotlight rects={rects} clipBottom={cardRect ? cardRect.top - 10 : null} />
           <Pointer
             rect={pointerRects[0] || null}
             label={waiting ? step.waitTitle || 'Do this' : step.pointerLabel || 'Click here'}
@@ -135,6 +138,7 @@ export default function TourRoot() {
             onPrev={tour.prev}
             onSkip={tour.skip}
             onExit={tour.exit}
+            onCardRect={setCardRect}
           />
           <div className="sr-only" role="status" aria-live="polite">
             {`Step ${index + 1} of ${steps.length}. ${waiting ? step.waitTitle : step.title}`}

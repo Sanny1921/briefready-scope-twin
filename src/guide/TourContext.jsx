@@ -352,10 +352,16 @@ export function useTargetRects(targets, enabled) {
       // to centre itself scrolled the page on every frame and no press could
       // land. Such a region only needs to be on screen at all.
       const tallerThanScreen = rect.height > window.innerHeight - 96
-      const offScreen = tallerThanScreen
-        ? rect.top > window.innerHeight - 40 || rect.bottom < 80
-        : rect.top < 64 || rect.bottom > window.innerHeight - 24
-      if (offScreen) first.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (tallerThanScreen) {
+        // A tall region is read from its top: put that top just under the bar,
+        // where the card cannot reach, instead of centring something that has no
+        // centre on screen.
+        if (rect.top < 56 || rect.top > window.innerHeight * 0.45) {
+          window.scrollBy({ top: rect.top - 72, behavior: 'auto' })
+        }
+      } else if (rect.top < 64 || rect.bottom > window.innerHeight - 24) {
+        first.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }
     }
 
     const tick = () => {

@@ -101,6 +101,7 @@ export default function Tooltip({
   onPrev,
   onSkip,
   onExit,
+  onCardRect,
 }) {
   const cardRef = useRef(null)
   const [pos, setPos] = useState({ side: 'bottom', top: 0, left: 0 })
@@ -143,6 +144,15 @@ export default function Tooltip({
         // At the end of the page there is nothing left to scroll, so stop asking.
         if (Math.abs(window.scrollY - before) < 2) lastScroll.current = Number.MAX_SAFE_INTEGER
       }
+      // A region taller than the room left beside it cannot be pointed at from
+      // the side: the card goes to the bottom edge as a sheet and the region is
+      // lit only down to the card's top, so its content stays readable.
+      const tall = anchor.height > viewport.height - size.height - 96
+      if (tall) {
+        setPos({ side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) })
+        setReady(true)
+        return
+      }
       setPos(place(anchor, size, viewport, placement))
       setReady(true)
       return
@@ -157,9 +167,27 @@ export default function Tooltip({
       setReady(true)
       return
     }
+    const tallRegion = anchor.height > viewport.height - size.height - 96
+    if (tallRegion) {
+      // Desktop: beside the region when there is room, otherwise the bottom edge.
+      const side = place(anchor, size, viewport, placement)
+      const roomBeside = viewport.width > 820 && (anchor.left > size.width + GAP * 2 || viewport.width - anchor.right > size.width + GAP * 2)
+      setPos(roomBeside ? side : { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) })
+      setReady(true)
+      return
+    }
     setPos(place(anchor, size, viewport, placement))
     setReady(true)
   }, [anchor, placement, waiting, index, rects, sizeTick])
+
+  // Tell the tour where the card sits, so the lit region stops at its edge.
+  useEffect(() => {
+    if (!onCardRect) return
+    const card = cardRef.current
+    if (!card) return
+    const rect = card.getBoundingClientRect()
+    onCardRect({ top: Math.round(rect.top), bottom: Math.round(rect.bottom), left: Math.round(rect.left) })
+  }, [pos, onCardRect, sizeTick])
 
   // A new step is a new subject: focus moves to the card so the arrow keys and
   // Enter work, unless the user is being asked to type into the app itself.

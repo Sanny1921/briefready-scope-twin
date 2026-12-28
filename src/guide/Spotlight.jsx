@@ -26,7 +26,7 @@ function useViewport() {
   that the control under it still works, and the steps that wait for the user
   to type or press something depend on exactly that.
 */
-export default function Spotlight({ rects = [], padding = 11, radius = 12 }) {
+export default function Spotlight({ rects = [], padding = 11, radius = 12, clipBottom = null }) {
   const viewport = useViewport()
   const holes = rects
     .map((rect) => {
@@ -40,7 +40,10 @@ export default function Spotlight({ rects = [], padding = 11, radius = 12 }) {
       const left = Math.max(0, rect.left - padLeft)
       const top = Math.max(0, rect.top - padTop)
       const width = Math.max(0, Math.min(viewport.width - left, rect.width + padLeft + padRight))
-      const height = Math.max(0, Math.min(viewport.height - top, rect.height + padTop + padBottom))
+      // The card is never allowed to sit on the lit region: the highlight stops
+      // where the card begins, so what is lit is what can actually be read.
+      const bottomLimit = clipBottom ? Math.min(viewport.height, clipBottom) : viewport.height
+      const height = Math.max(0, Math.min(bottomLimit - top, rect.height + padTop + padBottom))
       return { left, top, width, height }
     })
     // A target that is entirely off screen gets no hole: a zero-height cut-out

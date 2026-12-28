@@ -5959,3 +5959,13 @@ textarea:focus {
     justify-content: space-between;
   }
 }
+
+/* Last word on the phone notice: it sits under the header, not over the composer.
+   (The earlier rule was overridden by a later breakpoint.) */
+@media (max-width: 820px) {
+  .s-toast {
+    top: calc(env(safe-area-inset-top, 0px) + 62px);
+    bottom: auto;
+    max-width: calc(100vw - 24px);
+  }
+}

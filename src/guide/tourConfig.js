@@ -132,7 +132,9 @@ export const TOUR_STEPS = [
     pointer: '[data-tour="change-input"]',
     pointerLabel: 'Type the change here',
     placement: 'top',
-    enter: 'prepareSimulation',
+    // The alternatives opened in the phone drawer cover the composer, so the
+    // tour closes that drawer before it asks for a press on the bar.
+    enter: 'closeInspector',
     waitFor: '[data-tour="change-input"][data-has-text="true"]',
     waitTitle: 'Type a change to carry on',
     waitBody: 'Put one requirement in the field, or press Try one. The tour continues as soon as there is text.',

@@ -196,11 +196,14 @@ export const TOUR_STEPS = [
       'If they need a file, PDF, Word and Markdown download the same document you see here.',
     ],
     targets: ['[data-tour="export-sheet"]'],
-    pointer: '[data-tour="export-sheet"]',
-    pointerLabel: 'Share or export',
-    placement: 'center',
+    pointer: '.xp-share-cta',
+    pointerLabel: 'Create the share link',
+    placement: 'bottom',
     enter: 'openExport',
     exit: 'closeSheets',
+    waitFor: '.xp-link-input',
+    waitTitle: 'Create a share link to finish',
+    waitBody: 'Press Create a share link. The tour finishes once the link is on screen.',
   },
 ]
 

@@ -218,7 +218,11 @@ export default function App() {
     try {
       const rules = await api.stage(text, 'rules')
       if (!alive()) return
-      setAnalysis(rules)
+      // The fast pass only takes the screen when it read something. An empty
+      // pass is not a result: showing it would let the workspace state a
+      // conclusion about a set it has not read yet.
+      const fastCount = rules && rules.project && rules.project.requirements ? rules.project.requirements.length : 0
+      if (fastCount > 0) setAnalysis(rules)
 
       const ASKING_LINES = [
         'Asking the model',
@@ -555,7 +559,8 @@ export default function App() {
     ? analysis.project.requirements.find((req) => req.id === selectedId) || null
     : null
 
-  const stepActive = applied ? 4 : sim ? 3 : analysis ? 2 : 0
+  const emptyRead = Boolean(analysis && analysis.no_readable_requirements)
+  const stepActive = applied ? 4 : sim ? 3 : analysis && !emptyRead ? 2 : 0
 
   const navMeta = analysis
     ? `${analysis.project.brief.length} characters · ${analysis.metrics.total} requirements · baseline ${analysis.fingerprint}`
@@ -619,7 +624,47 @@ export default function App() {
 
       <div className="s-body" data-inspector={inspectorCollapsed ? 'collapsed' : 'open'}>
         <main className="s-stage">
-          {analysis ? (
+          {emptyRead ? (
+            <div className="s-compose">
+              <div className="s-compose-inner">
+                <section className="section" aria-labelledby="empty-read-heading" data-tour="empty-read">
+                  <div className="section-head">
+                    <div>
+                      <div className="eyebrow">Nothing to read</div>
+                      <h2 className="h-section" id="empty-read-heading">
+                        This text has no requirements I can read
+                      </h2>
+                      <p className="section-desc">{analysis.read_note}</p>
+                    </div>
+                  </div>
+                  <div className="section-body">
+                    {analysis.project.requirements.length ? (
+                      <ul className="s-proposals" aria-label="Proposed requirements, not quoted from the brief">
+                        {analysis.project.requirements.map((req) => (
+                          <li key={req.id}>
+                            <span className="s-proposal-tag">Proposal</span>
+                            <span className="s-proposal-title">{req.title}</span>
+                            <span className="s-proposal-cat">{req.category}</span>
+                            <span className="s-proposal-note">Not in the brief</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="helper">
+                        There was nothing to propose either. Paste the brief your client sent, even a rough
+                        paragraph is enough.
+                      </p>
+                    )}
+                    <div className="field-foot">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                        Paste a different brief
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          ) : analysis ? (
             <>
               <section className="s-workspace">
                 <div className="s-canvas" data-tour="graph">

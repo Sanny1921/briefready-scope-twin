@@ -2,6 +2,14 @@ import PipelineStatus from './PipelineStatus.jsx'
 import Failure from './Failure.jsx'
 
 export default function BriefCard({ brief, onChange, onAnalyse, onExample, loading, engine, error, stage, onRetry, onStartOver }) {
+  // A disabled button that does not say why is a dead end. This is the reason,
+  // in the words the person needs to act on.
+  const typed = brief.trim().length
+  const needsMore = typed < 12
+    ? typed === 0
+      ? 'Paste the brief to turn this on. One line about what the client wants is enough.'
+      : `Add ${12 - typed} more character${12 - typed === 1 ? '' : 's'} to turn this on. Analyse brief needs one line about the project, for example: "A five-page site for a bakery with a menu and an enquiry form."`
+    : ''
   return (
     <section className="section section-write" aria-labelledby="brief-heading" data-tour="brief-section">
       <div className="section-head">
@@ -52,12 +60,20 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
               data-tour="analyse"
               onClick={onAnalyse}
               disabled={loading || brief.trim().length < 12}
+              aria-describedby={needsMore && !loading ? 'analyse-needs' : undefined}
+              title={needsMore && !loading ? needsMore : undefined}
             >
               {loading ? <span className="spin" aria-hidden="true" /> : null}
               {loading ? 'Analysing…' : 'Analyse brief'}
             </button>
           </div>
         </div>
+
+        {needsMore && !loading ? (
+          <p className="helper s-needs" id="analyse-needs" role="status" style={{ marginTop: 10 }}>
+            {needsMore}
+          </p>
+        ) : null}
 
         {error ? (
           <div style={{ marginTop: 12 }}>

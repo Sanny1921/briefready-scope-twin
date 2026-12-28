@@ -802,6 +802,7 @@ def analyse(brief: str, extracted: List[Dict[str, Any]], engine_name: str) -> Di
                 assumptions=item.get("assumptions", []),
                 source=item.get("source", "brief"),
                 question=item.get("question"),
+                proposed=bool(item.get("proposed") or item.get("proposal")),
                 provenance=item.get("provenance") or _provenance_for(item, engine_name),
             )
         )

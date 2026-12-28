@@ -48,8 +48,11 @@ export function TourProvider({ state, nav, children }) {
   // A step whose component is not on screen is not part of the run. A gated
   // step stays in the run while it waits, so the tour can stop and ask for the
   // interaction that produces the missing screen.
+  // A step's `when` is the whole answer: a step that does not belong to the
+  // screen in front of the person is out of the run, gated or not. A gated step
+  // with no `when` stays in, so it can stop and ask for its own action.
   const steps = useMemo(
-    () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true) || step.waitOn || step.waitFor),
+    () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true)),
     [state],
   )
 
@@ -128,7 +131,7 @@ export function TourProvider({ state, nav, children }) {
     (fromId) => {
       setHits({})
       wasWaiting.current = ''
-      const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn || item.waitFor)
+      const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true))
       const target = (fromId && list.find((item) => item.id === fromId)) || list[0]
       const next = target ? target.id : ''
       setVisited(true)
@@ -141,7 +144,7 @@ export function TourProvider({ state, nav, children }) {
   )
 
   const resume = useCallback(() => {
-    const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn || item.waitFor)
+    const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true))
     const saved = readStore().stepId
     const target = (saved && list.find((item) => item.id === saved)) || list[Math.min(resumeStep, Math.max(list.length - 1, 0))]
     setVisited(true)

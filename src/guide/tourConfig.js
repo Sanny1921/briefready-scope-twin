@@ -32,6 +32,10 @@ export const TOUR_STEPS = [
     pointer: '[data-tour="example-brief"]',
     pointerLabel: 'Use the example, or paste your own',
     placement: 'bottom',
+    // Only part of the run while the paste box is the screen. With a brief
+    // already analysed there is no box to point at, and asking for one is a
+    // dead end.
+    when: (state) => !state.hasAnalysis,
     waitFor: '[data-tour="brief-input"][data-has-text="true"]',
     waitTitle: 'Put a brief in the box to carry on',
     waitBody: 'Paste your own, or press Use example brief. The tour continues as soon as there is text.',
@@ -49,6 +53,7 @@ export const TOUR_STEPS = [
     pointer: '[data-tour="analyse"]',
     pointerLabel: 'Press Analyse brief',
     placement: 'top',
+    when: (state) => !state.hasAnalysis,
     waitOn: 'analysis',
     waitTitle: 'Press Analyse brief to carry on',
     waitBody: 'The tour waits for the real press, then moves on with you.',

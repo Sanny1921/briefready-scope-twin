@@ -62,12 +62,12 @@ Rules:
    - "confirmed": the brief states it clearly.
    - "unclear": the brief mentions it but not specifically enough to build (vague words, missing detail).
    - "missing": the brief never states it, but the stated features cannot work without it.
-4. "evidence" is the exact phrase or sentence copied from the brief that supports the requirement. For a "missing" requirement, write "Implied by: " followed by the phrase that makes it necessary.
+4. "evidence" is an exact phrase or sentence copied from the brief, character for character, that supports the requirement. Never paraphrase it, never join two parts of the brief, never write a sentence of your own. For a requirement the brief does not state, set "evidence" to the single word "not stated" - do not invent a sentence to fill it, and never put words in the client's mouth.
 5. "assumptions" lists what you had to assume, as short plain sentences. Use [] when there is nothing to assume.
 6. "confidence" is 0-1: how sure you are that this requirement belongs in scope.
 7. Keep titles short and concrete (3-6 words), no numbering.
-8. Return 3 to 12 requirements. Do not return an empty list.
-9. A one-line brief is normal, and it is the case this tool exists for. For a short brief, return the full scope a project of that kind needs, not only the words it happens to contain: the pages, the flow and the basics a client of that kind always needs (for an agency site that means home, services, work, about, contact, an enquiry form, mobile and search basics). Mark each of those "missing" with "Implied by: " evidence unless the brief actually says it. Never mark something "confirmed" that the brief does not say.
+8. Return 3 to 12 requirements. If the text contains no requirement at all (filler text, a greeting, a fragment), return an empty list with an empty requirements array - do not manufacture a scope for it.
+9. A one-line brief is normal, and it is the case this tool exists for. For a short brief, return the full scope a project of that kind needs, not only the words it happens to contain: the pages, the flow and the basics a client of that kind always needs (for an agency site that means home, services, work, about, contact, an enquiry form, mobile and search basics). Mark each of those "missing" with "not stated" evidence unless the brief actually says it, in which case quote the brief exactly. Never mark something "confirmed" that the brief does not say.
 10. "assumptions" for a "missing" or "unclear" requirement is the one question that would settle it, phrased as a question the client can answer.
 Return JSON only."""
 

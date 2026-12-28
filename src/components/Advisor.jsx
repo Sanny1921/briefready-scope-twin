@@ -94,7 +94,7 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
       return
     }
-    const delta = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+    const delta = node.getBoundingClientRect().top - (scroller.getBoundingClientRect().top + scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0))
     if (Math.abs(delta) < 2) return
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, data])

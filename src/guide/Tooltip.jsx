@@ -167,12 +167,13 @@ export default function Tooltip({
       setReady(true)
       return
     }
-    const tallRegion = anchor.height > viewport.height - size.height - 96
+    // Narrow screens only: a region taller than the room left beside it gets the
+    // card at the bottom edge, and the lit region stops at the card's top. The
+    // wide layout is untouched.
+    const narrow = viewport.width <= 820
+    const tallRegion = narrow && anchor.height > viewport.height - size.height - 96
     if (tallRegion) {
-      // Desktop: beside the region when there is room, otherwise the bottom edge.
-      const side = place(anchor, size, viewport, placement)
-      const roomBeside = viewport.width > 820 && (anchor.left > size.width + GAP * 2 || viewport.width - anchor.right > size.width + GAP * 2)
-      setPos(roomBeside ? side : { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) })
+      setPos({ side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) })
       setReady(true)
       return
     }

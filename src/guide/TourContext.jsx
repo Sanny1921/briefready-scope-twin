@@ -348,7 +348,13 @@ export function useTargetRects(targets, enabled) {
     })()
     if (first && typeof first.scrollIntoView === 'function') {
       const rect = first.getBoundingClientRect()
-      const offScreen = rect.top < 64 || rect.bottom > window.innerHeight - 24
+      // A region taller than the screen can never be fully in view, so asking it
+      // to centre itself scrolled the page on every frame and no press could
+      // land. Such a region only needs to be on screen at all.
+      const tallerThanScreen = rect.height > window.innerHeight - 96
+      const offScreen = tallerThanScreen
+        ? rect.top > window.innerHeight - 40 || rect.bottom < 80
+        : rect.top < 64 || rect.bottom > window.innerHeight - 24
       if (offScreen) first.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }
 

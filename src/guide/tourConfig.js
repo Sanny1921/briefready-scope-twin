@@ -111,7 +111,7 @@ export const TOUR_STEPS = [
       'Each option shows the hours it adds or saves, the links it changes, and what you give up.',
       'It is computed from your project, not a model opinion, so it costs no model call.',
     ],
-    targets: ['[data-tour="advisor"]'],
+    targets: ['[data-tour="advisor-panel"]'],
     pointer: '[data-tour="advisor"]',
     pointerLabel: 'Open the alternatives',
     placement: 'left',
@@ -120,26 +120,43 @@ export const TOUR_STEPS = [
     waitBody: 'Press the button. The tour continues when the options are on screen.',
   },
   {
-    id: 'simulate',
-    eyebrow: 'Step 7 · Simulate a change',
-    title: 'Try the change before you commit to it',
+    id: 'type-change',
+    eyebrow: 'Step 7 · Type a change',
+    title: 'Type one new requirement',
     points: [
-      'Type one new requirement here, or press Try one for an example.',
-      'Press Simulate impact. The project is not touched: the change is built beside your baseline and compared.',
+      'Write one requirement the brief does not cover, for example a way to pay online before pickup.',
+      'Press Try one if you want an example filled in for you.',
+      'The tour moves on as soon as there is something in the field. It never types for you.',
+    ],
+    targets: ['[data-tour="simulate"]'],
+    pointer: '[data-tour="change-input"]',
+    pointerLabel: 'Type the change here',
+    placement: 'top',
+    enter: 'prepareSimulation',
+    waitFor: '[data-tour="change-input"][data-has-text="true"]',
+    waitTitle: 'Type a change to carry on',
+    waitBody: 'Put one requirement in the field, or press Try one. The tour continues as soon as there is text.',
+  },
+  {
+    id: 'simulate',
+    eyebrow: 'Step 8 · Simulate it',
+    title: 'Now press Simulate impact',
+    points: [
+      'The project is not touched: the change is built beside your baseline and the two are compared.',
       'Nothing runs on its own. The field only runs when you press the button.',
+      'The result lists the effort delta, the links added, the requirements affected and the risks.',
     ],
     targets: ['[data-tour="simulate"]'],
     pointer: '[data-tour="simulate-button"]',
     pointerLabel: 'Press Simulate impact',
     placement: 'top',
     waitOn: 'sim',
-    waitTitle: 'Simulate a change to carry on',
-    waitBody: 'Type a requirement and press Simulate impact. The tour continues with the result.',
-    enter: 'prepareSimulation',
+    waitTitle: 'Press Simulate impact to carry on',
+    waitBody: 'The tour continues with the result as soon as the simulation returns.',
   },
   {
     id: 'impact',
-    eyebrow: 'Step 8 · The impact',
+    eyebrow: 'Step 9 · The impact',
     title: 'What the change would do',
     points: [
       'Requirements, dependency links and the effort range, before and after, with the change called out on its own line.',
@@ -155,7 +172,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'save-scenario',
-    eyebrow: 'Step 9 · Keep the change',
+    eyebrow: 'Step 10 · Keep the change',
     title: 'Save it without applying it',
     points: [
       'A scenario is a simulation you kept. Saving it does not change the project.',
@@ -173,7 +190,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'scenarios',
-    eyebrow: 'Step 10 · Compare and promote',
+    eyebrow: 'Step 11 · Compare and promote',
     title: 'Compare the versions, promote one',
     points: [
       'Every saved scenario is here with its requirement count, its links, its effort change and its risks.',
@@ -188,7 +205,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'share',
-    eyebrow: 'Step 11 · Share it',
+    eyebrow: 'Step 12 · Share it',
     title: 'Send the client something they can read',
     points: [
       'Client brief is one page: what we understood, what we still need, the time and the money, and what changed.',

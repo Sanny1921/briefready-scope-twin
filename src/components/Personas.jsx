@@ -142,11 +142,16 @@ function Icon({ name, size = 16, width = 1.7 }) {
   )
 }
 
-function Stat({ value, label, tone }) {
+function Stat({ icon, value, label, tone }) {
   return (
     <div className="rv-stat" data-tone={tone || 'plain'}>
-      <span className="rv-stat-value">{value}</span>
-      <span className="rv-stat-label">{label}</span>
+      <span className="rv-stat-icon">
+        <Icon name={icon} size={13} />
+      </span>
+      <span className="rv-stat-text">
+        <span className="rv-stat-value">{value}</span>
+        <span className="rv-stat-label">{label}</span>
+      </span>
     </div>
   )
 }
@@ -297,336 +302,416 @@ export default function Personas({ analysis }) {
     }, 30)
   }
 
+  // One card per reviewer, with its own numbers: how many it raised, how they
+  // split by severity, how many are still open, and the finding it leads with.
+  // The card is the filter, so there is no separate rail to keep in sync.
+  const cards = (data.personas || []).map((entry) => {
+    const own = entry.findings || []
+    const tally = { high: 0, medium: 0, low: 0 }
+    for (const finding of own) {
+      if (tally[finding.severity] !== undefined) tally[finding.severity] += 1
+    }
+    const openHere = own.filter((finding) => !resolved[finding.id]).length
+    const top = own
+      .slice()
+      .sort((a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3))[0]
+    return { entry, own, tally, openHere, top }
+  })
+
+  const resolvedShare = findings.length ? Math.round((resolvedCount / findings.length) * 100) : 0
+  const ring = 2 * Math.PI * 26
+
   return (
     <div className="rv">
       <header className="rv-hero">
-        <div className="rv-hero-top">
-          <span className="rv-eyebrow">
-            <Icon name="users" size={14} />
-            Four reviewers
-          </span>
-          <span className="rv-verdict" data-level={highCount > 0 ? 'hold' : 'go'}>
-            <Icon name="alert" size={14} />
-            {data.consolidated?.verdict}
-          </span>
-        </div>
-        <p className="rv-headline">{data.consolidated?.headline}</p>
-
-        <div className="rv-stats">
-          <Stat value={findings.length} label="Findings" />
-          <Stat value={highCount} label="High" tone="high" />
-          <Stat value={conflicts.length} label="Conflicts" tone="conflict" />
-          <Stat value={missing.length} label="Missing requirements" tone="missing" />
-          <Stat value={questions.length} label="Questions" tone="question" />
-          <Stat value={openCount} label={'Still open of ' + findings.length} tone="open" />
-        </div>
-
-        <div className="rv-progress">
-          <div className="rv-progress-track">
-            <div
-              className="rv-progress-fill"
-              style={{ width: (findings.length ? (resolvedCount / findings.length) * 100 : 0) + '%' }}
-            />
+        <div className="rv-hero-main">
+          <div className="rv-hero-top">
+            <span className="rv-eyebrow">
+              <Icon name="users" size={14} />
+              AI review
+            </span>
+            <span className="rv-verdict" data-level={highCount > 0 ? 'hold' : 'go'}>
+              <Icon name={highCount > 0 ? 'alert' : 'check'} size={14} />
+              {data.consolidated?.verdict}
+            </span>
           </div>
-          <p className="rv-progress-line">
-            <strong>{openCount}</strong> of {findings.length} findings still open
-            {resolvedCount > 0 ? ' · ' + resolvedCount + ' resolved' : ''}
-          </p>
+          <p className="rv-headline">{data.consolidated?.headline}</p>
+
+          <div className="rv-stats">
+            <Stat icon="list" value={findings.length} label="Findings" />
+            <Stat icon="alert" value={highCount} label="High" tone="high" />
+            <Stat icon="compare" value={conflicts.length} label="Conflicts" tone="conflict" />
+            <Stat icon="flag" value={missing.length} label="Missing" tone="missing" />
+            <Stat icon="help" value={questions.length} label="Questions" tone="question" />
+          </div>
+        </div>
+
+        <div className="rv-score">
+          <svg viewBox="0 0 60 60" className="rv-score-ring" aria-hidden="true">
+            <circle cx="30" cy="30" r="26" className="rv-score-track" />
+            <circle
+              cx="30"
+              cy="30"
+              r="26"
+              className="rv-score-fill"
+              strokeDasharray={`${(resolvedShare / 100) * ring} ${ring}`}
+              transform="rotate(-90 30 30)"
+            />
+          </svg>
+          <span className="rv-score-value">{resolvedShare}%</span>
+          <span className="rv-score-label">settled</span>
         </div>
       </header>
 
-      <div className="rv-layout">
-        <aside className="rv-rail" aria-label="The four reviewers">
-          <div className="s-sec-label">Who read it</div>
-          <div className="rv-rail-list">
-            {(data.personas || []).map((entry) => {
-              const active = entry.id === persona?.id
-              return (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className="rv-who"
-                  data-active={active ? 'true' : 'false'}
-                  aria-pressed={active ? 'true' : 'false'}
-                  onClick={() => pickReviewer(entry.id)}
-                >
-                  <span className="rv-who-icon">
-                    <Icon name={PERSONA_ICON[entry.id] || 'user'} size={16} />
-                  </span>
-                  <span className="rv-who-text">
-                    <span className="rv-who-name">{entry.label}</span>
-                    <span className="rv-who-copy">{PERSONA_COPY[entry.id] || ''}</span>
-                  </span>
-                  <span className="rv-who-count">{counts[entry.id] ?? entry.findings.length}</span>
-                </button>
-              )
-            })}
-          </div>
-        </aside>
+      <div className="rv-progress">
+        <div className="rv-progress-track">
+          <div
+            className="rv-progress-fill"
+            style={{ width: (findings.length ? (resolvedCount / findings.length) * 100 : 0) + '%' }}
+          />
+        </div>
+        <p className="rv-progress-line">
+          <strong>{openCount}</strong> of {findings.length} findings still open
+          {resolvedCount > 0 ? ' · ' + resolvedCount + ' resolved' : ''}
+        </p>
+      </div>
 
-        <div className="rv-main">
+      <section className="rv-reviewers" aria-label="The four reviewers">
+        <div className="rv-sec-head">
+          <div className="s-sec-label">The four reviewers</div>
+          <p className="rv-sec-note">
+            Each one reads the same plan from its own interest. Pick a reviewer to read the findings it raised.
+          </p>
+        </div>
+
+        <div className="rv-cards">
+          {cards.map(({ entry, own, tally, openHere, top }) => {
+            const active = entry.id === persona?.id
+            const total = own.length || 1
+            return (
+              <button
+                type="button"
+                key={entry.id}
+                className="rv-card"
+                data-active={active ? 'true' : 'false'}
+                data-who={entry.id}
+                aria-pressed={active ? 'true' : 'false'}
+                onClick={() => pickReviewer(entry.id)}
+              >
+                <span className="rv-card-top">
+                  <span className="rv-card-icon">
+                    <Icon name={PERSONA_ICON[entry.id] || 'user'} size={17} />
+                  </span>
+                  <span className="rv-card-id">
+                    <span className="rv-card-name">{entry.label}</span>
+                    <span className="rv-card-role">{PERSONA_COPY[entry.id] || ''}</span>
+                  </span>
+                  <span className="rv-card-state" data-open={openHere > 0 ? 'true' : 'false'}>
+                    {openHere > 0 ? openHere + ' open' : 'clear'}
+                  </span>
+                </span>
+
+                <span className="rv-card-bar" aria-hidden="true">
+                  {tally.high ? <i data-sev="high" style={{ flexGrow: tally.high / total }} /> : null}
+                  {tally.medium ? <i data-sev="medium" style={{ flexGrow: tally.medium / total }} /> : null}
+                  {tally.low ? <i data-sev="low" style={{ flexGrow: tally.low / total }} /> : null}
+                  {own.length === 0 ? <i data-sev="none" style={{ flexGrow: 1 }} /> : null}
+                </span>
+
+                <span className="rv-card-legend">
+                  <span data-sev="high">{tally.high} high</span>
+                  <span data-sev="medium">{tally.medium} medium</span>
+                  <span data-sev="low">{tally.low} low</span>
+                </span>
+
+                <span className="rv-card-lead">
+                  {top ? (
+                    <>
+                      <span className="rv-card-lead-id">{top.requirement_id}</span>
+                      {top.claim}
+                    </>
+                  ) : (
+                    'Raised nothing on this plan.'
+                  )}
+                </span>
+
+                <span className="rv-card-foot">
+                  <span className="rv-card-total">
+                    {own.length} {own.length === 1 ? 'finding' : 'findings'}
+                  </span>
+                  <span className="rv-card-go">
+                    Read findings
+                    <Icon name="chevron" size={14} />
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <div className="rv-main">
+        <Group
+          id="summary"
+          icon="message"
+          title="What to take back to the client"
+          count={summary.length}
+          hint="One card per reviewer: what they want confirmed, what is still open, and their line on it."
+          open={open.summary}
+          onToggle={toggle}
+        >
+          <div className="rv-summary">
+            {summary.map((block) => (
+              <article className="rv-sum-card" key={block.persona}>
+                <div className="rv-sum-head">
+                  <span className="rv-sum-icon">
+                    <Icon name={PERSONA_ICON[block.persona] || 'user'} size={15} />
+                  </span>
+                  <span className="rv-sum-titles">
+                    <span className="rv-sum-name">{block.label}</span>
+                    <span className="rv-sum-reason">{block.reason}</span>
+                  </span>
+                </div>
+                <div className="rv-sum-lines">
+                  {block.lines.map((line) => (
+                    <div className="rv-sum-line" key={line.kind}>
+                      <div className="rv-sum-kind">
+                        {line.kind}
+                        <span className="rv-sum-tally">{line.items.length}</span>
+                      </div>
+                      {line.items.length ? (
+                        <ul className="rv-sum-items">
+                          {line.items.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="rv-sum-empty">Nothing here.</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className="rv-sum-opinion">{block.opinion}</p>
+              </article>
+            ))}
+          </div>
+        </Group>
+
+        <div ref={findingsRef}>
           <Group
-            id="summary"
-            icon="message"
-            title="What to take back to the client"
-            count={summary.length}
-            hint="One card per reviewer: what they want confirmed, what is still open, and their line on it."
-            open={open.summary}
+            id="findings"
+            icon="list"
+            title="The findings in full"
+            count={findings.length}
+            hint="Every finding, grouped by the reviewer who raised it."
+            open={open.findings}
             onToggle={toggle}
           >
-            <div className="rv-summary">
-              {summary.map((block) => (
-                <article className="rv-sum-card" key={block.persona}>
-                  <div className="rv-sum-head">
-                    <span className="rv-sum-icon">
-                      <Icon name={PERSONA_ICON[block.persona] || 'user'} size={15} />
-                    </span>
-                    <span className="rv-sum-titles">
-                      <span className="rv-sum-name">{block.label}</span>
-                      <span className="rv-sum-reason">{block.reason}</span>
-                    </span>
-                  </div>
-                  <div className="rv-sum-lines">
-                    {block.lines.map((line) => (
-                      <div className="rv-sum-line" key={line.kind}>
-                        <div className="rv-sum-kind">
-                          {line.kind}
-                          <span className="rv-sum-tally">{line.items.length}</span>
+            <div className="rv-findings">
+              {persona ? (
+                <div className="rv-findings-head">
+                  <span className="rv-findings-who">
+                    <Icon name={PERSONA_ICON[persona.id] || 'user'} size={15} />
+                    {persona.label}
+                  </span>
+                  <span className="rv-findings-note">
+                    {personaFindings.length} raised · {PERSONA_COPY[persona.id] || ''}
+                  </span>
+                </div>
+              ) : null}
+
+              {personaFindings.length === 0 ? (
+                <div className="s-empty">This reviewer raised nothing on this plan.</div>
+              ) : (
+                personaFindings.map((finding) => {
+                  const answer = answers[finding.id]
+                  const isResolved = Boolean(resolved[finding.id])
+                  return (
+                    <article
+                      className="rv-finding"
+                      key={finding.id}
+                      data-resolved={isResolved ? 'true' : 'false'}
+                      data-sev={finding.severity}
+                    >
+                      <div className="rv-finding-top">
+                        <span className="rv-sev" data-sev={finding.severity}>
+                          {finding.severity}
+                        </span>
+                        <span className="rv-req">
+                          <span className="rv-req-id">{finding.requirement_id}</span>
+                          <span className="rv-req-title">{finding.requirement_title}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="rv-resolve"
+                          data-on={isResolved ? 'true' : 'false'}
+                          aria-pressed={isResolved ? 'true' : 'false'}
+                          onClick={() => markResolved(finding.id, !isResolved)}
+                        >
+                          <Icon name="check" size={13} />
+                          {isResolved ? 'Resolved · reopen' : 'Mark resolved'}
+                        </button>
+                      </div>
+                      <p className="rv-claim">{finding.claim}</p>
+                      <p className="rv-wants">
+                        <span className="rv-wants-label">Wants</span>
+                        <span className="rv-wants-text">{finding.wants}</span>
+                      </p>
+                      {answer ? (
+                        <div className="rv-answer">
+                          <span className="rv-answer-who">
+                            <Icon name={PERSONA_ICON[answer.responder] || 'user'} size={13} />
+                            {answer.responder_label} answers
+                          </span>
+                          <span className="rv-answer-text">{answer.response}</span>
+                          {answer.outcome === 'unresolved' ? (
+                            <span className="rv-answer-open">
+                              Not settled here: the client decides.
+                            </span>
+                          ) : null}
                         </div>
-                        {line.items.length ? (
-                          <ul className="rv-sum-items">
-                            {line.items.map((item) => (
-                              <li key={item}>{item}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="rv-sum-empty">Nothing here.</span>
-                        )}
+                      ) : null}
+                    </article>
+                  )
+                })
+              )}
+            </div>
+          </Group>
+        </div>
+
+        <Group
+          id="conflicts"
+          icon="compare"
+          title="Where they disagree"
+          count={conflicts.length}
+          hint={
+            conflicts.length
+              ? conflicts.length + ' requirements where two reviewers want different things.'
+              : 'No two reviewers want different things here.'
+          }
+          open={open.conflicts}
+          onToggle={toggle}
+        >
+          {conflicts.length === 0 ? (
+            <div className="s-empty">No two reviewers want different things here.</div>
+          ) : (
+            <div className="rv-conflicts">
+              {conflicts.map((conflict) => (
+                <article className="rv-conflict" key={conflict.id}>
+                  <h3 className="rv-conflict-subject">{conflict.subject}</h3>
+                  <div className="rv-conflict-sides">
+                    {conflict.sides.map((side) => (
+                      <div className="rv-side" key={side.finding_id}>
+                        <span className="rv-side-who">
+                          <Icon name={PERSONA_ICON[side.persona] || 'user'} size={13} />
+                          {side.persona_label}
+                        </span>
+                        <span className="rv-side-claim">{side.claim}</span>
                       </div>
                     ))}
                   </div>
-                  <p className="rv-sum-opinion">{block.opinion}</p>
                 </article>
               ))}
             </div>
-          </Group>
+          )}
+        </Group>
 
-          <div ref={findingsRef}>
-            <Group
-              id="findings"
-              icon="list"
-              title="The findings in full"
-              count={findings.length}
-              hint="Every finding, grouped by the reviewer who raised it."
-              open={open.findings}
-              onToggle={toggle}
-            >
-              <div className="rv-findings">
-                {persona ? (
-                  <div className="rv-findings-head">
-                    <span className="rv-findings-who">
-                      <Icon name={PERSONA_ICON[persona.id] || 'user'} size={15} />
-                      {persona.label}
+        <Group
+          id="missing"
+          icon="flag"
+          title="The brief never mentions these"
+          count={missing.length}
+          hint={
+            missing.length
+              ? missing.length + ' requirements the tool proposed that the brief does not ask for.'
+              : 'Nothing was added that the brief does not mention.'
+          }
+          open={open.missing}
+          onToggle={toggle}
+        >
+          {missing.length === 0 ? (
+            <div className="s-empty">Nothing was added that the brief does not mention.</div>
+          ) : (
+            <div className="rv-rows">
+              {missing.map((entry) => (
+                <div className="rv-row" key={entry.id}>
+                  <span className="rv-req">
+                    <span className="rv-req-id">{entry.requirement_id}</span>
+                    <span className="rv-req-title">{entry.title}</span>
+                  </span>
+                  <p className="rv-row-text">
+                    {entry.why}
+                    <span className="rv-row-by">
+                      <span className="rv-row-by-label">Raised by</span>
+                      <span className="rv-row-by-who">{(entry.raised_by || []).join(', ')}</span>
                     </span>
-                    <span className="rv-findings-note">
-                      {personaFindings.length} raised · {PERSONA_COPY[persona.id] || ''}
-                    </span>
-                  </div>
-                ) : null}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Group>
 
-                {personaFindings.length === 0 ? (
-                  <div className="s-empty">This reviewer raised nothing on this plan.</div>
-                ) : (
-                  personaFindings.map((finding) => {
-                    const answer = answers[finding.id]
-                    const isResolved = Boolean(resolved[finding.id])
-                    return (
-                      <article
-                        className="rv-finding"
-                        key={finding.id}
-                        data-resolved={isResolved ? 'true' : 'false'}
-                        data-sev={finding.severity}
-                      >
-                        <div className="rv-finding-top">
-                          <span className="rv-sev" data-sev={finding.severity}>
-                            {finding.severity}
-                          </span>
-                          <span className="rv-req">
-                            <span className="rv-req-id">{finding.requirement_id}</span>
-                            <span className="rv-req-title">{finding.requirement_title}</span>
-                          </span>
-                          <button
-                            type="button"
-                            className="rv-resolve"
-                            data-on={isResolved ? 'true' : 'false'}
-                            aria-pressed={isResolved ? 'true' : 'false'}
-                            onClick={() => markResolved(finding.id, !isResolved)}
-                          >
-                            <Icon name="check" size={13} />
-                            {isResolved ? 'Resolved · reopen' : 'Mark resolved'}
-                          </button>
-                        </div>
-                        <p className="rv-claim">{finding.claim}</p>
-                        <p className="rv-wants">
-                          <span className="rv-wants-label">Wants</span>
-                          <span className="rv-wants-text">{finding.wants}</span>
-                        </p>
-                        {answer ? (
-                          <div className="rv-answer">
-                            <span className="rv-answer-who">
-                              <Icon name={PERSONA_ICON[answer.responder] || 'user'} size={13} />
-                              {answer.responder_label} answers
-                            </span>
-                            <span className="rv-answer-text">{answer.response}</span>
-                            {answer.outcome === 'unresolved' ? (
-                              <span className="rv-answer-open">
-                                Not settled here: the client decides.
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </article>
-                    )
-                  })
-                )}
-              </div>
-            </Group>
-          </div>
+        <Group
+          id="questions"
+          icon="help"
+          title="Questions to take to the client"
+          count={questions.length}
+          hint={
+            questions.length
+              ? questions.length + ' open questions, each with the reviewer who asked it.'
+              : 'No open questions.'
+          }
+          open={open.questions}
+          onToggle={toggle}
+        >
+          {questions.length === 0 ? (
+            <div className="s-empty">No open questions.</div>
+          ) : (
+            <ol className="rv-questions">
+              {questions.map((entry, index) => (
+                <li className="rv-question" key={entry.question}>
+                  <span className="rv-question-num">{index + 1}</span>
+                  <span className="rv-question-text">{entry.question}</span>
+                  <span className="rv-question-by">{(entry.raised_by || []).join(', ')}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Group>
 
-          <Group
-            id="conflicts"
-            icon="compare"
-            title="Where they disagree"
-            count={conflicts.length}
-            hint={
-              conflicts.length
-                ? conflicts.length + ' requirements where two reviewers want different things.'
-                : 'No two reviewers want different things here.'
-            }
-            open={open.conflicts}
-            onToggle={toggle}
-          >
-            {conflicts.length === 0 ? (
-              <div className="s-empty">No two reviewers want different things here.</div>
-            ) : (
-              <div className="rv-conflicts">
-                {conflicts.map((conflict) => (
-                  <article className="rv-conflict" key={conflict.id}>
-                    <h3 className="rv-conflict-subject">{conflict.subject}</h3>
-                    <div className="rv-conflict-sides">
-                      {conflict.sides.map((side) => (
-                        <div className="rv-side" key={side.finding_id}>
-                          <span className="rv-side-who">
-                            <Icon name={PERSONA_ICON[side.persona] || 'user'} size={13} />
-                            {side.persona_label}
-                          </span>
-                          <span className="rv-side-claim">{side.claim}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </Group>
-
-          <Group
-            id="missing"
-            icon="flag"
-            title="The brief never mentions these"
-            count={missing.length}
-            hint={
-              missing.length
-                ? missing.length + ' requirements the tool proposed that the brief does not ask for.'
-                : 'Nothing was added that the brief does not mention.'
-            }
-            open={open.missing}
-            onToggle={toggle}
-          >
-            {missing.length === 0 ? (
-              <div className="s-empty">Nothing was added that the brief does not mention.</div>
-            ) : (
-              <div className="rv-rows">
-                {missing.map((entry) => (
-                  <div className="rv-row" key={entry.id}>
-                    <span className="rv-req">
-                      <span className="rv-req-id">{entry.requirement_id}</span>
-                      <span className="rv-req-title">{entry.title}</span>
-                    </span>
-                    <p className="rv-row-text">
-                      {entry.why}
-                      <span className="rv-row-by">
-                        <span className="rv-row-by-label">Raised by</span>
-                        <span className="rv-row-by-who">{(entry.raised_by || []).join(', ')}</span>
-                      </span>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Group>
-
-          <Group
-            id="questions"
-            icon="help"
-            title="Questions to take to the client"
-            count={questions.length}
-            hint={
-              questions.length
-                ? questions.length + ' open questions, each with the reviewer who asked it.'
-                : 'No open questions.'
-            }
-            open={open.questions}
-            onToggle={toggle}
-          >
-            {questions.length === 0 ? (
-              <div className="s-empty">No open questions.</div>
-            ) : (
-              <ol className="rv-questions">
-                {questions.map((entry, index) => (
-                  <li className="rv-question" key={entry.question}>
-                    <span className="rv-question-num">{index + 1}</span>
-                    <span className="rv-question-text">{entry.question}</span>
-                    <span className="rv-question-by">{(entry.raised_by || []).join(', ')}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Group>
-
-          <Group
-            id="settle"
-            icon="checks"
-            title="Settle before building"
-            count={settle.length}
-            hint={
-              settle.length
-                ? settle.length + ' things that have to be decided before the build starts.'
-                : 'Nothing has to be settled first.'
-            }
-            open={open.settle}
-            onToggle={toggle}
-          >
-            {settle.length === 0 ? (
-              <div className="s-empty">Nothing has to be settled first.</div>
-            ) : (
-              <div className="rv-rows">
-                {settle.map((entry) => (
-                  <div className="rv-row" key={entry.requirement_id + entry.persona}>
-                    <span className="rv-req">
-                      <span className="rv-req-id">{entry.requirement_id}</span>
-                      <span className="rv-req-title">{entry.title}</span>
-                    </span>
-                    <p className="rv-row-text">
-                      <span className="rv-row-by">{entry.persona_label || entry.persona}</span>
-                      {entry.wants}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Group>
-        </div>
+        <Group
+          id="settle"
+          icon="checks"
+          title="Settle before building"
+          count={settle.length}
+          hint={
+            settle.length
+              ? settle.length + ' things that have to be decided before the build starts.'
+              : 'Nothing has to be settled first.'
+          }
+          open={open.settle}
+          onToggle={toggle}
+        >
+          {settle.length === 0 ? (
+            <div className="s-empty">Nothing has to be settled first.</div>
+          ) : (
+            <div className="rv-rows">
+              {settle.map((entry) => (
+                <div className="rv-row" key={entry.requirement_id + entry.persona}>
+                  <span className="rv-req">
+                    <span className="rv-req-id">{entry.requirement_id}</span>
+                    <span className="rv-req-title">{entry.title}</span>
+                  </span>
+                  <p className="rv-row-text">
+                    <span className="rv-row-by">{entry.persona_label || entry.persona}</span>
+                    {entry.wants}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Group>
       </div>
     </div>
   )

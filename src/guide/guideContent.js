@@ -118,7 +118,7 @@ export const GUIDE_SECTIONS = [
     stepId: 'share',
     intro: 'One document, two versions, and one obvious way to send it.',
     points: [
-      'Open Share or export the brief from the menu in the header.',
+      'Press Share in the header. It is the one way in: the brief, the link and the files are on the same sheet.',
       'Client brief is one page, maybe two: what we understood, what we still need, the time and the money, and what changed. It has no IDs and no acceptance criteria.',
       'Full document is the whole scope, with every requirement and its acceptance criteria. Keep that one for your own team.',
       'Create a share link gives you a page the client can open with no account and nothing to install. Copy link puts it on your clipboard.',

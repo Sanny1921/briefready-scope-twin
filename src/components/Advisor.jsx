@@ -69,14 +69,14 @@ function changeLabel(delta) {
 
 function Axis({ name, axis }) {
   return (
-    <div className="adv-axis">
-      <div className="adv-axis-top">
-        <span className="adv-axis-name">{name}</span>
-        <span className="adv-axis-label" data-level={axis.label}>
+    <div className="ways-axis">
+      <div className="ways-axis-top">
+        <span className="ways-axis-name">{name}</span>
+        <span className="ways-axis-label" data-level={axis.label}>
           {axis.label}
         </span>
       </div>
-      <div className="adv-axis-reason">{axis.reason}</div>
+      <div className="ways-axis-reason">{axis.reason}</div>
     </div>
   )
 }
@@ -90,9 +90,9 @@ function Impact({ impact }) {
     ['Timeline', source.timeline],
   ]
   return (
-    <dl className="adv-impact">
+    <dl className="ways-impact">
       {rows.map(([label, text]) => (
-        <div className="adv-impact-row" key={label}>
+        <div className="ways-impact-row" key={label}>
           <dt>{label}</dt>
           <dd>{text}</dd>
         </div>
@@ -155,7 +155,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
       if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
       return
     }
-    const toggle = node.querySelector('.adv-toggle')
+    const toggle = node.querySelector('.ways-toggle')
     if (toggle) {
       const sr = scroller.getBoundingClientRect()
       const tr = toggle.getBoundingClientRect()
@@ -189,7 +189,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
     if (!expanded) return
     const node = box.current
     if (!node || typeof node.getBoundingClientRect !== 'function') return
-    const card = node.querySelector('.adv-alt[data-open="true"]')
+    const card = node.querySelector('.ways-alt[data-open="true"]')
     if (!card) return
     const scroller = railScroller(node)
     if (!scroller) {
@@ -258,8 +258,8 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
   const alternatives = usable ? data.alternatives : []
 
   return (
-    <div className="s-sec adv" ref={box} data-tour="advisor-panel">
-      <button type="button" className="s-btn s-btn-ghost adv-toggle" data-tour="advisor" onClick={toggle} aria-expanded={open}>
+    <div className="s-sec ways" ref={box} data-tour="advisor-panel">
+      <button type="button" className="s-btn s-btn-ghost ways-toggle" data-tour="advisor" onClick={toggle} aria-expanded={open}>
         {open ? (alternatives.length ? 'Hide the alternatives' : 'Hide') : 'Could this be done another way?'}
       </button>
 
@@ -286,12 +286,12 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
         )}
       >
       {open ? (
-        <div className="adv-block">
+        <div className="ways-block">
           <div className="s-sec-label">Other ways to get the same outcome</div>
 
           {options.loading ? (
-            <div className="adv-loading" role="status" data-tour="advisor-loading">
-              <span className="adv-spin" aria-hidden="true" />
+            <div className="ways-loading" role="status" data-tour="advisor-loading">
+              <span className="ways-spin" aria-hidden="true" />
               <span>
                 Analyzing alternative approaches…
                 {options.slow ? ' Still comparing them against the plan.' : ''}
@@ -313,32 +313,32 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
 
           {!options.loading && !optionError && usable ? (
             <>
-              <div className="adv-current" data-applied={applied ? 'true' : 'false'}>
-                <div className="adv-current-top">
-                  <span className="adv-current-label">{applied ? 'Approach in the plan now' : 'Current approach'}</span>
-                  <span className="adv-current-hours">{hours(current.effort)}</span>
+              <div className="ways-current" data-applied={applied ? 'true' : 'false'}>
+                <div className="ways-current-top">
+                  <span className="ways-current-label">{applied ? 'Approach in the plan now' : 'Current approach'}</span>
+                  <span className="ways-current-hours">{hours(current.effort)}</span>
                 </div>
-                <div className="adv-current-name">{current.name}</div>
-                <div className="adv-current-how">{current.implementation}</div>
+                <div className="ways-current-name">{current.name}</div>
+                <div className="ways-current-how">{current.implementation}</div>
                 {applied ? (
-                  <div className="adv-note">
+                  <div className="ways-note">
                     Applied {String(applied.applied_at || '').slice(0, 10) || 'earlier'}
                     {history.length && history[history.length - 1].name
                       ? `, replacing "${history[history.length - 1].name}". The original is kept on this requirement.`
                       : '.'}
                   </div>
                 ) : null}
-                {facts.data && facts.data.shared_note ? <div className="adv-note">{facts.data.shared_note}</div> : null}
+                {facts.data && facts.data.shared_note ? <div className="ways-note">{facts.data.shared_note}</div> : null}
               </div>
 
-              <div className="adv-note">
+              <div className="ways-note">
                 {alternatives.length} approaches generated from this brief, this requirement and the{' '}
                 {data.project && data.project.requirements ? data.project.requirements : 'other'}{' '}
                 requirements around it. Compare them, then apply one if it is better.
               </div>
 
-              <div className="adv-cmp-wrap">
-                <table className="adv-cmp" aria-label="Comparison of the approaches">
+              <div className="ways-cmp-wrap">
+                <table className="ways-cmp" aria-label="Comparison of the approaches">
                   <thead>
                     <tr>
                       <th scope="col">Approach</th>
@@ -347,7 +347,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="adv-cmp-current">
+                    <tr className="ways-cmp-current">
                       <td data-label="Approach">Current approach</td>
                       <td data-label="Effort">{hours(current.effort)}</td>
                       <td data-label="vs now">—</td>
@@ -361,11 +361,11 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                         <td data-label="Approach">
                           <button
                             type="button"
-                            className="adv-cmp-name"
+                            className="ways-cmp-name"
                             onClick={() => setExpanded(expanded === alternative.id ? '' : alternative.id)}
                             aria-expanded={expanded === alternative.id}
                           >
-                            <span className="adv-cmp-id">{alternative.id}</span>
+                            <span className="ways-cmp-id">{alternative.id}</span>
                             {alternative.name}
                           </button>
                         </td>
@@ -381,34 +381,34 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                 const isOpen = expanded === alternative.id
                 const isApplied = Boolean(applied && applied.name === alternative.name)
                 return (
-                  <div className="adv-alt" key={alternative.id} data-open={isOpen ? 'true' : 'false'} data-applied={isApplied ? 'true' : 'false'}>
+                  <div className="ways-alt" key={alternative.id} data-open={isOpen ? 'true' : 'false'} data-applied={isApplied ? 'true' : 'false'}>
                     <button
                       type="button"
-                      className="adv-alt-head"
+                      className="ways-alt-head"
                       onClick={() => setExpanded(isOpen ? '' : alternative.id)}
                       aria-expanded={isOpen}
                     >
-                      <span className="adv-alt-name">
-                        <span className="adv-cmp-id">{alternative.id}</span>
+                      <span className="ways-alt-name">
+                        <span className="ways-cmp-id">{alternative.id}</span>
                         {alternative.name}
-                        {isApplied ? <span className="adv-badge">Applied</span> : null}
+                        {isApplied ? <span className="ways-badge">Applied</span> : null}
                       </span>
-                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true" className="adv-chev">
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true" className="ways-chev">
                         <path d="M2.5 3.7 5 6.2l2.5-2.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                       </svg>
                     </button>
 
                     {isOpen ? (
-                      <div className="adv-alt-body">
-                        <div className="adv-alt-sec">
+                      <div className="ways-alt-body">
+                        <div className="ways-alt-sec">
                           <div className="s-sec-label">How it would work</div>
-                          <p className="adv-alt-how">{alternative.implementation}</p>
+                          <p className="ways-alt-how">{alternative.implementation}</p>
                         </div>
 
-                        <div className="adv-alt-cols">
+                        <div className="ways-alt-cols">
                           <div>
                             <div className="s-sec-label">Advantages</div>
-                            <ul className="adv-pros">
+                            <ul className="ways-pros">
                               {(alternative.advantages || []).map((line) => (
                                 <li key={line}>{line}</li>
                               ))}
@@ -416,7 +416,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           </div>
                           <div>
                             <div className="s-sec-label">Trade-offs</div>
-                            <ul className="adv-cons">
+                            <ul className="ways-cons">
                               {(alternative.tradeoffs || []).map((line) => (
                                 <li key={line}>{line}</li>
                               ))}
@@ -424,12 +424,12 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           </div>
                         </div>
 
-                        <div className="adv-alt-sec">
+                        <div className="ways-alt-sec">
                           <div className="s-sec-label">What it changes</div>
                           <Impact impact={alternative.impact} />
                         </div>
 
-                        <div className="adv-alt-foot">
+                        <div className="ways-alt-foot">
                           <button
                             type="button"
                             className="s-btn s-btn-primary s-btn-sm"
@@ -438,7 +438,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           >
                             {isApplied ? 'Applied' : applying === alternative.id ? 'Applying…' : 'Apply this approach'}
                           </button>
-                          <span className="adv-foot-note">
+                          <span className="ways-foot-note">
                             {isApplied
                               ? 'This is the approach in the plan.'
                               : 'Nothing changes until you press this.'}
@@ -457,17 +457,17 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
               ) : null}
 
               {change ? (
-                <div className="adv-change" role="status" data-tour="advisor-change">
-                  <div className="adv-change-top">
+                <div className="ways-change" role="status" data-tour="advisor-change">
+                  <div className="ways-change-top">
                     <span className="s-sec-label">What changed</span>
-                    <span className="adv-badge">{change.action === 'undone' ? 'Undone' : 'Applied'}</span>
+                    <span className="ways-badge">{change.action === 'undone' ? 'Undone' : 'Applied'}</span>
                   </div>
-                  <ul className="adv-change-lines">
+                  <ul className="ways-change-lines">
                     {change.lines.map((line) => (
                       <li key={line}>{line}</li>
                     ))}
                   </ul>
-                  <div className="adv-change-deps">
+                  <div className="ways-change-deps">
                     {change.dependencies.added.length || change.dependencies.removed.length
                       ? [
                           ...change.dependencies.added.map((edge) => `+ ${edge.from} now depends on ${edge.to}`),
@@ -476,7 +476,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                       : 'No link changed.'}
                   </div>
                   {change.action === 'applied' || history.length ? (
-                    <button type="button" className="s-btn s-btn-ghost s-btn-sm adv-undo" onClick={undo} disabled={undoing}>
+                    <button type="button" className="s-btn s-btn-ghost s-btn-sm ways-undo" onClick={undo} disabled={undoing}>
                       {undoing ? 'Putting it back…' : 'Undo this change'}
                     </button>
                   ) : null}
@@ -512,42 +512,42 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
 
       {open && facts.data ? (
         <>
-          <div className="adv-block">
+          <div className="ways-block">
             <div className="s-sec-label">Is it needed?</div>
-            <div className="adv-level" style={{ color: LEVEL_COLOR[facts.data.necessity.level] }}>
+            <div className="ways-level" style={{ color: LEVEL_COLOR[facts.data.necessity.level] }}>
               {facts.data.necessity.level}
-              <span className="adv-level-copy">{LEVEL_COPY[facts.data.necessity.level]}</span>
+              <span className="ways-level-copy">{LEVEL_COPY[facts.data.necessity.level]}</span>
             </div>
-            <ul className="adv-reasons">
+            <ul className="ways-reasons">
               {facts.data.necessity.reasons.map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}
             </ul>
           </div>
 
-          <div className="adv-block">
+          <div className="ways-block">
             <div className="s-sec-label">How critical</div>
             <Axis name="Business" axis={facts.data.criticality.business} />
             <Axis name="Technical" axis={facts.data.criticality.technical} />
           </div>
 
-          <div className="adv-block">
+          <div className="ways-block">
             <div className="s-sec-label">If you remove it</div>
-            <div className="adv-remove">
-              <span className="adv-remove-hours">
+            <div className="ways-remove">
+              <span className="ways-remove-hours">
                 saves {facts.data.consequences.remove.effort_saved.low}–{facts.data.consequences.remove.effort_saved.high} h
               </span>
-              <span className="adv-remove-meta">{facts.data.consequences.remove.links_lost} links lost</span>
+              <span className="ways-remove-meta">{facts.data.consequences.remove.links_lost} links lost</span>
             </div>
             {facts.data.consequences.remove.breaks.length ? (
-              <div className="adv-breaks">
+              <div className="ways-breaks">
                 Breaks {facts.data.consequences.remove.breaks.map((item) => item.title).join(', ')}.
               </div>
             ) : (
-              <div className="adv-breaks">Nothing else in the plan breaks.</div>
+              <div className="ways-breaks">Nothing else in the plan breaks.</div>
             )}
             {facts.data.consequences.remove.risks_introduced.length ? (
-              <ul className="adv-reasons">
+              <ul className="ways-reasons">
                 {facts.data.consequences.remove.risks_introduced.map((risk) => (
                   <li key={risk.title}>
                     {risk.title}: {risk.reason}
@@ -555,7 +555,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                 ))}
               </ul>
             ) : null}
-            <div className="adv-note">{facts.data.consequences.modify.note}</div>
+            <div className="ways-note">{facts.data.consequences.modify.note}</div>
           </div>
         </>
       ) : null}

@@ -4309,15 +4309,18 @@ textarea:focus {
   }
 
   .s-tryone-pop {
-    /* The examples must open inside the screen: centred on the button, never
-       wider than the viewport, and scrolling inside itself when the list is long. */
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(320px, calc(100vw - 24px));
+    /* The examples open inside the screen, above the composer: pinned to the
+       viewport rather than to the button, so a button near the edge cannot push
+       the list off it. The list scrolls inside itself when it is long. */
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(var(--composer-h, 110px) + 10px);
     max-height: min(52vh, 320px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    transform: none;
   }
 
   /* inspector: a bottom sheet that keeps the app behind it usable */

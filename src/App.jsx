@@ -232,6 +232,10 @@ export default function App() {
         'Understanding the brief',
       ]
 
+      // With nothing read in the fast pass there is less to wait for: one try
+      // at the model, then the plain answer, instead of three long retries.
+      const maxAttempt = fastCount === 0 ? 1 : 2
+
       const ask = async (attempt) => {
         if (!alive()) return
         const asking = Date.now()
@@ -254,16 +258,22 @@ export default function App() {
         if (!alive()) return
 
         if (!ai || !ai.engine || !ai.engine.ai) {
-          if (attempt < 2) {
+          if (attempt < maxAttempt) {
             setStage({ key: 'retry', label: 'Asking the model', detail: 'one more try', startedAt: Date.now() })
             setTimeout(() => ask(attempt + 1), 4000)
             return
           }
           runningRef.current = false
           setAnalysing(false)
+          // Nothing came back at all: show the plain empty read rather than a
+          // blank screen with a finished status over it.
+          if (fastCount === 0 && rules) setAnalysis(rules)
           setStage({
             key: 'done',
-            label: 'Analysis ready from the rules pass. The model was not available.',
+            label:
+              fastCount === 0
+                ? 'Read. Nothing in the text could be read as a requirement.'
+                : 'Analysis ready from the rules pass. The model was not available.',
             startedAt,
             endedAt: Date.now(),
             done: true,

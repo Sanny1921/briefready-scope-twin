@@ -23,19 +23,21 @@ await p.mouse.move(analyse.x, analyse.y); await wait(60); await p.mouse.down(); 
 
 let sawCanvas = false, sawEmpty = false, sawStage2 = false, sawQuote = false, readingShot = false
 const samples = []
-for (let i = 0; i < 70; i++) {
+for (let i = 0; i < 120; i++) {
   const snap = await p.evaluate(() => ({
     canvas: Boolean(document.querySelector('.s-canvas')),
     empty: document.body.innerText.includes('No dependency links found'),
     states: [...document.querySelectorAll('.s-step')].map((li) => li.dataset.state),
     done: Boolean(document.querySelector('[data-tour="empty-read"]')),
+    failed: Boolean(document.querySelector('.failure, [data-tour="failure"]')),
+    status: (document.querySelector('.pipeline-label') || {}).innerText || '',
   }))
   if (snap.canvas) sawCanvas = true
   if (snap.empty) sawEmpty = true
   if (snap.states[1] === 'done') sawStage2 = true
   if (i % 4 === 0) samples.push(snap.states.join(','))
   if (!readingShot && i === 3) { await p.screenshot({ path: `/tmp/reading-${W}.png` }); readingShot = true }
-  if (snap.done) break
+  if (snap.done || snap.failed) { console.log('stopped at sample', i, JSON.stringify(snap)); break }
   await wait(400)
 }
 const panel = await p.evaluate(() => {
@@ -56,7 +58,12 @@ const back = await p.evaluate(() => { const el = [...document.querySelectorAll('
 if (back) { await p.mouse.move(back.x, back.y); await wait(60); await p.mouse.down(); await wait(50); await p.mouse.up() }
 await wait(900)
 const box2 = await p.$('#brief-input')
-if (box2) { await box2.click(); await p.type('#brief-input', 'hello world', { delay: 2 }) }
+if (box2) {
+  await box2.click()
+  await p.keyboard.down('Control'); await p.keyboard.press('KeyA'); await p.keyboard.up('Control')
+  await p.keyboard.press('Backspace')
+  await p.type('#brief-input', 'hello world', { delay: 2 })
+}
 await wait(500)
 const short = await p.evaluate(() => {
   const btn = document.querySelector('[data-tour="analyse"]')

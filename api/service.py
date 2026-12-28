@@ -137,6 +137,29 @@ def _quote_is_in_brief(evidence: str, brief_norm: str) -> bool:
     return len(quote) >= 8 and quote in brief_norm
 
 
+# Words a project brief uses when it asks for something. A text with none of
+# them is not a brief: it is filler, a greeting or a fragment, and a model that
+# "finds" requirements in it is inventing them.
+_BRIEF_WORDS = re.compile(
+    r"\b(need|needs|needed|must|should|shall|want|wants|require|requires|required|"
+    r"allow|allows|let|lets|add|adds|include|includes|support|supports|build|builds|"
+    r"create|creates|make|makes|design|develop|provide|provides|offer|offers|enable|"
+    r"page|pages|site|website|app|application|platform|portal|dashboard|form|forms|"
+    r"login|signup|sign|register|account|accounts|payment|payments|pay|checkout|cart|"
+    r"order|orders|booking|bookings|menu|search|filter|upload|download|notification|"
+    r"notifications|email|emails|sms|integration|api|mobile|responsive|blog|gallery|"
+    r"catalog|catalogue|inventory|report|reports|admin|user|users|customer|customers|"
+    r"client|clients|feature|features|functionality|flow|screen|screens|section|"
+    r"sections|content|seo|analytics|chat|review|reviews|profile|subscription)\b",
+    re.IGNORECASE,
+)
+
+
+def reads_as_brief(brief: str) -> bool:
+    """Does this text ask for anything at all?"""
+    return bool(_BRIEF_WORDS.search(str(brief or "")))
+
+
 def _ground(requirements: List[Dict[str, Any]], brief: str):
     """Never show a sentence as the client's words unless it is in the brief.
 
@@ -146,6 +169,9 @@ def _ground(requirements: List[Dict[str, Any]], brief: str):
     as proposals, and the result says so in one plain sentence.
     """
     brief_norm = _norm(brief)
+    # A text that never asks for anything cannot confirm anything, whatever a
+    # model returns for it: every line it produced is a proposal.
+    asks = reads_as_brief(brief)
     grounded: List[Dict[str, Any]] = []
     readable = 0
     for req in requirements:
@@ -155,19 +181,24 @@ def _ground(requirements: List[Dict[str, Any]], brief: str):
             item["evidence"] = ""
             if str(item.get("status", "")).lower() in ("confirmed", "unclear"):
                 item["status"] = "missing"
-        if str(item.get("status", "")).lower() in ("confirmed", "unclear"):
+        if asks and str(item.get("status", "")).lower() in ("confirmed", "unclear"):
             readable += 1
+        elif not asks and str(item.get("status", "")).lower() in ("confirmed", "unclear"):
+            item["status"] = "missing"
+            item["proposal"] = True
         grounded.append(item)
     if readable == 0:
         for item in grounded:
             item["proposal"] = True
-    return grounded, readable
+    return grounded, readable, asks
 
 
-def _read_flags(result: Dict[str, Any], readable: int) -> Dict[str, Any]:
+def _read_flags(result: Dict[str, Any], readable: int, asks: bool = True) -> Dict[str, Any]:
     result["readable_count"] = readable
-    result["no_readable_requirements"] = readable == 0
-    if readable == 0:
+    # The plain empty read is for a text that asks for nothing at all, not for
+    # a short brief whose scope came out as gaps: that one still has a scope.
+    result["no_readable_requirements"] = not asks
+    if not asks:
         result["read_note"] = (
             "Nothing in this text can be read as a requirement. The items below are proposals "
             "for a project of this kind: none of them is quoted from the brief, and the brief "
@@ -194,14 +225,15 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
     brief = _clean_brief(brief)
     if mode == "rules":
         requirements, info = _extract(brief, allow_llm=False)
-        requirements, readable = _ground(_with_gaps(requirements, brief), brief)
+        requirements, readable, asks = _ground(_with_gaps(requirements, brief), brief)
         result = engine.analyse(brief, requirements, info["name"])
         result["engine"] = info
-        return _read_flags(result, readable)
+        return _read_flags(result, readable, asks)
     if mode == "ai":
         requirements, info = _extract(brief, allow_llm=True)
-        requirements, readable = _ground(requirements, brief)
-        return {"requirements": requirements, "engine": info, "readable_count": readable}
+        requirements, readable, asks = _ground(requirements, brief)
+        return {"requirements": requirements, "engine": info, "readable_count": readable,
+                "no_readable_requirements": not asks}
     if mode == "engine":
         if not isinstance(requirements, list):
             raise ValueError("No requirements were supplied for the engine step.")
@@ -217,10 +249,10 @@ def analyse_stage(brief: str, mode: str, requirements: Optional[List[Dict[str, A
         info.setdefault("detail", "Dependencies, effort and risk were computed by the Python engine.")
         # Deterministic safety net: essentials the brief never names are still gaps,
         # whichever extractor produced the list.
-        requirements, readable = _ground(_with_gaps(requirements, brief), brief)
+        requirements, readable, asks = _ground(_with_gaps(requirements, brief), brief)
         result = engine.analyse(brief, requirements, name)
         result["engine"] = info
-        return _read_flags(result, readable)
+        return _read_flags(result, readable, asks)
     return analyse_brief(brief)
 
 
@@ -232,10 +264,10 @@ def analyse_brief(brief: str, allow_llm: bool = True) -> Dict[str, Any]:
         brief = brief[:MAX_BRIEF_CHARS]
 
     requirements, info = _extract(brief, allow_llm=allow_llm)
-    requirements, readable = _ground(_with_gaps(requirements, brief), brief)
+    requirements, readable, asks = _ground(_with_gaps(requirements, brief), brief)
     result = engine.analyse(brief, requirements, info["name"])
     result["engine"] = info
-    return _read_flags(result, readable)
+    return _read_flags(result, readable, asks)
 
 
 def simulate_change(project: Dict[str, Any], change_text: str) -> Dict[str, Any]:

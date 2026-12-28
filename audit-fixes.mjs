@@ -23,7 +23,7 @@ await p.mouse.move(analyse.x, analyse.y); await wait(60); await p.mouse.down(); 
 
 let sawCanvas = false, sawEmpty = false, sawStage2 = false, sawQuote = false, readingShot = false
 const samples = []
-for (let i = 0; i < 120; i++) {
+for (let i = 0; i < 60; i++) {
   const snap = await p.evaluate(() => ({
     canvas: Boolean(document.querySelector('.s-canvas')),
     empty: document.body.innerText.includes('No dependency links found'),

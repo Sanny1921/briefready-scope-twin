@@ -8,6 +8,18 @@ function measureCard(node) {
   return { width: node.offsetWidth, height: node.offsetHeight }
 }
 
+// A card that sits on the thing it points at is worse than no card: the person
+// cannot see what they are being asked to press. Every candidate position is
+// checked against the target before it is accepted.
+function intersects(pos, size, rect, pad = 10) {
+  return !(
+    pos.top + size.height <= rect.top - pad ||
+    pos.top >= rect.bottom + pad ||
+    pos.left + size.width <= rect.left - pad ||
+    pos.left >= rect.right + pad
+  )
+}
+
 function place(rect, size, viewport, preferred) {
   const vw = viewport.width
   const vh = viewport.height
@@ -24,7 +36,8 @@ function place(rect, size, viewport, preferred) {
     top: space.top >= size.height,
   }
   const order = [preferred, 'right', 'left', 'bottom', 'top'].filter((side) => side && side !== 'center')
-  let side = order.find((candidate) => fits[candidate]) || null
+  const fitting = order.filter((candidate) => fits[candidate])
+  let side = fitting[0] || null
 
   // A target that fills the screen has no honest side to sit on: the card goes
   // to the bottom edge, where it covers the least of what it is describing.
@@ -52,11 +65,27 @@ function place(rect, size, viewport, preferred) {
     left = rect.left + rect.width / 2 - size.width / 2
   }
 
-  return {
+  const clamp = (candidate) => ({
     side,
-    top: Math.max(EDGE, Math.min(vh - size.height - EDGE, top)),
-    left: Math.max(EDGE, Math.min(vw - size.width - EDGE, left)),
-  }
+    top: Math.max(EDGE, Math.min(vh - size.height - EDGE, candidate.top)),
+    left: Math.max(EDGE, Math.min(vw - size.width - EDGE, candidate.left)),
+  })
+
+  // Walk the sides that fit, then the rest: the first one that does not sit on
+  // the target wins. The last resort keeps the old behaviour.
+  const positions = (fitting.length ? fitting : order).map((candidate) => {
+    let t = 0
+    let l = 0
+    if (candidate === 'right') { l = rect.right + GAP; t = rect.top + rect.height / 2 - size.height / 2 }
+    else if (candidate === 'left') { l = rect.left - GAP - size.width; t = rect.top + rect.height / 2 - size.height / 2 }
+    else if (candidate === 'bottom') { t = rect.bottom + GAP; l = rect.left + rect.width / 2 - size.width / 2 }
+    else { t = rect.top - GAP - size.height; l = rect.left + rect.width / 2 - size.width / 2 }
+    side = candidate
+    return clamp({ top: t, left: l })
+  })
+  const clear = positions.find((candidate) => !intersects(candidate, size, rect))
+  if (clear) return clear
+  return positions[0] || clamp({ top, left })
 }
 
 export default function Tooltip({
@@ -95,7 +124,13 @@ export default function Tooltip({
         top: Math.min(...rects.map((rect) => rect.top)),
         bottom: Math.max(...rects.map((rect) => rect.bottom)),
       }
-      const fitsTop = union.bottom - union.top + size.height + 56 <= viewport.height
+      const dockTop = { side: 'center', top: 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
+      const dockBottom = { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
+      const topFree = !rects.some((rect) => intersects(dockTop, size, rect))
+      const bottomFree = !rects.some((rect) => intersects(dockBottom, size, rect))
+      // A target pinned to the bottom of the screen cannot be scrolled clear, so
+      // the card goes to the top instead of sitting on it.
+      const fitsTop = topFree || (!bottomFree && union.bottom - union.top + size.height + 56 <= viewport.height)
       // Converge instead of guessing once: the page is measured every frame,
       // so a correction is applied whenever the target is still out of place,
       // at most three times a second.
@@ -108,11 +143,7 @@ export default function Tooltip({
         // asking: the dim still shows the part that fits.
         if (Math.abs(window.scrollY - before) < 2) lastScroll.current = Number.MAX_SAFE_INTEGER
       }
-      setPos(
-        fitsTop
-          ? { side: 'center', top: 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
-          : { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) },
-      )
+      setPos(fitsTop ? dockTop : dockBottom)
       setReady(true)
       return
     }

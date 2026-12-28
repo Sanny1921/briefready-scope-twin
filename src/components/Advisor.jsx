@@ -120,6 +120,12 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       </button>
 
       {open && loading ? <div className="s-empty" style={{ marginTop: 8 }}>Working through the options…</div> : null}
+      {open && !loading && !error && !data ? (
+        <div className="s-empty" style={{ marginTop: 8 }}>
+          The advisor has not answered for {requirement.title} yet. Press again; if it stays quiet, the advice service is
+          not responding for this requirement.
+        </div>
+      ) : null}
       {open && error ? (
         <div style={{ marginTop: 8 }}>
           <Failure compact title="That did not work" sentence={error} onRetry={load} />

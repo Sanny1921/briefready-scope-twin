@@ -18,7 +18,9 @@ export default function Pointer({ rect, label = 'Click here', tone = 'go' }) {
       setPosition(null)
       return
     }
-    const next = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    // Beside the control, not on top of it: a dot centred on a button hides the
+    // very word it is asking the person to read.
+    const next = { x: Math.max(16, rect.left - 12), y: rect.top + rect.height / 2 }
     const from = previous.current || { x: next.x, y: next.y - 26 }
     previous.current = next
     // Two frames: the first paints it where it was, the second lets the CSS

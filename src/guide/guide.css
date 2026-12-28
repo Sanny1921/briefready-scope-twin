@@ -869,8 +869,8 @@
 
 .guide-pointer-label {
   position: absolute;
-  left: 30px;
-  top: 16px;
+  left: -6px;
+  top: -36px;
   white-space: nowrap;
   background: #192b45;
   color: #fff;

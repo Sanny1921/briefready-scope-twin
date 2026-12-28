@@ -86,8 +86,9 @@
 .guide-spot-ring {
   position: fixed;
   pointer-events: none;
-  border: 1.5px solid rgba(244, 119, 22, 0.9);
-  box-shadow: 0 0 0 4px rgba(244, 119, 22, 0.14), 0 10px 30px -12px rgba(25, 46, 80, 0.5);
+  border: 2px solid #f47716;
+  box-shadow: 0 0 0 6px rgba(244, 119, 22, 0.18), 0 0 24px 2px rgba(244, 119, 22, 0.28),
+    0 10px 30px -12px rgba(25, 46, 80, 0.5);
   transition: top 0.28s cubic-bezier(0.22, 0.61, 0.36, 1), left 0.28s cubic-bezier(0.22, 0.61, 0.36, 1),
     width 0.28s cubic-bezier(0.22, 0.61, 0.36, 1), height 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
   animation: guide-ring-in 0.32s ease both;

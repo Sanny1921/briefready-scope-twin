@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-const GAP = 16
+const GAP = 12
 const EDGE = 12
 
 function measureCard(node) {
@@ -35,7 +35,9 @@ function place(rect, size, viewport, preferred) {
     bottom: space.bottom >= size.height,
     top: space.top >= size.height,
   }
-  const order = [preferred, 'right', 'left', 'bottom', 'top'].filter((side) => side && side !== 'center')
+  // On a phone there is no room beside anything, so above and below come first.
+  const order = (vw <= 820 ? ['top', 'bottom', preferred, 'right', 'left'] : [preferred, 'right', 'left', 'bottom', 'top'])
+    .filter((side) => side && side !== 'center')
   const fitting = order.filter((candidate) => fits[candidate])
   let side = fitting[0] || null
 
@@ -116,34 +118,21 @@ export default function Tooltip({
     const size = measureCard(card)
     const viewport = { width: window.innerWidth, height: window.innerHeight }
 
-    // On a phone the card takes the full width, so it sits at the top or the
-    // bottom edge and the page scrolls the target into the space that is left.
-    // Nothing is ever pointed at from on top of itself.
-    if (viewport.width <= 820 && rects.length) {
-      const union = {
-        top: Math.min(...rects.map((rect) => rect.top)),
-        bottom: Math.max(...rects.map((rect) => rect.bottom)),
-      }
-      const dockTop = { side: 'center', top: 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
-      const dockBottom = { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) }
-      const topFree = !rects.some((rect) => intersects(dockTop, size, rect))
-      const bottomFree = !rects.some((rect) => intersects(dockBottom, size, rect))
-      // A target pinned to the bottom of the screen cannot be scrolled clear, so
-      // the card goes to the top instead of sitting on it.
-      const fitsTop = topFree || (!bottomFree && union.bottom - union.top + size.height + 56 <= viewport.height)
-      // Converge instead of guessing once: the page is measured every frame,
-      // so a correction is applied whenever the target is still out of place,
-      // at most three times a second.
-      const target = fitsTop ? union.bottom - (viewport.height - 16) : union.top - 72
-      if (Math.abs(target) > 12 && Date.now() - lastScroll.current > 340) {
+    // On a phone the card is placed against the target like anywhere else: the
+    // page is nudged first so the target is on screen, then the card sits in the
+    // nearest space beside it. It is never parked at an edge away from what it
+    // is describing, and never on top of it.
+    if (viewport.width <= 820 && anchor) {
+      const band = { top: 64, bottom: viewport.height - 16 }
+      const outOfView = anchor.top < band.top || anchor.bottom > band.bottom
+      if (outOfView && Date.now() - lastScroll.current > 340) {
         lastScroll.current = Date.now()
         const before = window.scrollY
-        window.scrollBy({ top: target, behavior: 'auto' })
-        // At the end of the page there is nothing left to scroll, so stop
-        // asking: the dim still shows the part that fits.
+        window.scrollBy({ top: anchor.top - band.top - 12, behavior: 'auto' })
+        // At the end of the page there is nothing left to scroll, so stop asking.
         if (Math.abs(window.scrollY - before) < 2) lastScroll.current = Number.MAX_SAFE_INTEGER
       }
-      setPos(fitsTop ? dockTop : dockBottom)
+      setPos(place(anchor, size, viewport, placement))
       setReady(true)
       return
     }

@@ -31,6 +31,7 @@ export default function BriefCard({ brief, onChange, onAnalyse, onExample, loadi
         <textarea
           id="brief-input"
           data-tour="brief-input"
+          data-has-text={brief.trim() ? 'true' : 'false'}
           rows={6}
           value={brief}
           onChange={(event) => onChange(event.target.value)}

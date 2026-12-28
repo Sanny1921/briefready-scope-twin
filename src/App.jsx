@@ -530,16 +530,6 @@ export default function App() {
         }
         setChange((current) => (current.trim() ? current : TOUR_EXAMPLE))
       },
-      // The tour may fill the example brief, because that is typing on the
-      // person's behalf, not doing the work: the analysis still waits for their
-      // press on Analyse brief.
-      fillExample: () => {
-        // Press the real button rather than writing the state behind it: the
-        // person sees the example land in the box, exactly as if they pressed it.
-        const button = document.querySelector('[data-tour="example-brief"]')
-        const input = document.querySelector('[data-tour="brief-input"]')
-        if (button && input && !input.value.trim()) button.click()
-      },
       openScenarios: () => setScenariosOpen(true),
       openExport: () => setExportOpen(true),
       closeSheets: () => {

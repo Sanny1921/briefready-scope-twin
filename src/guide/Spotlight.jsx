@@ -26,7 +26,7 @@ function useViewport() {
   that the control under it still works, and the steps that wait for the user
   to type or press something depend on exactly that.
 */
-export default function Spotlight({ rects = [], padding = 8, radius = 12 }) {
+export default function Spotlight({ rects = [], padding = 11, radius = 12 }) {
   const viewport = useViewport()
   const holes = rects
     .map((rect) => {

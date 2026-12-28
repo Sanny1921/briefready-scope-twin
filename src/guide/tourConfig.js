@@ -20,26 +20,42 @@
 
 export const TOUR_STEPS = [
   {
-    id: 'brief',
+    id: 'paste',
     eyebrow: 'Step 1 · The brief',
-    title: 'Start with the example brief',
+    title: 'Put the brief in the box',
     points: [
-      'The tour put the example brief in the box for you. It is a real client brief, not a demo script.',
-      'Press Analyse brief when you are ready. Reading usually takes five to ten seconds.',
-      'With your own brief, paste it here instead. A rough paragraph is enough to begin.',
+      'Paste your client brief here, or press Use example brief to start from a real one.',
+      'A rough paragraph is enough to begin. Nothing is judged on polish.',
+      'The tour moves on by itself as soon as there is text in the box, whichever way you put it there.',
     ],
-    targets: ['[data-tour="example-brief"]', '[data-tour="analyse"]'],
+    targets: ['[data-tour="brief-input"]', '[data-tour="example-brief"]'],
+    pointer: '[data-tour="example-brief"]',
+    pointerLabel: 'Use the example, or paste your own',
+    placement: 'bottom',
+    waitFor: '[data-tour="brief-input"][data-has-text="true"]',
+    waitTitle: 'Put a brief in the box to carry on',
+    waitBody: 'Paste your own, or press Use example brief. The tour continues as soon as there is text.',
+  },
+  {
+    id: 'brief',
+    eyebrow: 'Step 2 · Analyse it',
+    title: 'Now press Analyse brief',
+    points: [
+      'Reading usually takes five to ten seconds, and the screen says what it is doing while it works.',
+      'The brief is read in two passes: a rules pass that always runs, then a model pass when one is available.',
+      'If the model is not available the rules pass still returns a scope, and the screen says so.',
+    ],
+    targets: ['[data-tour="analyse"]'],
     pointer: '[data-tour="analyse"]',
     pointerLabel: 'Press Analyse brief',
-    placement: 'right',
-    enter: 'fillExample',
+    placement: 'top',
     waitOn: 'analysis',
     waitTitle: 'Press Analyse brief to carry on',
     waitBody: 'The tour waits for the real press, then moves on with you.',
   },
   {
     id: 'analysis',
-    eyebrow: 'Step 2 · What came back',
+    eyebrow: 'Step 3 · What came back',
     title: 'Confirmed, unclear and missing',
     points: [
       'Every requirement read from the brief is marked confirmed when the words are there, unclear when they are vague, missing when the brief never mentions work the project implies.',
@@ -55,7 +71,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'evidence',
-    eyebrow: 'Step 3 · The evidence',
+    eyebrow: 'Step 4 · The evidence',
     title: 'Every requirement keeps its sentence',
     points: [
       'Select a requirement in the graph or the list. The panel opens with the exact words it came from.',
@@ -73,7 +89,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'graph',
-    eyebrow: 'Step 4 · The graph',
+    eyebrow: 'Step 5 · The graph',
     title: 'See what needs what',
     points: [
       'Each card is one requirement. The lines between them are the dependencies read from the brief.',
@@ -88,7 +104,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'alternatives',
-    eyebrow: 'Step 5 · Alternatives',
+    eyebrow: 'Step 6 · Alternatives',
     title: 'Ask what else would do the job',
     points: [
       'Inside a requirement, this button answers three questions: is it needed, how critical is it, and what else gets you the same outcome.',
@@ -105,7 +121,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'simulate',
-    eyebrow: 'Step 6 · Simulate a change',
+    eyebrow: 'Step 7 · Simulate a change',
     title: 'Try the change before you commit to it',
     points: [
       'Type one new requirement here, or press Try one for an example.',
@@ -123,7 +139,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'impact',
-    eyebrow: 'Step 7 · The impact',
+    eyebrow: 'Step 8 · The impact',
     title: 'What the change would do',
     points: [
       'Requirements, dependency links and the effort range, before and after, with the change called out on its own line.',
@@ -139,7 +155,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'save-scenario',
-    eyebrow: 'Step 8 · Keep the change',
+    eyebrow: 'Step 9 · Keep the change',
     title: 'Save it without applying it',
     points: [
       'A scenario is a simulation you kept. Saving it does not change the project.',
@@ -157,7 +173,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'scenarios',
-    eyebrow: 'Step 9 · Compare and promote',
+    eyebrow: 'Step 10 · Compare and promote',
     title: 'Compare the versions, promote one',
     points: [
       'Every saved scenario is here with its requirement count, its links, its effort change and its risks.',
@@ -172,7 +188,7 @@ export const TOUR_STEPS = [
   },
   {
     id: 'share',
-    eyebrow: 'Step 10 · Share it',
+    eyebrow: 'Step 11 · Share it',
     title: 'Send the client something they can read',
     points: [
       'Client brief is one page: what we understood, what we still need, the time and the money, and what changed.',

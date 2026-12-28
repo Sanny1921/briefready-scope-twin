@@ -111,6 +111,17 @@ export default function Tooltip({
   const placement = step.placement || 'right'
 
   const lastScroll = useRef(0)
+  // The card's height changes after the first paint (a longer sentence wraps, a
+  // font arrives), and a placement measured before that can end up on top of the
+  // target. Every size change re-places it.
+  const [sizeTick, setSizeTick] = useState(0)
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => setSizeTick((value) => value + 1))
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [])
 
   useLayoutEffect(() => {
     const card = cardRef.current
@@ -148,7 +159,7 @@ export default function Tooltip({
     }
     setPos(place(anchor, size, viewport, placement))
     setReady(true)
-  }, [anchor, placement, waiting, index, rects])
+  }, [anchor, placement, waiting, index, rects, sizeTick])
 
   // A new step is a new subject: focus moves to the card so the arrow keys and
   // Enter work, unless the user is being asked to type into the app itself.

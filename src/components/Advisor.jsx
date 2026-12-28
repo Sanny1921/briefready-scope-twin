@@ -94,6 +94,15 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
       return
     }
+    // If the button that opened this panel is already on screen, leave the rail
+    // where it is: the requirement, its confidence line and the panel then read in
+    // order, and nothing arrives as a bare rule with its label scrolled away.
+    const toggle = node.querySelector('.adv-toggle')
+    if (toggle) {
+      const sr = scroller.getBoundingClientRect()
+      const tr = toggle.getBoundingClientRect()
+      if (tr.top >= sr.top && tr.bottom <= sr.bottom) return
+    }
     // Three pixels past the panel's own top edge, so its hairline border does not
     // arrive as a bare rule with nothing above it.
     const delta =

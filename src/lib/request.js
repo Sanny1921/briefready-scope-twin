@@ -53,7 +53,9 @@ export async function requestJson(path, { method = 'POST', body, deadlineMs = 12
     response = await fetch(path, {
       method,
       headers: { 'Content-Type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // A body that is already a string (api.js serialises its own) goes as it is;
+      // serialising it twice sent the server a JSON string instead of an object.
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       signal: control ? control.signal : signal,
     })
   } catch (error) {

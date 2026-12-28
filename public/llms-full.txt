@@ -12,6 +12,7 @@ Short version for a small context: `/llms.txt`. Operating steps for an agent: `/
 - [POST /api/analyze](#post-apianalyze)
 - [POST /api/simulate](#post-apisimulate)
 - [POST /api/apply](#post-apiapply)
+- [POST /api/alternatives](#post-apialternatives)
 - [GET /api/health](#get-apihealth)
 - [GET /api/models](#get-apimodels)
 - [Vocabulary](#vocabulary)
@@ -626,6 +627,90 @@ Returns `project` (`title`, `brief`, `requirements[]`, `engine`), `fingerprint` 
 }
 ```
 
+## POST /api/alternatives
+
+What else would deliver one requirement's outcome, and what happens when one of those approaches is applied. Three actions on one route, chosen by `action`.
+
+```
+POST /api/alternatives   Content-Type: application/json
+
+{"analysis": <an analysis from /api/analyze>, "requirement_id": "R4"}                 # propose (reads only)
+{"analysis": <...>, "requirement_id": "R4", "action": "apply", "alternative": <one from the proposal>}
+{"analysis": <...>, "requirement_id": "R4", "action": "undo"}
+```
+
+Only `analysis.project`, `analysis.effort`, `analysis.metrics`, `analysis.fingerprint` and `analysis.engine` are read, so a caller can send those five keys instead of the whole analysis. A `project` key in the body replaces `analysis.project` when both are present.
+
+Proposing is the only call that reaches a model. It sends the brief, the requirement's title, category, status, evidence and assumptions, the work items the plan already gives it, what it depends on, what depends on it, the other requirements in its category, the requirements sharing its work, the status mix of the whole plan and its effort range. The answer is held to a contract: 2 or 3 alternatives, each with a name, an implementation, at least 2 advantages, at least 2 trade-offs, a positive whole-hour `effort` range and four `impact` sentences. A response that breaks it is sent back once with the problems listed; a second failure is a 400, never a canned list.
+
+```json
+{
+ "requirement": {"id": "R4", "title": "Search", "category": "Search", "status": "unclear",
+                 "effort": {"low": 10, "high": 14, "hours": 12}},
+ "current": {
+  "name": "Build it as planned: Search indexing and query",
+  "implementation": "The plan's own work items: Search indexing and query (12 h)",
+  "work_items": [{"label": "Search indexing and query", "hours": 12}],
+  "effort": {"low": 10, "high": 14, "hours": 12},
+  "applied": false
+ },
+ "alternatives": [
+  {
+   "id": "A1",
+   "name": "Live database filtering on product names",
+   "implementation": "The team writes a direct SQL query that filters the cakes and pastries table as the customer types in the search box. It runs on the same database server hosting the bakery site. The customer sees matching items update instantly on the page without a full page reload.",
+   "advantages": ["Keeps the technical stack simple with zero extra search infrastructure to manage.",
+                  "Delivers accurate results straight from the main product database.",
+                  "Fits comfortably within the tight timeline for a small bakery site."],
+   "tradeoffs": ["Offers basic matching that only checks product names rather than ingredients or descriptions.",
+                 "May slow down if the bakery catalog grows to thousands of items.",
+                 "Lacks typo tolerance or advanced ranking features often expected in modern search."],
+   "effort": {"low": 6, "high": 10, "hours": 8},
+   "impact": {"dependencies": "Needs the product table and catalog setup to be complete.",
+              "scope": "Resolves the unclear search requirement without adding new third party tools.",
+              "cost": "Takes fewer hours than indexed search, leaving more room for other tasks.",
+              "timeline": "Can ship immediately alongside the core product catalogue."},
+   "delta": {"low": -4, "high": -4},
+   "applied": false
+  }
+ ],
+ "project": {"requirements": 10, "effort": {"low": 109, "high": 147},
+             "statuses": {"confirmed": 3, "unclear": 1, "missing": 6, "proposed": 0},
+             "dependencies": 5, "fingerprint": "4ac3a38db8f2"},
+ "history": [],
+ "context_used": {"brief": true, "dependencies": 0, "related": 0}
+}
+```
+
+`delta` is the alternative's effort minus the current line's, field by field. Proposing changes nothing.
+
+`action: "apply"` writes the chosen approach into the project and returns the same envelope `/api/analyze` returns (`project`, `fingerprint`, `graph`, `effort`, `metrics`, `risks`, `decisions`, `questions`, `suggestions`, `engine`) plus `change` and `requirement_id`. On the requirement it sets `approach` (`name`, `implementation`, `advantages`, `tradeoffs`, `impact`, `effort`, `applied_at`) and replaces the line's `work_items` with one item named after the approach, its `hours` being the middle of the approach's range. Effort for that line and for the whole project is recomputed from the work items by the same estimator the plan uses, the dependency links are recomputed from the category rules, and the fingerprint moves with the approach.
+
+```json
+{
+ "change": {
+  "action": "applied",
+  "requirement_id": "R4",
+  "from": "Build it as planned: Search indexing and query",
+  "to": "Live database filtering on product names",
+  "effort": {"before": {"low": 10, "high": 14}, "after": {"low": 7, "high": 9},
+             "delta": {"low": -3, "high": -5}},
+  "project_effort": {"before": {"low": 109, "high": 147}, "after": {"low": 106, "high": 142},
+                     "delta": {"low": -3, "high": -5}},
+  "dependencies": {"added": [], "removed": []},
+  "at": "2026-12-28T05:41:02Z",
+  "original_kept": true,
+  "lines": ["Approach changed from ...", "This requirement moves from 10-14 h to 7-9 h (-3 h).",
+            "The project moves from 109-147 h to 106-142 h (-3 h).",
+            "No dependency changed: the approach stays inside the same category rules."]
+ }
+}
+```
+
+The approach that was there before is kept on the requirement under `approach_history`, newest last, so the original is never lost and a second apply keeps both steps. `action: "undo"` pops one step, restores that work items list, effort and approach exactly, and returns the same envelope with `"action": "undone"`.
+
+Errors: `400 Analyse a brief before asking about a requirement.` (no `analysis.project`), `400 A requirement id is required.`, `400 No requirement with that id.`, `400 No approach was sent to apply.`, `400 There is no earlier approach on this requirement to go back to.`, `400 That approach has no usable effort estimate.`, `400 Unknown action for alternative approaches.`, and one sentence when no model could answer or the answer did not hold up. A failed proposal never returns alternatives.
+
 ## GET /api/health
 
 Service status, the extraction chain, and a worked example you can copy.
@@ -683,6 +768,9 @@ Every error is JSON: `{"error": "<message>"}`.
 | 400 | Describe the requirement you want to add. | Change under 4 characters, or unreadable by the classifier |
 | 400 | Analyse a brief before simulating a change. | `project.requirements` missing or empty |
 | 400 | Nothing to apply. | `twin.requirements` missing or empty |
+| 400 | No requirement with that id. | `/api/alternatives` with a `requirement_id` the project does not hold |
+| 400 | The alternative analysis could not run for this requirement just now. Try again in a moment. | Every model in the chain failed for `/api/alternatives` |
+| 400 | The model answered, but the alternatives did not hold up: ... Try again. | The answer broke the contract twice |
 | 400 | Request body must be valid JSON. | Body did not parse |
 | 400 | Request body must be a JSON object. | Body parsed to an array or scalar |
 | 400 | Request body is too large. | Body over 96 KB |

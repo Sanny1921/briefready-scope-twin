@@ -5390,35 +5390,6 @@ textarea:focus {
   margin-top: 12px;
 }
 
-.adv-option {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-top: 9px;
-  background: var(--surface);
-}
-
-.adv-option-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.adv-option-name {
-  font-weight: 600;
-  font-size: 12.5px;
-  color: var(--text);
-  flex: 1 1 auto;
-}
-
-.adv-option-how {
-  margin-top: 5px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text);
-}
-
 .adv-pros,
 .adv-cons,
 .adv-reasons {
@@ -5432,7 +5403,6 @@ textarea:focus {
   color: var(--text-dim);
 }
 
-.adv-privacy,
 .adv-note {
   margin-top: 6px;
   font-size: 11.5px;
@@ -5484,29 +5454,6 @@ textarea:focus {
   color: var(--text-dim);
 }
 
-.adv-delta {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 11px;
-}
-
-.adv-delta[data-tone='save'] .adv-delta-hours {
-  color: #0f766e;
-}
-
-.adv-delta[data-tone='cost'] .adv-delta-hours {
-  color: #b45309;
-}
-
-.adv-delta-meta {
-  color: var(--text-dim);
-}
-
 /* Two facts, two lines' worth of room: "saves 17-23 h" and "2 links lost" are
    separate spans, and without a gap they run together as "h2 links lost". */
 .adv-remove {
@@ -5553,4 +5500,389 @@ textarea:focus {
     overflow-x: visible;
     row-gap: 2px;
   }
+}
+/* ---------- alternative approaches ----------
+   The comparison, one expandable option, and the record of what an apply
+   changed. Same hairline borders and 10px cards as the rest of the rail; the
+   numbers stay in the mono face so two ranges line up when they are compared. */
+.adv-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.adv-spin {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--cta);
+  animation: adv-spin 0.9s linear infinite;
+}
+
+@keyframes adv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adv-spin {
+    animation: none;
+  }
+}
+
+.adv-current {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.adv-current[data-applied='true'] {
+  border-color: rgba(244, 119, 22, 0.35);
+  background: #fffaf5;
+}
+
+.adv-current-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adv-current-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-3);
+}
+
+.adv-current-hours {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.adv-current-name {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.adv-current-how {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.adv-cmp-wrap {
+  margin-top: 9px;
+  overflow-x: auto;
+}
+
+.adv-cmp {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+/* The name gets the room; the two numbers are fixed, because "8–12 h" and
+   "-4 to -5 h" never need more and a wrapped approach name is unreadable. */
+.adv-cmp th:nth-child(2),
+.adv-cmp td:nth-child(2) {
+  width: 62px;
+}
+
+.adv-cmp th:nth-child(3),
+.adv-cmp td:nth-child(3) {
+  width: 74px;
+}
+
+.adv-cmp th {
+  padding: 0 8px 6px;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.adv-cmp td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--text-2);
+}
+
+.adv-cmp td:nth-child(2),
+.adv-cmp td:nth-child(3) {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.adv-cmp tr[data-tone='save'] td:nth-child(3) {
+  color: #0f766e;
+}
+
+.adv-cmp tr[data-tone='cost'] td:nth-child(3) {
+  color: #b45309;
+}
+
+.adv-cmp tr[data-active='true'] {
+  background: var(--surface-2);
+}
+
+.adv-cmp-current td {
+  color: var(--text-3);
+}
+
+.adv-cmp-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.adv-cmp-name:hover {
+  color: var(--cta-hover);
+}
+
+.adv-cmp-id {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+.adv-alt {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.adv-alt[data-applied='true'] {
+  border-color: rgba(22, 132, 91, 0.35);
+}
+
+.adv-alt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adv-alt-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.adv-chev {
+  flex: 0 0 auto;
+  color: var(--text-4);
+  transition: transform 0.15s ease;
+}
+
+.adv-alt[data-open='true'] .adv-chev {
+  transform: rotate(180deg);
+}
+
+.adv-alt-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.adv-alt-sec {
+  margin-top: 10px;
+}
+
+.adv-alt-how {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+/* One column, always: the rail is 368px wide on a desktop and narrower on a
+   phone, and two lists side by side at that width wrap to a word a line. */
+.adv-alt-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.adv-alt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.adv-foot-note {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.adv-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--confirmed-bg);
+  color: var(--confirmed);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.adv-impact {
+  display: grid;
+  gap: 5px;
+  margin: 5px 0 0;
+}
+
+.adv-impact-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.adv-impact dt {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.adv-impact dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.adv-change {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.adv-change-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adv-change-lines {
+  margin: 6px 0 0;
+  padding-left: 4.5mm;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.adv-change-deps {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.adv-undo {
+  margin-top: 9px;
+}
+
+/* On a phone the comparison reads as one card per approach, with the column
+   name beside each number, because a three-column table at 390px clips the
+   approach names that matter most. */
+@media (max-width: 560px) {
+  .adv-cmp thead {
+    display: none;
+  }
+
+  .adv-cmp,
+  .adv-cmp tbody,
+  .adv-cmp tr,
+  .adv-cmp td {
+    display: block;
+    width: 100%;
+  }
+
+  .adv-cmp tr {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .adv-cmp td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .adv-cmp td::before {
+    content: attr(data-label);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .adv-cmp td:first-child {
+    display: block;
+    font-weight: 600;
+  }
+
+  .adv-cmp td:first-child::before {
+    display: none;
+  }
+
+  .adv-impact-row {
+    grid-template-columns: 1fr;
+  }
+
 }

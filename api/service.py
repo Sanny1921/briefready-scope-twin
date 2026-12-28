@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import advise
+import altways
 import briefdoc
 import engine  # noqa: E402
 import render  # noqa: E402
@@ -389,16 +390,55 @@ def save_decisions(body: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def advise_requirement(body: Dict[str, Any]) -> Dict[str, Any]:
+    analysis = _analysis_with_project(body)
+    requirement_id = _requirement_id(body)
+    return advise.advise(analysis, requirement_id)
+
+
+def _analysis_with_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    """The analysis, with the caller's newer project swapped in when it sent one.
+
+    The screen holds the project after an applied change; the analysis it sends
+    was built before it. The project the caller is looking at is the one the
+    answer has to describe.
+    """
     analysis = body.get("analysis")
     if not isinstance(analysis, dict) or not analysis.get("project"):
         raise ValueError("Analyse a brief before asking about a requirement.")
-    requirement_id = str(body.get("requirement_id") or "").strip()
-    if not requirement_id:
-        raise ValueError("A requirement id is required.")
     project = body.get("project")
     if isinstance(project, dict) and project.get("requirements"):
         analysis = dict(analysis, project=project)
-    return advise.advise(analysis, requirement_id)
+    return analysis
+
+
+def _requirement_id(body: Dict[str, Any]) -> str:
+    requirement_id = str(body.get("requirement_id") or "").strip()
+    if not requirement_id:
+        raise ValueError("A requirement id is required.")
+    return requirement_id
+
+
+def alternative_approaches(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Alternative approaches for one requirement: propose, apply or undo.
+
+    Proposing is the only call that reaches a model, and it changes nothing.
+    Applying is arithmetic on the project the caller sent, and only runs when
+    the caller asks for it with an action, which is the explicit press of
+    "Apply this approach".
+    """
+    analysis = _analysis_with_project(body)
+    requirement_id = _requirement_id(body)
+    action = str(body.get("action") or "propose").strip().lower()
+    if action in ("", "propose", "suggest"):
+        return altways.analyse(analysis, requirement_id)
+    if action == "apply":
+        alternative = body.get("alternative")
+        if not isinstance(alternative, dict):
+            raise ValueError("No approach was sent to apply.")
+        return altways.apply(analysis, requirement_id, alternative)
+    if action == "undo":
+        return altways.undo(analysis, requirement_id)
+    raise ValueError("Unknown action for alternative approaches.")
 
 
 # ---------------------------------------------------------------------------

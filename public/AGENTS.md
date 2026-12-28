@@ -45,6 +45,19 @@ jq -c '{twin: .twin}' /tmp/sim.json \
   | curl -sS -X POST $BASE/api/apply -H 'Content-Type: application/json' -d @- | jq '{fingerprint, requirements: [.project.requirements[].id]}'
 ```
 
+A fourth call is optional and reads only: what else would deliver one requirement's outcome.
+
+```bash
+# 4. Alternative approaches for one requirement. Nothing changes until an apply.
+jq -c '{analysis: {project: .project, effort: .effort, metrics: .metrics, fingerprint: .fingerprint},
+        requirement_id: "R4"}' /tmp/analysis.json \
+  | curl -sS -X POST $BASE/api/alternatives -H 'Content-Type: application/json' -d @- > /tmp/alt.json
+
+jq '{current: .current.name, options: [.alternatives[] | {name, effort, delta}]}' /tmp/alt.json
+```
+
+Applying one is a second call, and it is the only one that writes: send `"action": "apply"` with one `alternative` from that response, and the reply carries the recomputed project, effort range, dependency links and a `change` account. `"action": "undo"` puts the previous approach back.
+
 `/llms-full.txt` has every field, a real response body for each endpoint, and the error strings. `/openapi.json` is the same contract as OpenAPI 3.1.
 
 ## If you are driving the screen
@@ -87,6 +100,9 @@ Every error is JSON: `{"error": "<message>"}` with status 400, or 404 for an unk
 | 400 | Describe the requirement you want to add. | Change under 4 characters, or one the classifier could not read |
 | 400 | Analyse a brief before simulating a change. | No `project.requirements` in the simulate body |
 | 400 | Nothing to apply. | No `twin.requirements` in the apply body |
+| 400 | No requirement with that id. | `/api/alternatives` asked about a requirement the project does not hold |
+| 400 | The alternative analysis could not run for this requirement just now. Try again in a moment. | Every model in the chain failed |
+| 400 | The model answered, but the alternatives did not hold up: ... Try again. | The answer broke the contract twice; no alternatives are returned |
 | 400 | Request body must be valid JSON. | Body did not parse |
 | 400 | Request body must be a JSON object. | Body parsed but was an array or a scalar |
 | 400 | Request body is too large. | Body over 96 KB |
@@ -98,7 +114,8 @@ A 500 returns `{"error": "Unexpected server error."}` and means a bug, not bad i
 
 - Do not expect an analysis to exist before "Analyse brief" is pressed: no request fires on load, on focus or on refresh.
 - Do not simulate twice to "check" a result. The same brief and change give the same answer; the fingerprint is there to compare.
-- Do not press Apply unless a person asked for the change to be committed. Simulate is free and reversible; Apply is not.
+- Do not press Apply unless a person asked for the change to be committed. Simulate is free and reversible; Apply is not. The same goes for `action: "apply"` on `/api/alternatives`.
+- Do not expect alternatives to be cached or repeatable: they are written by a model for this project on this call, and a second call may word them differently. The apply and undo that follow are deterministic.
 - Do not read effort as a price or a deadline.
 - Do not assume server-side history. There is none: saved projects live in the browser's `localStorage` for the UI, and in the JSON you pass to `/api/simulate` for the API.
 

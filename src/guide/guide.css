@@ -903,3 +903,15 @@
   .guide-pointer { transition: none; }
   .guide-pointer-dot { animation: none; }
 }
+
+/* The card must never sit on the control the step is asking for: it reads, it
+   does not take the click. Its own buttons stay pressable. */
+.guide-card {
+  pointer-events: none;
+}
+
+.guide-card button,
+.guide-card a,
+.guide-card input {
+  pointer-events: auto;
+}

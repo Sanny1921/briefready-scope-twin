@@ -5547,5 +5547,10 @@ textarea:focus {
     width: 100%;
     max-width: 100%;
     min-width: 0;
+    /* Wrap rather than scroll: on a 320px phone a hidden filter is a filter the
+       reader never finds. Two rows of chips beat one row with a missing end. */
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 2px;
   }
 }

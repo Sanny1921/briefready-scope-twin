@@ -534,7 +534,11 @@ export default function App() {
       // person's behalf, not doing the work: the analysis still waits for their
       // press on Analyse brief.
       fillExample: () => {
-        setBrief((current) => (current.trim() ? current : EXAMPLE_BRIEF))
+        // Press the real button rather than writing the state behind it: the
+        // person sees the example land in the box, exactly as if they pressed it.
+        const button = document.querySelector('[data-tour="example-brief"]')
+        const input = document.querySelector('[data-tour="brief-input"]')
+        if (button && input && !input.value.trim()) button.click()
       },
       openScenarios: () => setScenariosOpen(true),
       openExport: () => setExportOpen(true),

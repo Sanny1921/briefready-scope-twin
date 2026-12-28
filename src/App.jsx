@@ -530,12 +530,30 @@ export default function App() {
         }
         setChange((current) => (current.trim() ? current : TOUR_EXAMPLE))
       },
+      // The tour may fill the example brief, because that is typing on the
+      // person's behalf, not doing the work: the analysis still waits for their
+      // press on Analyse brief.
+      fillExample: () => {
+        setBrief((current) => (current.trim() ? current : EXAMPLE_BRIEF))
+      },
+      openScenarios: () => setScenariosOpen(true),
+      openExport: () => setExportOpen(true),
+      closeSheets: () => {
+        setSheet(null)
+        setScenariosOpen(false)
+        setExportOpen(false)
+      },
     }),
     [],
   )
 
   const guideState = useMemo(
-    () => ({ hasAnalysis: Boolean(analysis), hasSim: Boolean(sim), hasApplied: Boolean(applied) }),
+    () => ({
+      hasAnalysis: Boolean(analysis),
+      hasSim: Boolean(sim),
+      hasApplied: Boolean(applied),
+      hasSelection: Boolean(selectedId),
+    }),
     [analysis, sim, applied],
   )
 
@@ -731,6 +749,7 @@ export default function App() {
 
       {scenariosOpen ? (
         <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>
+          <div data-tour="scenarios-sheet">
           <Scenarios
             projectId={cloudProjectId}
             ensureProject={ensureCloudProject}
@@ -746,12 +765,15 @@ export default function App() {
             }}
             onClose={() => setScenariosOpen(false)}
           />
+          </div>
         </Sheet>
       ) : null}
 
       {exportOpen && analysis ? (
         <Sheet title="Share or export the brief" onClose={() => setExportOpen(false)}>
-          <ExportBrief analysis={analysis} project={analysis.project} rate={rate} onClose={() => setExportOpen(false)} />
+          <div data-tour="export-sheet">
+            <ExportBrief analysis={analysis} project={analysis.project} rate={rate} onClose={() => setExportOpen(false)} />
+          </div>
         </Sheet>
       ) : null}
 

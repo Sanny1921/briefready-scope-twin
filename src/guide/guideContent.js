@@ -64,6 +64,7 @@ export const GUIDE_SECTIONS = [
   {
     id: 'alternatives',
     title: 'Ask what else would do the same job',
+    stepId: 'alternatives',
     intro: 'Inside a requirement, "Could this be done another way?" answers three questions: is it needed, how critical is it, and what else gets you the same outcome.',
     points: [
       'Is it needed: essential, useful, optional or undecided, with the reason in plain words. A requirement nothing depends on yet is called optional rather than essential.',
@@ -90,6 +91,7 @@ export const GUIDE_SECTIONS = [
   {
     id: 'scenarios',
     title: 'Keep, compare and promote a scenario',
+    stepId: 'scenarios',
     intro: 'A scenario is a simulation you kept. Keep a few and compare them on the numbers that decide the conversation.',
     points: [
       'In the simulation panel, name the change and press Save to Scenarios. It is kept without being applied, so the project stays as it is.',
@@ -113,6 +115,7 @@ export const GUIDE_SECTIONS = [
   {
     id: 'share-export',
     title: 'Share or export for the client',
+    stepId: 'share',
     intro: 'One document, two versions, and one obvious way to send it.',
     points: [
       'Open Share or export the brief from the menu in the header.',

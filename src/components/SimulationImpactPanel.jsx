@@ -254,10 +254,10 @@ export default function SimulationImpactPanel({
             {applying ? 'Applying…' : nothingNew ? 'Nothing to apply' : 'Apply to project'}
           </button>
         ) : null}
-        <div className="save-scenario">
+        <div className="save-scenario" data-tour="save-scenario">
           <div className="save-scenario-head">Keep this change without applying it</div>
           {savedScenario ? (
-            <p className="helper" style={{ marginTop: 4 }}>
+            <p className="helper" style={{ marginTop: 4 }} data-tour="scenario-saved">
               Saved as "{savedScenario}". It is in Scenarios, so it can be compared or applied to the baseline later.
               Discarding this simulation does not remove it.
             </p>

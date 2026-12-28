@@ -32,7 +32,7 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
       ? 'The tour is open on screen. Leave it and come back here whenever you like.'
       : resumeStep > 0
         ? `You stopped at step ${Math.min(resumeStep + 1, totalSteps)}. Pick it up where you left off.`
-        : 'Eight short steps over the real interface, about two minutes.'
+        : `${totalSteps} short steps over the real interface, about two minutes.`
 
   return (
     <div className="guide-drawer-backdrop" role="presentation" onClick={onClose}>

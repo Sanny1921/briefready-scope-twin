@@ -49,7 +49,7 @@ export function TourProvider({ state, nav, children }) {
   // step stays in the run while it waits, so the tour can stop and ask for the
   // interaction that produces the missing screen.
   const steps = useMemo(
-    () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true) || step.waitOn),
+    () => TOUR_STEPS.filter((step) => (step.when ? step.when(state) : true) || step.waitOn || step.waitFor),
     [state],
   )
 
@@ -68,7 +68,32 @@ export function TourProvider({ state, nav, children }) {
   }, [steps, stepId])
 
   const step = status === 'tour' ? steps[index] || null : null
-  const waiting = Boolean(step && step.waitOn && !state[WAIT_STATE[step.waitOn]])
+
+  // A selector gate is how an action without a state flag is observed: the
+  // requirement that was opened, the alternatives that answered, the scenario
+  // that was kept. While a step waits on one, it is looked for on a slow tick.
+  const [hits, setHits] = useState({})
+  const selector = step && step.waitFor ? step.waitFor : ''
+  const stepKey = step ? step.id : ''
+  useEffect(() => {
+    if (status !== 'tour' || !selector || hits[stepKey]) return undefined
+    const look = () => {
+      let found = false
+      try {
+        found = Boolean(document.querySelector(selector))
+      } catch (error) {
+        found = false
+      }
+      if (found) setHits((current) => (current[stepKey] ? current : { ...current, [stepKey]: true }))
+    }
+    look()
+    const id = setInterval(look, 300)
+    return () => clearInterval(id)
+  }, [status, selector, stepKey, hits])
+
+  const waiting = Boolean(
+    step && ((step.waitOn && !state[WAIT_STATE[step.waitOn]]) || (step.waitFor && !hits[step.id])),
+  )
 
   // First visit: the welcome arrives on its own, once. The visit is claimed
   // the moment the welcome is shown, not when it is dismissed, so a second tab
@@ -101,7 +126,9 @@ export function TourProvider({ state, nav, children }) {
 
   const start = useCallback(
     (fromId) => {
-      const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn)
+      setHits({})
+      wasWaiting.current = ''
+      const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn || item.waitFor)
       const target = (fromId && list.find((item) => item.id === fromId)) || list[0]
       const next = target ? target.id : ''
       setVisited(true)
@@ -114,7 +141,7 @@ export function TourProvider({ state, nav, children }) {
   )
 
   const resume = useCallback(() => {
-    const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn)
+    const list = TOUR_STEPS.filter((item) => (item.when ? item.when(state) : true) || item.waitOn || item.waitFor)
     const saved = readStore().stepId
     const target = (saved && list.find((item) => item.id === saved)) || list[Math.min(resumeStep, Math.max(list.length - 1, 0))]
     setVisited(true)
@@ -174,6 +201,24 @@ export function TourProvider({ state, nav, children }) {
     setStatus('idle')
     remember({ visited: true })
   }, [remember])
+
+  // The action the person just took is the button for the next step: when a
+  // gated step stops waiting, the tour moves on by itself after a beat, so they
+  // see what their action produced before the next instruction arrives.
+  const nextRef = useRef(next)
+  nextRef.current = next
+  const wasWaiting = useRef('')
+  useEffect(() => {
+    if (status !== 'tour' || !step) return undefined
+    if (waiting) {
+      wasWaiting.current = step.id
+      return undefined
+    }
+    if (wasWaiting.current !== step.id) return undefined
+    wasWaiting.current = ''
+    const id = setTimeout(() => nextRef.current(), 1100)
+    return () => clearTimeout(id)
+  }, [status, step, waiting])
 
   const value = useMemo(
     () => ({

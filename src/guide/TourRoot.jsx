@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTour, useTargetRects } from './TourContext.jsx'
 import Spotlight from './Spotlight.jsx'
+import Pointer from './Pointer.jsx'
 import Tooltip from './Tooltip.jsx'
 import WelcomeModal from './WelcomeModal.jsx'
 import CompletionModal from './CompletionModal.jsx'
@@ -8,7 +9,7 @@ import GuidePanel from './GuidePanel.jsx'
 
 // Where a waiting step points: at the control that produces the missing state.
 const WAIT_TARGETS = {
-  analysis: ['[data-tour="brief-input"]', '[data-tour="analyse"]'],
+  analysis: ['[data-tour="example-brief"]', '[data-tour="analyse"]'],
   sim: ['[data-tour="change-input"]', '[data-tour="simulate-button"]'],
   applied: ['[data-tour="apply"]'],
 }
@@ -25,6 +26,10 @@ export default function TourRoot() {
   const running = status === 'tour' && Boolean(step)
   const targets = running ? (waiting ? WAIT_TARGETS[step.waitOn] : step.targets) : []
   const rects = useTargetRects(targets, running)
+  // The pointer lands on one element, the one the step asks the person to act
+  // on. When a step is waiting it points at the control that ends the wait.
+  const pointerSelector = running ? (waiting ? (step.pointer || targets[targets.length - 1]) : step.pointer || '') : ''
+  const pointerRects = useTargetRects(pointerSelector ? [pointerSelector] : [], running && Boolean(pointerSelector))
   const previous = useRef(null)
   const skipped = useRef(-1)
   // The app's callbacks and state are read through refs so a re-render never
@@ -105,6 +110,11 @@ export default function TourRoot() {
       {running ? (
         <>
           <Spotlight rects={rects} />
+          <Pointer
+            rect={pointerRects[0] || null}
+            label={waiting ? step.waitTitle || 'Do this' : step.pointerLabel || 'Click here'}
+            tone={waiting ? 'wait' : 'go'}
+          />
           <Tooltip
             step={step}
             rects={rects}

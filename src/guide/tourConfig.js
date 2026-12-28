@@ -99,7 +99,7 @@ export const TOUR_STEPS = [
     pointer: '[data-tour="advisor"]',
     pointerLabel: 'Open the alternatives',
     placement: 'left',
-    waitFor: '[data-tour="advisor-panel"] .adv-option',
+    waitFor: '[data-tour="advisor-panel"] .ways-alt',
     waitTitle: 'Open the alternatives to carry on',
     waitBody: 'Press the button. The tour continues when the options are on screen.',
   },

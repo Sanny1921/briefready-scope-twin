@@ -28,6 +28,7 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 | POST | `/api/analyze` | `{"brief": "..."}` | `project`, `graph`, `metrics`, `effort`, `risks`, `decisions`, `questions`, `fingerprint`, `engine` |
 | POST | `/api/simulate` | `{"project": {...}, "change": "..."}` | `change`, `impact`, `twin`, `twin_fingerprint`, `baseline_fingerprint`, `baseline_unchanged`, `engine` |
 | POST | `/api/apply` | `{"twin": {...}}` | `project`, `fingerprint`, `brief` |
+| POST | `/api/alternatives` | `{"analysis": {...}, "requirement_id": "R4"}` | `current`, `alternatives[]` with effort and impact; `action: "apply"` returns the recomputed analysis plus `change` |
 | GET | `/api/health` | none | service status, the extraction chain, an example brief and change |
 | GET | `/api/models` | none | the model chain each configured key would call |
 

@@ -199,23 +199,26 @@ def _quota_note(body: str) -> str:
     return ",".join(notes[:2])
 
 
-def _gemini_payload(prompt: str) -> Dict[str, Any]:
+def _gemini_payload(prompt: str, schema: Optional[Dict[str, Any]] = None,
+                    temperature: float = 0.15, max_output_tokens: int = 4096) -> Dict[str, Any]:
     return {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.15,
+            "temperature": temperature,
             "responseMimeType": "application/json",
-            "responseSchema": gemini.RESPONSE_SCHEMA,
-            "maxOutputTokens": 4096,
+            "responseSchema": schema or gemini.RESPONSE_SCHEMA,
+            "maxOutputTokens": max_output_tokens,
         },
     }
 
 
-def _gemini_once(prompt: str, key: str, model: str, timeout: float) -> str:
+def _gemini_once(prompt: str, key: str, model: str, timeout: float,
+                 schema: Optional[Dict[str, Any]] = None, temperature: float = 0.15,
+                 max_output_tokens: int = 4096) -> str:
     """One call, returning the raw text. HTTP failures raise with Google's reason."""
     url = "%s/%s:generateContent?key=%s" % (gemini.API_ROOT, model, key)
     try:
-        body = gemini._post(url, _gemini_payload(prompt), timeout)
+        body = gemini._post(url, _gemini_payload(prompt, schema, temperature, max_output_tokens), timeout)
     except urllib.error.HTTPError as error:
         detail = ""
         try:
@@ -290,6 +293,93 @@ def _call_groq_model(brief: str, key: str, model: str, timeout: float) -> List[D
         raise RuntimeError("HTTP %s %s" % (error.code, detail[:120].replace("\n", " ")))
     content = body["choices"][0]["message"]["content"]
     return gemini._validate(gemini._parse_json(content), brief)
+
+
+# ---------------------------------------------------------------------------
+# A general ask: any prompt, any JSON schema, the same chain
+# ---------------------------------------------------------------------------
+
+def _groq_once(prompt: str, key: str, model: str, timeout: float, max_tokens: int = 2000) -> str:
+    """One Groq call, returning the raw content string."""
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": "You answer with a single JSON object and nothing else."},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.3,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+    }
+    request = urllib.request.Request(
+        GROQ_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        detail = ""
+        try:
+            detail = error.read().decode("utf-8", "replace")[:200]
+        except Exception:  # pragma: no cover - defensive
+            pass
+        raise RuntimeError("HTTP %s %s" % (error.code, detail[:120].replace("\n", " ")))
+    return str(((body.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+
+
+def ask(prompt: str, schema: Dict[str, Any], *, temperature: float = 0.3,
+        max_output_tokens: int = 2048, timeout: Optional[float] = None,
+        deadline_seconds: Optional[float] = None) -> Dict[str, Any]:
+    """Send one prompt through the same chain the extractor uses.
+
+    Same order, same cooldowns, same deadline: a model that is out of quota for
+    extraction is out of quota here too, so this never asks a parked model
+    again. Returns the raw text and which step served it; validating the answer
+    against the caller's contract is the caller's job, because only the caller
+    knows what a usable answer looks like.
+    """
+    chain = providers()
+    if not chain:
+        raise RuntimeError("no AI provider is configured")
+    timeout = ATTEMPT_TIMEOUT if timeout is None else timeout
+    deadline_seconds = REQUEST_DEADLINE if deadline_seconds is None else deadline_seconds
+    steps = plan(chain)
+    if not steps:
+        raise RuntimeError("no model is available for the configured keys")
+
+    started = time.time()
+    attempts: List[str] = []
+    for step in steps:
+        if time.time() - started > deadline_seconds:
+            attempts.append("%s:skipped_deadline" % step["provider"])
+            break
+        label = "%s/%s" % (step["provider"], step["model"])
+        remaining = max(3.0, deadline_seconds - (time.time() - started))
+        try:
+            if step["kind"] == "gemini":
+                text = _gemini_once(prompt, step["key"], step["model"], min(timeout, remaining),
+                                    schema, temperature, max_output_tokens)
+            else:
+                text = _groq_once(prompt, step["key"], step["model"], min(timeout, remaining),
+                                  max_output_tokens)
+            if not str(text or "").strip():
+                raise RuntimeError("empty response")
+            attempts.append(label + ":ok")
+            _COOLDOWN.pop(label, None)
+            _log("ask served_by=%s model=%s attempts=%s"
+                 % (step["provider"], step["model"], " | ".join(attempts)))
+            return {"text": text, "provider": step["provider"], "model": step["model"],
+                    "attempts": attempts}
+        except Exception as error:  # noqa: BLE001 - any failure moves to the next step
+            message = str(error)[:220]
+            attempts.append("%s:failed(%s)" % (label, message))
+            _cool(label, COOLDOWN_QUOTA_SECONDS if ("429" in message or "quota" in message.lower()) else COOLDOWN_SECONDS)
+
+    _log("ask failed attempts=%s" % " | ".join(attempts))
+    raise RuntimeError("; ".join(attempts)[:300])
 
 
 # ---------------------------------------------------------------------------

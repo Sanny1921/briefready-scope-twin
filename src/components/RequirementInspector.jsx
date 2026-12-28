@@ -43,7 +43,18 @@ function Accordion({ children, title = 'How was this determined?' }) {
   )
 }
 
-function RequirementDetail({ requirement, titles, decision, onClear, onSelect, onSimulateChange, analysis, project }) {
+function RequirementDetail({
+  requirement,
+  titles,
+  decision,
+  onClear,
+  onSelect,
+  onSimulateChange,
+  analysis,
+  project,
+  onApplyAlternative,
+  onUndoAlternative,
+}) {
   const req = requirement
   return (
     <>
@@ -59,7 +70,13 @@ function RequirementDetail({ requirement, titles, decision, onClear, onSelect, o
 
       <Confidence value={req.confidence} status={req.status} proposed={req.proposed} />
 
-      <Advisor analysis={analysis} requirement={requirement} project={project} onOpenChange={onSimulateChange} />
+      <Advisor
+        analysis={analysis}
+        requirement={requirement}
+        project={project}
+        onApplyAlternative={onApplyAlternative}
+        onUndoAlternative={onUndoAlternative}
+      />
 
       <div className="s-sec">
         <div className="s-sec-label">Evidence in the brief</div>
@@ -303,6 +320,8 @@ export default function RequirementInspector(props) {
     rate = 1200,
     onRate,
     previousBaseline,
+    onApplyAlternative,
+    onUndoAlternative,
   } = props
 
   const [dy, setDy] = useState(0)
@@ -409,6 +428,8 @@ export default function RequirementInspector(props) {
             onSimulateChange={onSimulateChange}
             analysis={analysis}
             project={analysis ? analysis.project : null}
+            onApplyAlternative={onApplyAlternative}
+            onUndoAlternative={onUndoAlternative}
           />
         ) : (
           <Overview

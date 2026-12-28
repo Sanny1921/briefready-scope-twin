@@ -4,13 +4,22 @@ import { friendly, requestJson, useAsyncAction } from '../lib/request.js'
 
 /*
   Is this requirement actually needed, what happens without it, and what else
-  would do the same job (block 52-58).
+  would do the same job.
 
-  Everything on this panel is computed: necessity and criticality from the
-  project's own links and the brief's own words, the cost of removing it by
-  re-running the engine on the project without it, and each alternative's cost
-  from that alternative's own work items. A category with no curated options
-  says so instead of inventing one.
+  Two answers, from two places, and the screen keeps them apart.
+
+  "Other ways to get the same outcome" is a model reading this project: the
+  brief, this line's own evidence, the work items the plan gives it, what it
+  depends on and what depends on it. It arrives from /api/alternatives, which
+  refuses to answer rather than inventing options, so an error here is a real
+  error and the Try again button really runs it again.
+
+  Everything below it - is it needed, how critical, what removing it saves - is
+  arithmetic on the project the app already holds, from /api/advisor.
+
+  Nothing on this panel changes the project. "Apply this approach" is the only
+  control that does, it says what it will change before it is pressed, and the
+  approach that was there before is kept on the requirement.
 */
 
 const LEVEL_COPY = {
@@ -27,6 +36,39 @@ const LEVEL_COLOR = {
   undecided: 'var(--proposed)',
 }
 
+// What the API needs to answer, and nothing more: the whole analysis object
+// carries the graph, the risks and the questions, which the advisor never reads.
+function requestBody(analysis, requirement, extra) {
+  const body = {
+    analysis: {
+      project: analysis.project,
+      effort: analysis.effort,
+      metrics: analysis.metrics,
+      fingerprint: analysis.fingerprint,
+      engine: analysis.engine,
+    },
+    requirement_id: requirement.id,
+  }
+  return Object.assign(body, extra || {})
+}
+
+function hours(value) {
+  if (!value) return '—'
+  return value.low === value.high ? `${value.low} h` : `${value.low}–${value.high} h`
+}
+
+function signed(value) {
+  if (!value) return '0'
+  return value > 0 ? `+${value}` : `${value}`
+}
+
+function changeLabel(delta) {
+  if (!delta || (delta.low === 0 && delta.high === 0)) return 'same effort'
+  const low = signed(delta.low)
+  const high = signed(delta.high)
+  return low === high ? `${low} h` : `${low} to ${high} h`
+}
+
 function Axis({ name, axis }) {
   return (
     <div className="adv-axis">
@@ -41,179 +83,405 @@ function Axis({ name, axis }) {
   )
 }
 
-function Delta({ value }) {
-  const low = value.effort.low
-  const high = value.effort.high
-  const sign = low > 0 ? '+' : ''
-  const tone = low > 0 ? 'cost' : low < 0 ? 'save' : 'same'
+function Impact({ impact }) {
+  const rows = [
+    ['Dependencies', impact.dependencies],
+    ['Scope', impact.scope],
+    ['Cost', impact.cost],
+    ['Timeline', impact.timeline],
+  ]
   return (
-    <div className="adv-delta" data-tone={tone}>
-      <span className="adv-delta-hours">
-        {low === 0 && high === 0 ? 'same effort' : `${sign}${low} to ${sign}${high} h`}
-      </span>
-      <span className="adv-delta-meta">
-        {value.dependencies} link{value.dependencies === 1 ? '' : 's'}
-      </span>
-    </div>
+    <dl className="adv-impact">
+      {rows.map(([label, text]) => (
+        <div className="adv-impact-row" key={label}>
+          <dt>{label}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
-export default function Advisor({ analysis, requirement, project, onOpenChange }) {
+// The rail scrolls on its own. Finding it is the fiddly part: it is whichever
+// ancestor actually scrolls, and on a phone it can be the body instead.
+function railScroller(node) {
+  let scroller = node.parentElement
+  while (scroller && scroller !== document.body) {
+    const style = getComputedStyle(scroller)
+    if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) return scroller
+    scroller = scroller.parentElement
+  }
+  return null
+}
+
+export default function Advisor({ analysis, requirement, onApplyAlternative, onUndoAlternative }) {
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState('')
+  const [applying, setApplying] = useState('')
+  const [applyError, setApplyError] = useState(null)
+  const [change, setChange] = useState(null)
+  const [undoing, setUndoing] = useState(false)
   const box = useRef(null)
 
-  // The shared treatment: a deadline per attempt, one retry (this call only
-  // reads), a "still working" line if it is slow, and an error the panel can
-  // word. It never leaves the loading line on screen by itself.
-  const action = useAsyncAction({ deadlineMs: 4500, attempts: 2, gapMs: 600, slowAfterMs: 2500 })
-  const { data, loading, slow } = action
-  const error = action.error ? friendly(action.error) : null
+  // The model's half. One attempt, because a retry inside the call would
+  // double a wait the person is already watching; Try again is theirs to press.
+  const options = useAsyncAction({ deadlineMs: 40000, attempts: 1, slowAfterMs: 5000 })
+  // The arithmetic half: fast, and safe to repeat.
+  const facts = useAsyncAction({ deadlineMs: 6000, attempts: 2, gapMs: 600, slowAfterMs: 2500 })
 
-  // The tour needs to know when this panel is actually open, not when its
-  // button was pressed: an empty panel is not a screen worth pointing at.
-  useEffect(() => {
-    if (onOpenChange) onOpenChange(open)
-  }, [open, onOpenChange])
+  const optionError = options.error ? friendly(options.error) : null
+  const factsError = facts.error ? friendly(facts.error) : null
+
+  const requirementId = requirement ? requirement.id : ''
 
   useEffect(() => {
-    action.reset()
+    options.reset()
+    facts.reset()
     setOpen(false)
-  }, [requirement ? requirement.id : ''])
+    setExpanded('')
+    setChange(null)
+    setApplyError(null)
+  }, [requirementId])
 
   // The panel opens inside the inspector rail, which scrolls on its own. Without
   // this the answer renders below the fold and the press looks like it did nothing.
   // It scrolls the rail, not the page, and lands the toggle just under the rail's
   // top edge: a plain scrollIntoView left the confidence bar sliced in half above it.
   useEffect(() => {
-    if (!open || !data) return
+    if (!open || !(options.data || facts.data)) return
     const node = box.current
     if (!node || typeof node.getBoundingClientRect !== 'function') return
-    let scroller = node.parentElement
-    while (scroller && scroller !== document.body) {
-      const style = getComputedStyle(scroller)
-      if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) break
-      scroller = scroller.parentElement
-    }
-    if (!scroller || scroller === document.body) {
+    const scroller = railScroller(node)
+    if (!scroller) {
       if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
       return
     }
-    // If the button that opened this panel is already on screen, leave the rail
-    // where it is: the requirement, its confidence line and the panel then read in
-    // order, and nothing arrives as a bare rule with its label scrolled away.
     const toggle = node.querySelector('.adv-toggle')
     if (toggle) {
       const sr = scroller.getBoundingClientRect()
       const tr = toggle.getBoundingClientRect()
       if (tr.top >= sr.top && tr.bottom <= sr.bottom) return
     }
-    // Three pixels past the panel's own top edge, so its hairline border does not
-    // arrive as a bare rule with nothing above it.
     const delta =
       node.getBoundingClientRect().top -
       (scroller.getBoundingClientRect().top + scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0)) -
       3
     if (Math.abs(delta) < 2) return
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
-  }, [open, data])
+  }, [open, options.data, facts.data])
 
-  const load = async () => {
-    const payload = await action.run(({ deadlineMs }) =>
-      requestJson('/api/advisor', {
-        body: { analysis, project: project || null, requirement_id: requirement.id },
-        deadlineMs,
-      }),
+  const loadOptions = async () => {
+    if (!analysis || !requirement) return
+    await options.run(({ deadlineMs }) =>
+      requestJson('/api/alternatives', { body: requestBody(analysis, requirement), deadlineMs }),
     )
-    return payload
   }
+
+  const loadFacts = async () => {
+    if (!analysis || !requirement) return
+    await facts.run(({ deadlineMs }) =>
+      requestJson('/api/advisor', { body: requestBody(analysis, requirement), deadlineMs }),
+    )
+  }
+
+  // Opening an option that sits below the fold looks like a press that did
+  // nothing. The card is brought to the top of the rail instead, so its "How it
+  // would work" is the next thing under the header the person just pressed.
+  useEffect(() => {
+    if (!expanded) return
+    const node = box.current
+    if (!node || typeof node.getBoundingClientRect !== 'function') return
+    const card = node.querySelector('.adv-alt[data-open="true"]')
+    if (!card) return
+    const scroller = railScroller(node)
+    if (!scroller) {
+      if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      return
+    }
+    const delta =
+      card.getBoundingClientRect().top -
+      (scroller.getBoundingClientRect().top + scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0)) -
+      6
+    if (Math.abs(delta) < 4) return
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
+  }, [expanded])
 
   const toggle = () => {
     const next = !open
     setOpen(next)
-    if (next && !data && !loading) load()
+    if (!next) return
+    if (!options.data && !options.loading) loadOptions()
+    if (!facts.data && !facts.loading) loadFacts()
   }
+
+  const apply = async (alternative) => {
+    if (!onApplyAlternative || applying) return
+    setApplying(alternative.id)
+    setApplyError(null)
+    try {
+      const result = await onApplyAlternative(requirement.id, alternative)
+      if (result && result.change) setChange(result.change)
+    } catch (error) {
+      setApplyError(friendly(error))
+    } finally {
+      setApplying('')
+    }
+  }
+
+  const undo = async () => {
+    if (!onUndoAlternative || undoing) return
+    setUndoing(true)
+    setApplyError(null)
+    try {
+      const result = await onUndoAlternative(requirement.id)
+      if (result && result.change) setChange(result.change)
+    } catch (error) {
+      setApplyError(friendly(error))
+    } finally {
+      setUndoing(false)
+    }
+  }
+
+  const data = options.data
+  const applied = requirement && requirement.approach ? requirement.approach : null
+  // After an apply, the approach in the plan is the one now on the requirement.
+  // The proposal was written against the earlier one, so it cannot answer this.
+  const current = applied
+    ? { name: applied.name, implementation: applied.implementation, effort: requirement.effort }
+    : data
+      ? data.current
+      : null
+  const history = (requirement && requirement.approach_history) || []
+  const alternatives = data ? data.alternatives || [] : []
 
   return (
     <div className="s-sec adv" ref={box} data-tour="advisor-panel">
       <button type="button" className="s-btn s-btn-ghost adv-toggle" data-tour="advisor" onClick={toggle} aria-expanded={open}>
-        {open
-          ? (data && data.alternatives && data.alternatives.length ? 'Hide the alternatives' : 'Hide')
-          : 'Could this be done another way?'}
+        {open ? (alternatives.length ? 'Hide the alternatives' : 'Hide') : 'Could this be done another way?'}
       </button>
 
-      {open && loading ? (
-        <div className="s-empty" style={{ marginTop: 8 }}>
-          {slow ? 'Still fetching the options…' : 'Working through the options…'}
-        </div>
-      ) : null}
-      {open && !loading && !error && !data ? (
-        <div className="s-empty" style={{ marginTop: 8 }}>
-          The advisor has not answered for {requirement.title} yet. Press again; if it stays quiet, the advice service is
-          not responding for this requirement.
-        </div>
-      ) : null}
-      {open && error ? (
-        <div style={{ marginTop: 8 }}>
-          <Failure compact title="The options could not be fetched" sentence={error} onRetry={load} retryLabel="Try again" />
+      {open ? (
+        <div className="adv-block">
+          <div className="s-sec-label">Other ways to get the same outcome</div>
+
+          {options.loading ? (
+            <div className="adv-loading" role="status" data-tour="advisor-loading">
+              <span className="adv-spin" aria-hidden="true" />
+              <span>
+                Analyzing alternative approaches…
+                {options.slow ? ' Still comparing them against the plan.' : ''}
+              </span>
+            </div>
+          ) : null}
+
+          {!options.loading && optionError ? (
+            <div style={{ marginTop: 8 }}>
+              <Failure
+                compact
+                title="The alternative approaches could not be built"
+                sentence={optionError}
+                onRetry={loadOptions}
+                retryLabel="Try again"
+              />
+            </div>
+          ) : null}
+
+          {!options.loading && !optionError && data ? (
+            <>
+              <div className="adv-current" data-applied={applied ? 'true' : 'false'}>
+                <div className="adv-current-top">
+                  <span className="adv-current-label">{applied ? 'Approach in the plan now' : 'Current approach'}</span>
+                  <span className="adv-current-hours">{hours(current.effort)}</span>
+                </div>
+                <div className="adv-current-name">{current.name}</div>
+                <div className="adv-current-how">{current.implementation}</div>
+                {applied ? (
+                  <div className="adv-note">
+                    Applied {String(applied.applied_at || '').slice(0, 10) || 'earlier'}
+                    {history.length && history[history.length - 1].name
+                      ? `, replacing "${history[history.length - 1].name}". The original is kept on this requirement.`
+                      : '.'}
+                  </div>
+                ) : null}
+                {facts.data && facts.data.shared_note ? <div className="adv-note">{facts.data.shared_note}</div> : null}
+              </div>
+
+              <div className="adv-note">
+                {alternatives.length} approaches generated from this brief, this requirement and the {data.project.requirements}{' '}
+                requirements around it. Compare them, then apply one if it is better.
+              </div>
+
+              <div className="adv-cmp-wrap">
+                <table className="adv-cmp" aria-label="Comparison of the approaches">
+                  <thead>
+                    <tr>
+                      <th scope="col">Approach</th>
+                      <th scope="col">Effort</th>
+                      <th scope="col">Versus now</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="adv-cmp-current">
+                      <td data-label="Approach">Current approach</td>
+                      <td data-label="Effort">{hours(current.effort)}</td>
+                      <td data-label="Versus now">—</td>
+                    </tr>
+                    {alternatives.map((alternative) => (
+                      <tr
+                        key={alternative.id}
+                        data-tone={alternative.delta.low > 0 ? 'cost' : alternative.delta.low < 0 ? 'save' : 'same'}
+                        data-active={expanded === alternative.id ? 'true' : 'false'}
+                      >
+                        <td data-label="Approach">
+                          <button
+                            type="button"
+                            className="adv-cmp-name"
+                            onClick={() => setExpanded(expanded === alternative.id ? '' : alternative.id)}
+                            aria-expanded={expanded === alternative.id}
+                          >
+                            <span className="adv-cmp-id">{alternative.id}</span>
+                            {alternative.name}
+                          </button>
+                        </td>
+                        <td data-label="Effort">{hours(alternative.effort)}</td>
+                        <td data-label="Versus now">{changeLabel(alternative.delta)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {alternatives.map((alternative) => {
+                const isOpen = expanded === alternative.id
+                const isApplied = Boolean(applied && applied.name === alternative.name)
+                return (
+                  <div className="adv-alt" key={alternative.id} data-open={isOpen ? 'true' : 'false'} data-applied={isApplied ? 'true' : 'false'}>
+                    <button
+                      type="button"
+                      className="adv-alt-head"
+                      onClick={() => setExpanded(isOpen ? '' : alternative.id)}
+                      aria-expanded={isOpen}
+                    >
+                      <span className="adv-alt-name">
+                        <span className="adv-cmp-id">{alternative.id}</span>
+                        {alternative.name}
+                        {isApplied ? <span className="adv-badge">Applied</span> : null}
+                      </span>
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true" className="adv-chev">
+                        <path d="M2.5 3.7 5 6.2l2.5-2.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                      </svg>
+                    </button>
+
+                    {isOpen ? (
+                      <div className="adv-alt-body">
+                        <div className="adv-alt-sec">
+                          <div className="s-sec-label">How it would work</div>
+                          <p className="adv-alt-how">{alternative.implementation}</p>
+                        </div>
+
+                        <div className="adv-alt-cols">
+                          <div>
+                            <div className="s-sec-label">Advantages</div>
+                            <ul className="adv-pros">
+                              {alternative.advantages.map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <div className="s-sec-label">Trade-offs</div>
+                            <ul className="adv-cons">
+                              {alternative.tradeoffs.map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+
+                        <div className="adv-alt-sec">
+                          <div className="s-sec-label">What it changes</div>
+                          <Impact impact={alternative.impact} />
+                        </div>
+
+                        <div className="adv-alt-foot">
+                          <button
+                            type="button"
+                            className="s-btn s-btn-primary s-btn-sm"
+                            onClick={() => apply(alternative)}
+                            disabled={Boolean(applying) || isApplied}
+                          >
+                            {isApplied ? 'Applied' : applying === alternative.id ? 'Applying…' : 'Apply this approach'}
+                          </button>
+                          <span className="adv-foot-note">
+                            {isApplied
+                              ? 'This is the approach in the plan.'
+                              : 'Nothing changes until you press this.'}
+                          </span>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })}
+
+              {applyError ? (
+                <div style={{ marginTop: 8 }}>
+                  <Failure compact title="The approach was not applied" sentence={applyError} onRetry={() => setApplyError(null)} retryLabel="Dismiss" />
+                </div>
+              ) : null}
+
+              {change ? (
+                <div className="adv-change" role="status" data-tour="advisor-change">
+                  <div className="adv-change-top">
+                    <span className="s-sec-label">What changed</span>
+                    <span className="adv-badge">{change.action === 'undone' ? 'Undone' : 'Applied'}</span>
+                  </div>
+                  <ul className="adv-change-lines">
+                    {change.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <div className="adv-change-deps">
+                    {change.dependencies.added.length || change.dependencies.removed.length
+                      ? [
+                          ...change.dependencies.added.map((edge) => `+ ${edge.from} now depends on ${edge.to}`),
+                          ...change.dependencies.removed.map((edge) => `− ${edge.from} no longer depends on ${edge.to}`),
+                        ].join(' · ')
+                      : 'No link changed.'}
+                  </div>
+                  {change.action === 'applied' || history.length ? (
+                    <button type="button" className="s-btn s-btn-ghost s-btn-sm adv-undo" onClick={undo} disabled={undoing}>
+                      {undoing ? 'Putting it back…' : 'Undo this change'}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
 
-      {open && data ? (
+      {open && facts.loading ? (
+        <div className="s-empty" style={{ marginTop: 8 }}>
+          {facts.slow ? 'Still checking the plan…' : 'Checking the plan for this requirement…'}
+        </div>
+      ) : null}
+      {open && !facts.loading && factsError ? (
+        <div style={{ marginTop: 8 }}>
+          <Failure compact title="The plan check could not finish" sentence={factsError} onRetry={loadFacts} retryLabel="Try again" />
+        </div>
+      ) : null}
+
+      {open && facts.data ? (
         <>
           <div className="adv-block">
-            <div className="s-sec-label">Other ways to get the same outcome</div>
-            {data.alternatives.length && !data.curated ? (
-              <div className="adv-note">
-                No curated options for {requirement.category} in this build, so these come from this
-                line's own work items: the hours move with what each option keeps.
-              </div>
-            ) : null}
-            {data.block_note ? <div className="adv-note">{data.block_note}</div> : null}
-            {data.shared_note ? <div className="adv-note">{data.shared_note}</div> : null}
-            {data.alternatives.length ? (
-              data.alternatives.map((option) => (
-                <div className="adv-option" key={option.name}>
-                  <div className="adv-option-head">
-                    <span className="adv-option-name">{option.name}</span>
-                    <Delta value={option.delta} />
-                  </div>
-                  <div className="adv-option-how">{option.how}</div>
-                  <ul className="adv-pros">
-                    {option.advantages.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  <ul className="adv-cons">
-                    {option.disadvantages.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  {option.privacy.length ? (
-                    <div className="adv-privacy">Privacy: {option.privacy.join(' ')}</div>
-                  ) : null}
-                  {option.tradeoffs.length ? (
-                    <div className="adv-note">Trade-off: {option.tradeoffs.join(' ')}</div>
-                  ) : null}
-                  {option.delta.risks.length ? (
-                    <div className="adv-note">Adds risk: {option.delta.risks.join(', ')}.</div>
-                  ) : null}
-                </div>
-              ))
-            ) : (
-              <div className="s-empty" style={{ marginTop: 7 }}>
-                No curated alternatives for {requirement.category} yet. Curated in this build:{' '}
-                {data.categories.join(', ')}.
-              </div>
-            )}
-          </div>
-          <div className="adv-block">
             <div className="s-sec-label">Is it needed?</div>
-            <div className="adv-level" style={{ color: LEVEL_COLOR[data.necessity.level] }}>
-              {data.necessity.level}
-              <span className="adv-level-copy">{LEVEL_COPY[data.necessity.level]}</span>
+            <div className="adv-level" style={{ color: LEVEL_COLOR[facts.data.necessity.level] }}>
+              {facts.data.necessity.level}
+              <span className="adv-level-copy">{LEVEL_COPY[facts.data.necessity.level]}</span>
             </div>
             <ul className="adv-reasons">
-              {data.necessity.reasons.map((reason) => (
+              {facts.data.necessity.reasons.map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}
             </ul>
@@ -221,37 +489,36 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
 
           <div className="adv-block">
             <div className="s-sec-label">How critical</div>
-            <Axis name="Business" axis={data.criticality.business} />
-            <Axis name="Technical" axis={data.criticality.technical} />
+            <Axis name="Business" axis={facts.data.criticality.business} />
+            <Axis name="Technical" axis={facts.data.criticality.technical} />
           </div>
 
           <div className="adv-block">
             <div className="s-sec-label">If you remove it</div>
             <div className="adv-remove">
               <span className="adv-remove-hours">
-                saves {data.consequences.remove.effort_saved.low}–{data.consequences.remove.effort_saved.high} h
+                saves {facts.data.consequences.remove.effort_saved.low}–{facts.data.consequences.remove.effort_saved.high} h
               </span>
-              <span className="adv-remove-meta">{data.consequences.remove.links_lost} links lost</span>
+              <span className="adv-remove-meta">{facts.data.consequences.remove.links_lost} links lost</span>
             </div>
-            {data.consequences.remove.breaks.length ? (
+            {facts.data.consequences.remove.breaks.length ? (
               <div className="adv-breaks">
-                Breaks {data.consequences.remove.breaks.map((item) => item.title).join(', ')}.
+                Breaks {facts.data.consequences.remove.breaks.map((item) => item.title).join(', ')}.
               </div>
             ) : (
               <div className="adv-breaks">Nothing else in the plan breaks.</div>
             )}
-            {data.consequences.remove.risks_introduced.length ? (
+            {facts.data.consequences.remove.risks_introduced.length ? (
               <ul className="adv-reasons">
-                {data.consequences.remove.risks_introduced.map((risk) => (
+                {facts.data.consequences.remove.risks_introduced.map((risk) => (
                   <li key={risk.title}>
                     {risk.title}: {risk.reason}
                   </li>
                 ))}
               </ul>
             ) : null}
-            <div className="adv-note">{data.consequences.modify.note}</div>
+            <div className="adv-note">{facts.data.consequences.modify.note}</div>
           </div>
-
         </>
       ) : null}
     </div>

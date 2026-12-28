@@ -24,7 +24,11 @@ export default function TourRoot() {
   const tour = useTour()
   const { status, step, steps, index, waiting, nav, state, panelOpen } = tour
   const running = status === 'tour' && Boolean(step)
-  const targets = running ? (waiting ? WAIT_TARGETS[step.waitOn] : step.targets) : []
+  // A waiting step that is gated by a selector has no WAIT_TARGETS entry, so it
+  // keeps its own targets: otherwise the spotlight had nothing to cut out and
+  // the step pointed at a fully dimmed screen.
+  const waitTargets = waiting && step.waitOn ? WAIT_TARGETS[step.waitOn] : null
+  const targets = running ? (waitTargets || step.targets) : []
   const rects = useTargetRects(targets, running)
   // The pointer lands on one element, the one the step asks the person to act
   // on. When a step is waiting it points at the control that ends the wait.

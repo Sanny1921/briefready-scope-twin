@@ -59,6 +59,8 @@ function RequirementDetail({ requirement, titles, decision, onClear, onSelect, o
 
       <Confidence value={req.confidence} status={req.status} proposed={req.proposed} />
 
+      <Advisor analysis={analysis} requirement={requirement} project={project} onOpenChange={onSimulateChange} />
+
       <div className="s-sec">
         <div className="s-sec-label">Evidence in the brief</div>
         {req.evidence ? (
@@ -132,8 +134,6 @@ function RequirementDetail({ requirement, titles, decision, onClear, onSelect, o
           <span>{req.source === 'change' ? 'The change you simulated, not the original brief.' : 'The brief as pasted.'}</span>
         </div>
       </Accordion>
-
-      <Advisor analysis={analysis} requirement={requirement} project={project} onOpenChange={onSimulateChange} />
 
       <div className="s-acts">
         <button type="button" className="s-btn s-btn-primary" onClick={onSimulateChange}>

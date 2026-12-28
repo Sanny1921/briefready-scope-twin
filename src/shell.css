@@ -5506,3 +5506,23 @@ textarea:focus {
 .adv-delta-meta {
   color: var(--text-dim);
 }
+
+/* Two facts, two lines' worth of room: "saves 17-23 h" and "2 links lost" are
+   separate spans, and without a gap they run together as "h2 links lost". */
+.adv-remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+
+.adv-remove-hours {
+  font-weight: 600;
+  font-size: 12.5px;
+}
+
+.adv-remove-meta {
+  font-size: 12px;
+  color: var(--text-dim);
+}

@@ -4567,7 +4567,7 @@ textarea:focus {
 
 .rv-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -4679,14 +4679,15 @@ textarea:focus {
   letter-spacing: -0.02em;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.05;
 }
 
 .rv-score-label {
   position: relative;
-  font-size: 8.5px;
+  margin-top: 2px;
+  font-size: 8px;
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);
 }
@@ -5532,6 +5533,10 @@ textarea:focus {
 }
 
 @media (max-width: 900px) {
+  .rv-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .rv-summary {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -5550,6 +5555,14 @@ textarea:focus {
 
   .rv-headline {
     font-size: 14px;
+  }
+
+  .rv-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rv-stat:last-child {
+    grid-column: 1 / -1;
   }
 
   .rv-stat {

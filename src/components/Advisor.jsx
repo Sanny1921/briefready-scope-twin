@@ -113,21 +113,54 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, data])
 
-  const load = async () => {
-    setLoading(true)
-    setError(null)
+  // One call, one deadline. A request that never settles used to leave the
+  // loading line on screen for good, which reads as a control that does nothing:
+  // the answer arrives or the panel says it did not, within a few seconds.
+  const inFlight = useRef(false)
+
+  const request = async () => {
+    const control = typeof AbortController === 'function' ? new AbortController() : null
+    const timer = control ? setTimeout(() => control.abort(), 6000) : null
     try {
       const response = await fetch('/api/advisor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ analysis, project: project || null, requirement_id: requirement.id }),
+        signal: control ? control.signal : undefined,
       })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || 'The advisor could not answer.')
+      return payload
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
+  const load = async () => {
+    if (inFlight.current) return
+    inFlight.current = true
+    setLoading(true)
+    setError(null)
+    try {
+      let payload = null
+      try {
+        payload = await request()
+      } catch (first) {
+        // One retry: a dropped connection or a cold function is worth a second
+        // try before the panel tells the user anything went wrong.
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        payload = await request()
+      }
       setData(payload)
     } catch (problem) {
-      setError(problem.message || 'The advisor could not answer.')
+      const timedOut = problem && problem.name === 'AbortError'
+      setError(
+        timedOut
+          ? 'The options did not arrive in time. Nothing else on this page is affected; try again.'
+          : (problem && problem.message) || 'The options could not be fetched. Try again.',
+      )
     } finally {
+      inFlight.current = false
       setLoading(false)
     }
   }
@@ -155,7 +188,7 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       ) : null}
       {open && error ? (
         <div style={{ marginTop: 8 }}>
-          <Failure compact title="That did not work" sentence={error} onRetry={load} />
+          <Failure compact title="The options could not be fetched" sentence={error} onRetry={load} retryLabel="Try again" />
         </div>
       ) : null}
 

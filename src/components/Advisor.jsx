@@ -94,7 +94,12 @@ export default function Advisor({ analysis, requirement, project, onOpenChange }
       if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' })
       return
     }
-    const delta = node.getBoundingClientRect().top - (scroller.getBoundingClientRect().top + scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0))
+    // Three pixels past the panel's own top edge, so its hairline border does not
+    // arrive as a bare rule with nothing above it.
+    const delta =
+      node.getBoundingClientRect().top -
+      (scroller.getBoundingClientRect().top + scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0)) -
+      3
     if (Math.abs(delta) < 2) return
     if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' })
   }, [open, data])

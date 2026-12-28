@@ -63,7 +63,7 @@ function signed(value) {
 }
 
 function changeLabel(delta) {
-  if (!delta || (delta.low === 0 && delta.high === 0)) return 'same effort'
+  if (!delta || (delta.low === 0 && delta.high === 0)) return 'same'
   const low = signed(delta.low)
   const high = signed(delta.high)
   return low === high ? `${low} h` : `${low} to ${high} h`
@@ -317,14 +317,14 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                     <tr>
                       <th scope="col">Approach</th>
                       <th scope="col">Effort</th>
-                      <th scope="col">Versus now</th>
+                      <th scope="col">vs now</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr className="adv-cmp-current">
                       <td data-label="Approach">Current approach</td>
                       <td data-label="Effort">{hours(current.effort)}</td>
-                      <td data-label="Versus now">—</td>
+                      <td data-label="vs now">—</td>
                     </tr>
                     {alternatives.map((alternative) => (
                       <tr
@@ -344,7 +344,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                           </button>
                         </td>
                         <td data-label="Effort">{hours(alternative.effort)}</td>
-                        <td data-label="Versus now">{changeLabel(alternative.delta)}</td>
+                        <td data-label="vs now">{changeLabel(alternative.delta)}</td>
                       </tr>
                     ))}
                   </tbody>

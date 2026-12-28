@@ -5601,16 +5601,26 @@ textarea:focus {
   font-size: 12px;
 }
 
-/* The name gets the room; the two numbers are fixed, because "8–12 h" and
-   "-4 to -5 h" never need more and a wrapped approach name is unreadable. */
+/* The name gets the room; the two numbers are fixed, because a wrapped
+   approach name is unreadable. The widths are measured against the longest
+   string each column can hold - "10-14 h" and "-14 to -16 h" - not guessed:
+   a clipped "same effor" is worse than a shorter column. */
 .adv-cmp th:nth-child(2),
 .adv-cmp td:nth-child(2) {
-  width: 62px;
+  width: 68px;
 }
 
 .adv-cmp th:nth-child(3),
 .adv-cmp td:nth-child(3) {
-  width: 74px;
+  width: 96px;
+}
+
+.adv-cmp th:nth-child(2),
+.adv-cmp th:nth-child(3),
+.adv-cmp td:nth-child(2),
+.adv-cmp td:nth-child(3) {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .adv-cmp th {

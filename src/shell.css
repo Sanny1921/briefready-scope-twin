@@ -5362,3 +5362,147 @@ textarea:focus {
     flex-wrap: wrap;
   }
 }
+
+/* The requirement advisor, inside the inspector: its own row, never over the actions. */
+.adv-toggle {
+  position: static;
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  text-align: left;
+  height: auto;
+  min-height: 34px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.adv-toggle[aria-expanded='true'] {
+  border-color: var(--cta);
+  background: #fff7ef;
+}
+
+.adv-block {
+  margin-top: 12px;
+}
+
+.adv-option {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 9px;
+  background: var(--surface);
+}
+
+.adv-option-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.adv-option-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text);
+  flex: 1 1 auto;
+}
+
+.adv-option-how {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.adv-pros,
+.adv-cons,
+.adv-reasons {
+  margin: 6px 0 0;
+  padding-left: 4.5mm;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.adv-cons {
+  color: var(--text-dim);
+}
+
+.adv-privacy,
+.adv-note {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.adv-level {
+  font-weight: 600;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.adv-level-copy {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+
+.adv-axis {
+  margin-top: 8px;
+}
+
+.adv-axis-top {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.adv-axis-name {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.adv-axis-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.adv-axis-reason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.adv-delta {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.adv-delta[data-tone='save'] .adv-delta-hours {
+  color: #0f766e;
+}
+
+.adv-delta[data-tone='cost'] .adv-delta-hours {
+  color: #b45309;
+}
+
+.adv-delta-meta {
+  color: var(--text-dim);
+}

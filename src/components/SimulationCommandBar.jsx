@@ -86,6 +86,7 @@ export default function SimulationCommandBar({
         <input
           id="change-input"
           data-tour="change-input"
+          data-has-text={change.trim() ? 'true' : 'false'}
           className="s-input"
           type="text"
           value={change}

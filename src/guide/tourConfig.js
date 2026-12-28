@@ -111,7 +111,7 @@ export const TOUR_STEPS = [
       'Each option shows the hours it adds or saves, the links it changes, and what you give up.',
       'It is computed from your project, not a model opinion, so it costs no model call.',
     ],
-    targets: ['[data-tour="advisor-panel"]'],
+    targets: ['[data-tour="advisor"]'],
     pointer: '[data-tour="advisor"]',
     pointerLabel: 'Open the alternatives',
     placement: 'left',

@@ -66,7 +66,7 @@ export const TOUR_STEPS = [
     pointer: '[data-tour="graph"]',
     pointerLabel: 'Select a card',
     placement: 'right',
-    waitFor: '[data-tour="status-mix"]',
+    waitFor: '[data-tour="advisor"]',
     waitTitle: 'Select a requirement to carry on',
     waitBody: 'Click any card in the graph. The tour continues when its evidence is on screen.',
     enter: 'closeInspector',

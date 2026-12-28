@@ -13,6 +13,7 @@ import ExportBrief from './components/ExportBrief.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
+import VersionNotice from './components/VersionNotice.jsx'
 import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
@@ -578,6 +579,8 @@ export default function App() {
       <h1 className="sr-only">
         BriefReady — turn a vague brief into a testable scope, then simulate any change before you commit
       </h1>
+
+      <VersionNotice />
 
       <TopNavigation
         title={analysis ? analysis.project.title : ''}

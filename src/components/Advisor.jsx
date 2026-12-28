@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Failure from './Failure.jsx'
+import PanelBoundary from './PanelBoundary.jsx'
 import { friendly, useAsyncAction } from '../lib/request.js'
 import { api } from '../api'
 
@@ -262,6 +263,28 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
         {open ? (alternatives.length ? 'Hide the alternatives' : 'Hide') : 'Could this be done another way?'}
       </button>
 
+      {/* Everything the panel answers with lives behind this boundary: a reply
+          in a shape no screen expected is the panel's own red sentence, never a
+          blank box and never a dead page. */}
+      <PanelBoundary
+        key={`${requirementId}:${open ? 'open' : 'shut'}`}
+        fallback={(reset) => (
+          <div style={{ marginTop: 8 }}>
+            <Failure
+              compact
+              title="The alternative approaches could not be built"
+              sentence="The answer arrived in a shape this screen cannot read. Try again."
+              onRetry={() => {
+                options.reset()
+                facts.reset()
+                reset()
+                loadOptions()
+              }}
+              retryLabel="Try again"
+            />
+          </div>
+        )}
+      >
       {open ? (
         <div className="adv-block">
           <div className="s-sec-label">Other ways to get the same outcome</div>
@@ -309,7 +332,8 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
               </div>
 
               <div className="adv-note">
-                {alternatives.length} approaches generated from this brief, this requirement and the {data.project.requirements}{' '}
+                {alternatives.length} approaches generated from this brief, this requirement and the{' '}
+                {data.project && data.project.requirements ? data.project.requirements : 'other'}{' '}
                 requirements around it. Compare them, then apply one if it is better.
               </div>
 
@@ -331,7 +355,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                     {alternatives.map((alternative) => (
                       <tr
                         key={alternative.id}
-                        data-tone={alternative.delta.low > 0 ? 'cost' : alternative.delta.low < 0 ? 'save' : 'same'}
+                        data-tone={alternative.delta && alternative.delta.low > 0 ? 'cost' : alternative.delta && alternative.delta.low < 0 ? 'save' : 'same'}
                         data-active={expanded === alternative.id ? 'true' : 'false'}
                       >
                         <td data-label="Approach">
@@ -535,6 +559,7 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
           </div>
         </>
       ) : null}
+      </PanelBoundary>
     </div>
   )
 }

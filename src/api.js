@@ -22,6 +22,26 @@ function fail(code, message) {
   return error
 }
 
+const isRange = (value) => Boolean(value) && typeof value.low === 'number' && typeof value.high === 'number'
+
+// Every field the panel draws with, checked once here so a half-filled answer is
+// a sentence with Try again instead of a render that throws three steps later.
+function usableApproach(item) {
+  return (
+    Boolean(item) &&
+    typeof item === 'object' &&
+    Boolean(item.name) &&
+    isRange(item.effort) &&
+    isRange(item.delta)
+  )
+}
+
+function usableAlternatives(payload) {
+  if (!payload || !Array.isArray(payload.alternatives) || !payload.alternatives.length) return false
+  if (!payload.current || !payload.current.name || !isRange(payload.current.effort)) return false
+  return payload.alternatives.every(usableApproach)
+}
+
 async function call(path, options) {
   const payload = await requestJson(`${BASE}${path}`, {
     ...options,
@@ -61,8 +81,9 @@ async function post(path, body) {
       if (!payload.project || !payload.fingerprint || !payload.effort) {
         throw fail('shape', 'The applied response was not usable')
       }
-    } else if (!Array.isArray(payload.alternatives) || !payload.alternatives.length || !payload.current) {
-      // A proposal with no alternatives is a failure, not an empty panel.
+    } else if (!usableAlternatives(payload)) {
+      // A proposal with no alternatives, or with an approach this screen cannot
+      // draw, is a failure it can word, not an object it renders from.
       throw fail('shape', 'The alternatives response was not usable')
     }
   }

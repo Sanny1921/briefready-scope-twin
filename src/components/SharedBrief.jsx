@@ -20,12 +20,13 @@ export default function SharedBrief({ shareId }) {
   const [busy, setBusy] = useState(false)
   const [fileError, setFileError] = useState(null)
   // The answer half.
-  const [answer, setAnswer] = useState(null)
   const [note, setNote] = useState('')
   const [name, setName] = useState('')
   const [sending, setSending] = useState(null)
   const [sent, setSent] = useState(null)
   const [answerError, setAnswerError] = useState(null)
+  const [slow, setSlow] = useState(false)
+  const [lastTry, setLastTry] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -48,20 +49,31 @@ export default function SharedBrief({ shareId }) {
   }, [shareId])
 
   const submit = async (kind) => {
+    if (sending) return
+    setLastTry(kind)
     setSending(kind)
+    setSlow(false)
     setAnswerError(null)
+    // The write takes a few seconds on a cold link. Saying so beats a button
+    // that looks stuck, and the request still has a hard deadline.
+    const slowTimer = setTimeout(() => setSlow(true), 4000)
     try {
-      const result = await respondToBrief({ shareId, answer: kind, note, name })
+      const result = await respondToBrief({ shareId, answer: kind, note: note.trim(), name: name.trim() })
       const saved = (result.responses || [])[0] || null
       setSent(saved)
-      if (saved) setAnswer(null)
     } catch (problem) {
       logFailure('shared-answer', problem)
       setAnswerError(describe('answer', problem).sentence)
     } finally {
+      clearTimeout(slowTimer)
       setSending(null)
+      setSlow(false)
     }
   }
+
+  const trimmedNote = note.trim()
+  const wantsChange = trimmedNote.length > 0
+  const wantsChangeTooShort = wantsChange && trimmedNote.length < 4
 
   return (
     <div className="bd-page">
@@ -140,49 +152,46 @@ export default function SharedBrief({ shareId }) {
                 placeholder="Who is answering"
                 onChange={(event) => setName(event.target.value)}
               />
-              {answer === 'corrections' ? (
-                <>
-                  <label className="bd-answer-label" htmlFor="bd-answer-note">
-                    What needs to change?
-                  </label>
-                  <textarea
-                    id="bd-answer-note"
-                    className="s-input bd-answer-note"
-                    rows={4}
-                    value={note}
-                    maxLength={2000}
-                    placeholder="For example: we do not need the loyalty scheme, and the admin panel can wait for phase two."
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                </>
-              ) : null}
+              <label className="bd-answer-label" htmlFor="bd-answer-note">
+                What needs to change? <span className="bd-answer-optional">(leave it empty to approve)</span>
+              </label>
+              <textarea
+                id="bd-answer-note"
+                className="s-input bd-answer-note"
+                rows={4}
+                value={note}
+                maxLength={2000}
+                placeholder="For example: we do not need the loyalty scheme, and the admin panel can wait for phase two."
+                onChange={(event) => setNote(event.target.value)}
+              />
               <div className="bd-answer-row">
                 <button
                   type="button"
                   className="s-btn s-btn-primary"
-                  disabled={Boolean(sending)}
-                  onClick={() => submit('approved')}
+                  disabled={Boolean(sending) || wantsChangeTooShort}
+                  onClick={() => submit(wantsChange ? 'corrections' : 'approved')}
                 >
-                  {sending === 'approved' ? 'Sending…' : 'Approve this scope'}
+                  {sending ? 'Sending…' : wantsChange ? 'Send change request' : 'Approve this scope'}
                 </button>
-                {answer === 'corrections' ? (
-                  <button
-                    type="button"
-                    className="s-btn s-btn-primary"
-                    disabled={Boolean(sending) || note.trim().length < 4}
-                    onClick={() => submit('corrections')}
-                  >
-                    {sending === 'corrections' ? 'Sending…' : 'Send corrections'}
-                  </button>
-                ) : (
-                  <button type="button" className="s-btn s-btn-ghost" onClick={() => setAnswer('corrections')}>
-                    Request corrections
-                  </button>
-                )}
               </div>
+              {wantsChangeTooShort ? (
+                <p className="bd-answer-hint">Add a few more words so they know what to change.</p>
+              ) : null}
+              {sending ? (
+                <p className="bd-answer-status" role="status">
+                  {slow
+                    ? 'Still sending. A fresh link can take a few seconds.'
+                    : 'Sending your answer…'}
+                </p>
+              ) : null}
               {answerError ? (
                 <p className="bd-answer-error" role="alert">
-                  {answerError}
+                  {answerError}{' '}
+                  {lastTry ? (
+                    <button type="button" className="link-title" onClick={() => submit(lastTry)}>
+                      Try again
+                    </button>
+                  ) : null}
                 </p>
               ) : null}
             </div>

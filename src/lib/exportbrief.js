@@ -58,15 +58,21 @@ export async function loadSharedBrief(shareId) {
 }
 
 // The client's half of the link: approved, or what needs to change. The share id
-// is the only key, so no account is needed on either side.
+// is the only key, so no account is needed on either side. A fresh link can take
+// a few seconds to write, but the answer is one small row: it gets a shorter
+// deadline than a document build, and it always settles.
 export async function respondToBrief({ shareId, answer, note, name }) {
-  const data = await post('/api/export', {
-    action: 'respond',
-    share_id: shareId,
-    answer,
-    note: note || '',
-    name: name || '',
-  })
+  const data = await post(
+    '/api/export',
+    {
+      action: 'respond',
+      share_id: shareId,
+      answer,
+      note: note || '',
+      name: name || '',
+    },
+    20000,
+  )
   if (!data.response) throw fail('shape', 'The answer was not saved')
   return data
 }

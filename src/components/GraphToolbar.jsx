@@ -113,10 +113,11 @@ export default function GraphToolbar({
 
         <button
           type="button"
-          className="s-tool-btn s-tool-icon"
+          className="s-tool-btn s-tool-icon s-tool-corner"
           onClick={onFullscreen}
           aria-label={fullscreen ? 'Leave fullscreen' : 'Fullscreen'}
-          title={fullscreen ? 'Leave fullscreen' : 'Fullscreen'}
+          aria-pressed={fullscreen}
+          title={fullscreen ? 'Leave fullscreen (Esc)' : 'Fill the screen with the graph (Esc to leave)'}
         >
           {fullscreen ? (
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

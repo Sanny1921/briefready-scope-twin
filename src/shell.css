@@ -2896,13 +2896,28 @@ textarea:focus {
   padding: 0;
 }
 
+/* The in-place expansion, for the browsers that refuse the real thing. It covers
+   the window and takes its own layer, so the canvas is the only thing on screen. */
+.s-graph[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  background: var(--bg);
+  padding: 0;
+  border-radius: 0;
+}
+
 /* ---------- graph toolbar ---------- */
 .s-graph-bar {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 8px 14px;
+  /* The fullscreen control is pinned to this corner, so its slot stays clear
+     however the rest of the row wraps. */
+  padding-right: 52px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   flex-wrap: wrap;
@@ -3023,6 +3038,17 @@ textarea:focus {
   width: 30px;
   padding: 0;
   justify-content: center;
+}
+
+/* The screen toggle sits in the corner of the card and never moves: a control
+   that changes the shape of the whole canvas has to stay where the eye last saw
+   it, and it must never be the item that a tight row pushes past the edge. */
+.s-graph-bar .s-tool-corner {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  z-index: 2;
+  background: var(--surface);
 }
 
 .s-tool-count {
@@ -4233,6 +4259,7 @@ textarea:focus {
 
   .s-graph-bar {
     padding: 8px 10px;
+    padding-right: 46px;
     gap: 8px;
   }
 

@@ -363,17 +363,41 @@ export default function DependencyGraph({
   const flowRef = useRef(null)
   const sectionRef = useRef(null)
   const canvasRef = useRef(null)
-  const [fullscreen, setFullscreen] = useState(false)
+  // Two ways to fill the screen. The browser's own fullscreen is preferred, so
+  // Escape and the operating system keep working. Where the browser refuses it
+  // (a page inside an iframe without allowfullscreen, or a policy that blocks
+  // it) the same button expands the canvas in place instead, and Escape or the
+  // button brings it back. Either way the button does something and says which
+  // state it is in.
+  const [nativeFullscreen, setNativeFullscreen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const fullscreen = nativeFullscreen || expanded
   const [layoutNonce, setLayoutNonce] = useState(0)
   const [box, setBox] = useState({ w: 0, h: 0 })
 
-  // Fullscreen is the browser's own, so Escape and the OS still work. The
-  // button only ever asks for it on this canvas.
+  // Keep the icon and the label in step with the browser, whichever way the
+  // reader leaves fullscreen (the button, Escape, or the system UI).
   useEffect(() => {
-    const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
+    const read = () =>
+      setNativeFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement))
+    read()
+    document.addEventListener('fullscreenchange', read)
+    document.addEventListener('webkitfullscreenchange', read)
+    return () => {
+      document.removeEventListener('fullscreenchange', read)
+      document.removeEventListener('webkitfullscreenchange', read)
+    }
   }, [])
+
+  // The in-place expansion is a page state, so Escape has to be handled here.
+  useEffect(() => {
+    if (!expanded) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded])
 
   useEffect(() => () => {
     if (inertiaRef.current) cancelAnimationFrame(inertiaRef.current)
@@ -890,14 +914,31 @@ export default function DependencyGraph({
     setLayoutNonce((value) => value + 1)
   }
 
-  const handleFullscreen = () => {
+  const handleFullscreen = async () => {
     const node = sectionRef.current
     if (!node) return
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.()
+    const leaving = document.exitFullscreen || document.webkitExitFullscreen
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (leaving) await leaving.call(document).catch(() => {})
       return
     }
-    node.requestFullscreen?.()
+    if (expanded) {
+      setExpanded(false)
+      return
+    }
+    const ask = node.requestFullscreen || node.webkitRequestFullscreen
+    if (!ask) {
+      setExpanded(true)
+      return
+    }
+    try {
+      const started = ask.call(node)
+      if (started && typeof started.then === 'function') await started
+    } catch (problem) {
+      // Refused by the browser or a policy: fill the screen in place instead of
+      // leaving the button looking dead.
+      setExpanded(true)
+    }
   }
 
   // A canvas that changes size has to be fitted again, or the picture sits
@@ -936,7 +977,14 @@ export default function DependencyGraph({
     : { '--vnode-w': `${nodeW}px` }
 
   return (
-    <section className={sectionClass} aria-labelledby="graph-heading" style={sectionStyle} ref={sectionRef} data-fullscreen={fullscreen ? 'true' : undefined}>
+    <section
+      className={sectionClass}
+      aria-labelledby="graph-heading"
+      style={sectionStyle}
+      ref={sectionRef}
+      data-fullscreen={fullscreen ? 'true' : undefined}
+      data-expanded={expanded ? 'true' : undefined}
+    >
       {bare ? null : (
         <div className="section-head">
           <div>

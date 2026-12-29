@@ -15,7 +15,7 @@ const TIMEOUTS = {
   '/api/alternatives': 40000,
   // Removing something answers in two halves: the rebuild is immediate, the
   // replacements are a model call with the same ceiling the alternatives get.
-  '/api/remove': 45000,
+  '/api/scenarios': 45000,
 }
 
 function fail(code, message) {
@@ -78,7 +78,7 @@ async function post(path, body) {
       throw fail('shape', 'The plan check response was not usable')
     }
   }
-  if (path === '/api/remove') {
+  if (path === '/api/scenarios' && /impact|replace|apply/.test(String(payload.action || ''))) {
     if (payload.change) {
       // An apply: the project with the removal written in, and the scenario the
       // sheet keeps. Both have to be there or there is nothing to save.
@@ -130,11 +130,11 @@ export const api = {
   // item's place. The third builds the project and the scenario, and still
   // changes nothing the person is looking at.
   removeImpact: (analysis, item, rate, replacement) =>
-    post('/api/remove', { action: 'impact', analysis, item, rate, replacement }),
+    post('/api/scenarios', { action: 'impact', analysis, item, rate, replacement }),
   removeReplacements: (analysis, item, impact) =>
-    post('/api/remove', { action: 'replace', analysis, item, impact }),
+    post('/api/scenarios', { action: 'replace', analysis, item, impact }),
   removeApply: (analysis, item, replacement, rate, name) =>
-    post('/api/remove', { action: 'apply', analysis, item, replacement, rate, name }),
+    post('/api/scenarios', { action: 'apply', analysis, item, replacement, rate, name }),
   health: async () => call('/api/health', {}),
 }
 

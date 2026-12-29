@@ -102,6 +102,11 @@ def route(request, action: str) -> None:
                 send_json(request, 200, service.promote_scenario(body))
             elif verb == "decisions":
                 send_json(request, 200, service.save_decisions(body))
+            elif verb in ("impact", "replace", "apply"):
+                # Taking something out of the plan is a scenario question, so it
+                # rides on this endpoint: one function fewer to deploy, which is
+                # what the twelve-function limit allows.
+                send_json(request, 200, service.remove_scope_item(body))
             else:
                 send_json(request, 200, service.list_scenarios(body))
             return

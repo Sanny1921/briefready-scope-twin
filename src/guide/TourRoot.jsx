@@ -122,7 +122,10 @@ export default function TourRoot() {
 
       {running ? (
         <>
-          <Spotlight rects={rects} clipBottom={cardRect ? cardRect.top - 10 : null} />
+          {/* The ring always goes round the control the step names: when a step's
+              region did not measure, the pointer's own target is lit instead of
+              leaving the screen dimmed with nothing to look at. */}
+          <Spotlight rects={rects.length ? rects : pointerRects} clipBottom={cardRect ? cardRect.top - 10 : null} />
           <Pointer
             rect={pointerRects[0] || null}
             label={waiting ? step.waitTitle || 'Do this' : step.pointerLabel || 'Click here'}
@@ -131,6 +134,7 @@ export default function TourRoot() {
           <Tooltip
             step={step}
             rects={rects}
+            clearRect={pointerRects[0] || null}
             index={tour.fullIndex >= 0 ? tour.fullIndex : index}
             total={tour.fullTotal || steps.length}
             waiting={waiting}

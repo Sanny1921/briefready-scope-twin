@@ -872,7 +872,10 @@
   position: absolute;
   left: -6px;
   top: -36px;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 216px;
+  white-space: normal;
+  line-height: 1.25;
   background: #192b45;
   color: #fff;
   font-size: 11.5px;
@@ -881,6 +884,10 @@
   padding: 4px 8px;
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(15, 30, 51, 0.28);
+}
+
+.guide-pointer[data-label='below'] .guide-pointer-label {
+  top: 20px;
 }
 
 .guide-pointer[data-tone='wait'] .guide-pointer-dot {

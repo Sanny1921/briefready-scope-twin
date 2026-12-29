@@ -18,24 +18,34 @@ export default function Pointer({ rect, label = 'Click here', tone = 'go' }) {
       setPosition(null)
       return
     }
-    // Beside the control, not on top of it: a dot centred on a button hides the
-    // very word it is asking the person to read.
-    const next = { x: Math.max(16, rect.left - 12), y: rect.top + rect.height / 2 }
-    const from = previous.current || { x: next.x, y: next.y - 26 }
-    previous.current = next
+    // The dot sits on the element's own box, at its top-left corner, so it reads
+    // as part of the control the step names instead of a speck in the margin.
+    // The box itself is lit by the ring, so the corner is where the eye should
+    // land, and the corner is the one place that covers no words on the control.
+    const vw = typeof window === 'undefined' ? 0 : window.innerWidth
+    const vh = typeof window === 'undefined' ? 0 : window.innerHeight
+    const x = Math.min(Math.max(18, vw - 18), Math.max(18, rect.left + 4))
+    const y = Math.min(Math.max(18, vh - 18), Math.max(18, rect.top + 4))
+    const from = previous.current || { x, y: y - 26 }
+    previous.current = { x, y }
     // Two frames: the first paints it where it was, the second lets the CSS
     // transition carry it to the new element.
     setPosition(from)
-    const id = requestAnimationFrame(() => setPosition(next))
+    const id = requestAnimationFrame(() => setPosition({ x, y }))
     return () => cancelAnimationFrame(id)
   }, [rect])
 
   if (!rect || !position) return null
 
+  // A label above a control near the top of the screen would be cut off by the
+  // edge, so it flips under the dot there instead of leaving the window.
+  const labelBelow = position.y < 54
+
   return (
     <div
       className="guide-pointer"
       data-tone={tone}
+      data-label={labelBelow ? 'below' : 'above'}
       style={{ transform: `translate3d(${Math.round(position.x)}px, ${Math.round(position.y)}px, 0)` }}
       aria-hidden="true"
     >

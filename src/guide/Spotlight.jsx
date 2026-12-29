@@ -42,7 +42,11 @@ export default function Spotlight({ rects = [], padding = 11, radius = 12, clipB
       const width = Math.max(0, Math.min(viewport.width - left, rect.width + padLeft + padRight))
       // The card is never allowed to sit on the lit region: the highlight stops
       // where the card begins, so what is lit is what can actually be read.
-      const bottomLimit = clipBottom ? Math.min(viewport.height, clipBottom) : viewport.height
+      // The card only shortens a hole when the card really is below it. A card
+      // that sits above the control used to clip the hole to nothing, which is
+      // how a step ended up with no ring at all.
+      const bottomLimit =
+        clipBottom && clipBottom > top + 8 ? Math.min(viewport.height, clipBottom) : viewport.height
       const height = Math.max(0, Math.min(bottomLimit - top, rect.height + padTop + padBottom))
       return { left, top, width, height }
     })

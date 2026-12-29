@@ -20,6 +20,21 @@ function intersects(pos, size, rect, pad = 10) {
   )
 }
 
+// The card may never sit on the control it names, on any step. When none of the
+// sides has room, the card docks at the end of the window furthest from that
+// control instead of being dropped on top of it.
+function keepClear(candidate, size, anchor, viewport) {
+  if (!anchor || !intersects(candidate, size, anchor, 8)) return candidate
+  const upper = anchor.top + anchor.height / 2 < viewport.height / 2
+  const side = upper ? 'bottom' : 'top'
+  const top = side === 'top' ? EDGE : Math.max(EDGE, viewport.height - size.height - EDGE)
+  const left = Math.max(
+    EDGE,
+    Math.min(viewport.width - size.width - EDGE, anchor.left + anchor.width / 2 - size.width / 2)
+  )
+  return { side, top, left, docked: true }
+}
+
 function place(rect, size, viewport, preferred) {
   const vw = viewport.width
   const vh = viewport.height
@@ -93,6 +108,7 @@ function place(rect, size, viewport, preferred) {
 export default function Tooltip({
   step,
   rects,
+  clearRect,
   index,
   total,
   waiting,
@@ -109,6 +125,9 @@ export default function Tooltip({
 
   // The first target is the one the card talks about; extra holes are context.
   const anchor = rects[0] || null
+  // What the card must not cover: the control the step names when the tour
+  // knows one, otherwise the lit region itself.
+  const guard = clearRect || anchor
   const placement = step.placement || 'right'
 
   const lastScroll = useRef(0)
@@ -122,6 +141,25 @@ export default function Tooltip({
     const observer = new ResizeObserver(() => setSizeTick((value) => value + 1))
     observer.observe(card)
     return () => observer.disconnect()
+  }, [])
+
+  // A step can scroll the page after the card was placed (bringing its control
+  // into view), and a card measured before that scroll can end up on top of the
+  // control. Any scroll re-places it.
+  useEffect(() => {
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        setSizeTick((value) => value + 1)
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -149,11 +187,18 @@ export default function Tooltip({
       // lit only down to the card's top, so its content stays readable.
       const tall = anchor.height > viewport.height - size.height - 96
       if (tall) {
-        setPos({ side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) })
+        setPos(
+          keepClear(
+            { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) },
+            size,
+            guard,
+            viewport
+          )
+        )
         setReady(true)
         return
       }
-      setPos(place(anchor, size, viewport, placement))
+      setPos(keepClear(place(guard, size, viewport, placement), size, guard, viewport))
       setReady(true)
       return
     }
@@ -177,9 +222,9 @@ export default function Tooltip({
       setReady(true)
       return
     }
-    setPos(place(anchor, size, viewport, placement))
+    setPos(keepClear(place(guard, size, viewport, placement), size, guard, viewport))
     setReady(true)
-  }, [anchor, placement, waiting, index, rects, sizeTick])
+  }, [anchor, guard, placement, waiting, index, rects, sizeTick])
 
   // Tell the tour where the card sits, so the lit region stops at its edge.
   useEffect(() => {
@@ -198,7 +243,7 @@ export default function Tooltip({
     return () => clearTimeout(timer)
   }, [index, waiting])
 
-  const arrow = pos.side === 'right' || pos.side === 'left' || pos.side === 'top' || pos.side === 'bottom'
+  const arrow = !pos.docked && (pos.side === 'right' || pos.side === 'left' || pos.side === 'top' || pos.side === 'bottom')
 
   return (
     <div

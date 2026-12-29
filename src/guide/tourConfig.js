@@ -68,7 +68,9 @@ export const TOUR_STEPS = [
       'Missing and unclear both mean a question for the client. Neither is a guess.',
     ],
     targets: ['[data-tour="status-mix"]', '[data-tour="requirements-list"]'],
-    pointer: '[data-tour="requirements-list"]',
+    // A requirement card, not the whole list: the list's box starts at the
+    // panel's own heading, so pointing at it landed on "Illustrative effort".
+    pointer: '[data-tour="requirements-list"] .s-req, [data-tour="requirements-list"] .s-req-row',
     pointerLabel: 'Pick a requirement',
     placement: 'left',
     waitOn: 'analysis',

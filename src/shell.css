@@ -6254,21 +6254,21 @@ textarea:focus {
 }
 
 @media (max-width: 900px) {
-  /* On a narrow screen the menu is a sheet under the header: anchored to the
-     header, not to the button, so it cannot hang off either edge. */
-  .s-menu-wrap {
-    position: static;
-  }
-
+  /* On a narrow screen the menu is a sheet under the header, measured from the
+     screen itself: it cannot hang off either edge, and it cannot widen the
+     page. */
   .s-menu,
   .s-menu-right,
   .s-menu-projects {
-    top: calc(100% + 6px);
+    position: fixed;
+    top: 68px;
     left: 10px;
     right: 10px;
     width: auto;
     min-width: 0;
     max-width: none;
+    max-height: calc(100vh - 90px);
+    overflow-y: auto;
   }
 }
 

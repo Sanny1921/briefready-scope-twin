@@ -80,6 +80,33 @@ its hours); `"action": "apply"` returns the project with the removal written in
 plus a `scenario` to save. An apply changes nothing on its own: it builds a
 project and a scenario for the caller.
 
+A sixth call is the team simulator: the same scope, a team you describe, and a
+calendar. It reads only; nothing about the project changes.
+
+```bash
+# 6. Who does what, and when it finishes.
+jq -c '{action: "team-plan", start_date: "2026-12-29",
+        requirements: [.project.requirements[] | {id, title, category, status, depends_on, work_items}],
+        team: [{id: "D1", name: "Ana", level: "senior", hours_per_week: 40,
+                skills: ["backend", "data", "devops"]},
+               {id: "D2", name: "Bo", level: "mid", hours_per_week: 40,
+                skills: ["frontend", "content"]}]}' /tmp/analysis.json \
+  | curl -sS -X POST $BASE/api/team -H 'Content-Type: application/json' -d @- > /tmp/team.json
+
+jq '{finishes: .schedule.finish_date, days: .schedule.working_days, tasks: (.schedule.tasks | length),
+     unscheduled: [.schedule.unassigned[].label], holding: [.schedule.bottlenecks[].title]}' /tmp/team.json
+```
+
+`action` is `team-presets` (ready-made teams of one to four developers whose
+skills fit this scope), `team-plan` (the default: one team, one schedule) or
+`team-compare` (up to six configurations side by side). `skills` are the
+disciplines `team-presets` returns. Add `"away": {"dev_id": "D1",
+"whole_project": true}` or `{"dev_id": "D1", "from_day": 2, "days": 5}` to ask
+what changes without that person; the answer arrives in `away` next to the
+unchanged baseline in `schedule`. Every hour comes from the effort engine's own
+work items, and a task nobody on the team can do is returned in
+`schedule.unassigned` with a reason instead of being assigned to someone.
+
 `/llms-full.txt` has every field, a real response body for each endpoint, and the error strings. `/openapi.json` is the same contract as OpenAPI 3.1.
 
 ## If you are driving the screen

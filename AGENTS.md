@@ -18,9 +18,11 @@ behaviour and leaves this file stale is an unfinished change.
 
 ```
 api/            Python engine, extractor, model client, one file per endpoint
-                (removal.py: taking one scope item out; remove.py: its route)
+                (removal.py: taking one scope item out; remove.py: its route;
+                teamplan.py: the team simulator's scheduler, on /api/team)
 src/            React app, one component per file, styles in index.css / shell.css
 src/lib/        projects.js (saved projects), failures.js (error sentences)
+src/team.css    the team simulator's stylesheet
 src/guide/      the walkthrough and the written user guide: tourConfig.js (the
                 ordered steps), TourContext.jsx (state, storage, targets),
                 Spotlight.jsx, Tooltip.jsx, WelcomeModal.jsx, CompletionModal.jsx,
@@ -51,6 +53,33 @@ the interface.
 - Never merge or revert `main` without telling the owner first; another teammate
   pushes to this repository.
 - If a teammate's branch conflicts with the work, say so instead of resolving it.
+
+## The team simulator
+
+- `api/teamplan.py` is the whole engine: it takes the requirements (with their
+  work items), rebuilds the effort lines with `engine.compute_effort`, and
+  schedules them. One task per work item, so the hours on the calendar are the
+  hours in the effort panel, shared work counted once.
+- The method is list scheduling, not an optimiser: dependency order, longest
+  first, each task to the eligible developer who finishes it earliest. Ties go
+  to the developer carrying fewer hours, then to the lower id, so the same
+  scope and team always give the same calendar.
+- Eligibility is a skill match on the work item's discipline
+  (`WORK_DISCIPLINE`). A task with no eligible developer is returned in
+  `unassigned` with a reason and the dependent tasks in `blocked`; the schedule
+  then reports `complete: false` and the panel says there is no date to promise
+  instead of showing one.
+- A working day is `hours_per_week / 5`; weekends are skipped; a junior takes
+  1.3x the hours, a senior 0.85x. Those constants are printed in the panel under
+  "How these dates are worked out", because they move the answer.
+- The panel is `src/components/TeamSimulator.jsx` in a `Sheet`, opened from the
+  overflow menu as `Team simulator`. It reads the project and changes nothing
+  in it: no requirement, status, effort or scenario is written.
+- `/api/team` is a rewrite to `/api/scenarios` in `vercel.json`, and
+  `service.team_plan` rides the `scenarios` branch with a `team-*` verb. The
+  hosting plan allows twelve serverless functions and the repository has twelve,
+  so a new endpoint would be a thirteenth. Keep it that way: add the verb, not
+  the file.
 
 ## The guide and the walkthrough
 

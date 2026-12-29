@@ -10,6 +10,7 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 - Links the requirements into a directed, cycle-checked dependency graph.
 - Simulates one new requirement in an isolated copy: the existing requirements it touches, the dependencies it adds, the downstream requirements it implies, the effort delta with shared work counted once, new risks and open decisions.
 - Applies only when asked. Apply returns the updated project and an updated brief; discard leaves the baseline untouched.
+- Schedules the same scope against a team you describe (skills, experience, hours a week), says who does what and when it finishes, names what holds the date, answers "what if this person is away", and compares team sizes. Every hour comes from the effort engine; a task nobody can do is reported, not reassigned.
 - Effort figures are illustrative ranges in engineering hours, never commitments.
 - Ships an in-app user guide and a first-visit walkthrough over the real controls (`src/guide/` in the repository). It is client-only, needs no backend and never blocks a plain HTTP fetch of the page.
 
@@ -29,6 +30,7 @@ The app is at https://briefready-scope-twin-1ccv.vercel.app/ and the API is same
 | POST | `/api/simulate` | `{"project": {...}, "change": "..."}` | `change`, `impact`, `twin`, `twin_fingerprint`, `baseline_fingerprint`, `baseline_unchanged`, `engine` |
 | POST | `/api/apply` | `{"twin": {...}}` | `project`, `fingerprint`, `brief` |
 | POST | `/api/alternatives` | `{"analysis": {...}, "requirement_id": "R4"}` | `current`, `alternatives[]` with effort and impact; `action: "apply"` returns the recomputed analysis plus `change` |
+| POST | `/api/team` | `{"requirements": [...], "team": [...], "action": "team-plan"}` | `scope`, `team`, `schedule` (tasks, members, bottlenecks, unassigned, critical), and `away` when an absence was asked for; `team-presets` and `team-compare` answer with `configurations` and `rows` |
 | GET | `/api/health` | none | service status, the extraction chain, an example brief and change |
 | GET | `/api/models` | none | the model chain each configured key would call |
 

@@ -37,6 +37,12 @@ and a PDF.
 - **Review.** Four reviewer lenses — client, developer, user, security — with
   conflicts, a debate pass, missing requirements and one consolidated
   assessment.
+- **Team simulator.** The same scope, given to a team you describe: who, which
+  skills, how many hours a week, how experienced. It puts every work item on a
+  calendar in dependency order, shows who does what and what holds the date,
+  answers "what if this person is away", and compares team sizes side by side.
+  The hours are the effort panel's own, and a task nobody can do is reported
+  rather than reassigned.
 - **The client document.** An updated brief with acceptance criteria, questions,
   risks and the effort range; two versions (a one-to-two page client brief and
   the full scope); a two-column change log, the brief as received against the

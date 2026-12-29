@@ -671,6 +671,188 @@
           }
         }
       }
+    },
+    "/api/team": {
+      "post": {
+        "tags": [
+          "plan"
+        ],
+        "summary": "The same scope against a team you describe: who does what, when it finishes, what holds the date.",
+        "operationId": "team",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "team-plan",
+                      "team-presets",
+                      "team-compare"
+                    ],
+                    "default": "team-plan"
+                  },
+                  "start_date": {
+                    "type": "string",
+                    "description": "ISO date the project starts. Defaults to today."
+                  },
+                  "requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "depends_on": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "work_items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "hours": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "team": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "junior",
+                            "mid",
+                            "senior"
+                          ]
+                        },
+                        "hours_per_week": {
+                          "type": "number"
+                        },
+                        "skills": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "configurations": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "away": {
+                    "type": "object",
+                    "properties": {
+                      "dev_id": {
+                        "type": "string"
+                      },
+                      "whole_project": {
+                        "type": "boolean"
+                      },
+                      "from_day": {
+                        "type": "number"
+                      },
+                      "days": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "requirements"
+                ]
+              },
+              "example": {
+                "action": "team-plan",
+                "start_date": "2026-12-29",
+                "requirements": [
+                  {
+                    "id": "R1",
+                    "title": "Account sign-up",
+                    "category": "Authentication",
+                    "status": "confirmed",
+                    "depends_on": [],
+                    "work_items": [
+                      {
+                        "key": "auth_core",
+                        "label": "Account sign-up, sign-in and session handling",
+                        "hours": 18
+                      }
+                    ]
+                  }
+                ],
+                "team": [
+                  {
+                    "id": "D1",
+                    "name": "Ana",
+                    "level": "senior",
+                    "hours_per_week": 40,
+                    "skills": [
+                      "backend"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "schedule with tasks[], members[], bottlenecks[], unassigned[], critical[]; or rows[] for team-compare; or configurations[] for team-presets"
+          }
+        }
+      }
     }
   },
   "components": {

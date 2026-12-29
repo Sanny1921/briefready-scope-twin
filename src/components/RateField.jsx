@@ -16,7 +16,9 @@ export default function RateField({ rate, onRate, className = 's-rate', hintClas
   }, [rate])
 
   const accept = (raw) => {
-    const digits = String(raw).replace(/[^0-9]/g, '')
+    const typed = String(raw)
+    const digits = typed.replace(/[^0-9]/g, '')
+    const stripped = typed !== digits
     if (!digits) {
       setDraft('')
       setMessage('Enter a whole number of rupees, at least 1.')
@@ -35,7 +37,7 @@ export default function RateField({ rate, onRate, className = 's-rate', hintClas
       if (onRate) onRate(value)
       return
     }
-    setMessage('')
+    setMessage(stripped ? 'Only whole rupees: anything that is not a digit was ignored.' : '')
     setDraft(String(value))
     if (onRate && value !== rate) onRate(value)
   }

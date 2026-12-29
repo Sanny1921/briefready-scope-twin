@@ -27,6 +27,32 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
     )
   }, [term])
 
+  const revealSection = (id) => {
+    // A section opened near the bottom of the panel would show its body off
+    // screen, which reads as nothing happening.
+    requestAnimationFrame(() => {
+      const node = document.getElementById(`guide-sec-${id}`)
+      if (node && node.scrollIntoView) node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    })
+  }
+
+  // A search result is a way into the guide, not a toggle: pressing one clears
+  // the search and opens the section it names, so the press does what the row
+  // looks like it will do.
+  const chooseSection = (id) => {
+    if (term) {
+      setQuery('')
+      setOpenId(id)
+      setTimeout(() => revealSection(id), 60)
+      return
+    }
+    setOpenId((current) => {
+      const next = current === id ? '' : id
+      if (next) revealSection(id)
+      return next
+    })
+  }
+
   const tourLine =
     status === 'tour'
       ? 'The tour is open on screen. Leave it and come back here whenever you like.'
@@ -123,24 +149,13 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
                   type="button"
                   className="guide-section-head"
                   aria-expanded={open}
-                  onClick={() =>
-                    setOpenId((current) => {
-                      const next = current === section.id ? '' : section.id
-                      // A section opened near the bottom of the panel would show
-                      // its body off screen, which reads as nothing happening.
-                      if (next) {
-                        requestAnimationFrame(() => {
-                          const node = document.getElementById(`guide-sec-${section.id}`)
-                          if (node && node.scrollIntoView) node.scrollIntoView({ block: 'start', behavior: 'smooth' })
-                        })
-                      }
-                      return next
-                    })
-                  }
+                  onClick={() => chooseSection(section.id)}
                 >
                   <span>{section.title}</span>
                   <span className="guide-section-mark" aria-hidden="true">
-                    {open ? '−' : '+'}
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                      <path d="M2.4 3.8L5 6.4l2.6-2.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </span>
                 </button>
                 {open ? (
@@ -152,7 +167,7 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
                       ))}
                     </ul>
                     {section.stepId ? (
-                      <button type="button" className="guide-inline-link" onClick={() => onStart(section.stepId)}>
+                      <button type="button" className="guide-inline-link guide-showme" onClick={() => onStart(section.stepId)}>
                         Show me in the app
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                           <path d="M2 6h7M6 3l3 3-3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -167,7 +182,11 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
         </div>
 
         <div className="guide-drawer-foot">
-          <button type="button" className="guide-inline-link" onClick={onRestart}>
+          <button type="button" className="guide-inline-link guide-restart" onClick={onRestart}>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M12.2 7a5.2 5.2 0 1 1-1.6-3.7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path d="M12.4 1.9v3.4H9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
             Restart the walkthrough from the beginning
           </button>
         </div>

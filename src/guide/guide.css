@@ -989,3 +989,188 @@
   outline: 2px solid #f47716;
   outline-offset: 2px;
 }
+
+/* ---- Everything in the guide a person can press has to look pressable ------
+   The resting state carries the cue (a bordered mark, a real button shape), and
+   the pointer or the keyboard turns the whole row into the chosen look: peach
+   tint, an orange edge down its left side, and heavier text. */
+.guide-section-head {
+  position: relative;
+  border-radius: 10px;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.guide-section-head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #f47716;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.guide-section-head:hover::before,
+.guide-section-head:focus-visible::before {
+  opacity: 1;
+}
+
+.guide-section-head:hover,
+.guide-section-head:focus-visible {
+  background: #fff1e3;
+  color: #a8470b;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(244, 119, 22, 0.35);
+}
+
+/* The mark is a control, not a character: a bordered square that turns orange
+   under the pointer and fills when the section is open. */
+.guide-section-mark {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.18s ease;
+}
+
+.guide-section-mark svg {
+  transition: transform 0.18s ease;
+}
+
+.guide-section[data-open='true'] .guide-section-mark svg {
+  transform: rotate(180deg);
+}
+
+.guide-section-head:hover .guide-section-mark,
+.guide-section-head:focus-visible .guide-section-mark {
+  border-color: #f47716;
+  background: #fff;
+  color: #f47716;
+}
+
+.guide-section[data-open='true'] .guide-section-mark {
+  border-color: #f47716;
+  background: #f47716;
+  color: #fff;
+}
+
+/* The close control reads as a button at rest, not as a floating glyph. */
+.guide-drawer .guide-x {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.guide-drawer .guide-x:hover,
+.guide-drawer .guide-x:focus-visible {
+  background: #fff1e3;
+  border-color: #f47716;
+  color: #a8470b;
+  box-shadow: inset 0 0 0 1px rgba(244, 119, 22, 0.35);
+}
+
+/* The tour buttons in the guide: a tinted, edged row under the pointer. */
+.guide-drawer .guide-btn-ghost:hover,
+.guide-drawer .guide-btn-ghost:focus-visible {
+  background: #fff1e3;
+  border-color: #f47716;
+  color: #a8470b;
+  box-shadow: inset 3px 0 0 #f47716;
+}
+
+.guide-drawer .guide-btn-primary:hover,
+.guide-drawer .guide-btn-primary:focus-visible {
+  background: var(--cta-hover);
+  box-shadow: 0 0 0 3px rgba(244, 119, 22, 0.22);
+}
+
+.guide-drawer .guide-x:focus-visible,
+.guide-drawer .guide-btn:focus-visible,
+.guide-drawer .guide-inline-link:focus-visible,
+.guide-drawer .guide-search-clear:focus-visible {
+  outline: 2px solid #f47716;
+  outline-offset: 2px;
+}
+
+/* "Show me in the app" and "Restart the walkthrough" are controls, so they get
+   a button shape and the same highlight instead of underlined text. */
+.guide-showme {
+  margin-top: 12px;
+  padding: 6px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.guide-showme:hover,
+.guide-showme:focus-visible {
+  background: #fff1e3;
+  border-color: #f47716;
+  color: #a8470b;
+  box-shadow: inset 3px 0 0 #f47716;
+  text-decoration: none;
+}
+
+.guide-restart {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.guide-restart:hover,
+.guide-restart:focus-visible {
+  background: #fff1e3;
+  border-color: #f47716;
+  color: #a8470b;
+  box-shadow: inset 3px 0 0 #f47716;
+  text-decoration: none;
+}
+
+.guide-search-clear {
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.guide-search-clear:hover,
+.guide-search-clear:focus-visible {
+  background: #fff1e3;
+  border-color: #f47716;
+  color: #a8470b;
+}
+
+/* One clear control, not two: the field's own Clear button replaces the
+   browser's built-in cancel glyph. */
+.guide-search input::-webkit-search-cancel-button,
+.guide-search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}

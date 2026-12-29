@@ -101,6 +101,7 @@ export default function TopNavigation({
             type="button"
             className="s-nav-btn s-newbrief-btn"
             onClick={onNewBrief}
+            aria-label="New brief"
             title="Start again with a new brief"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -188,9 +189,6 @@ export default function TopNavigation({
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onProjects)}>
                 {projectCount > recent.length ? `All projects · ${projectCount}` : 'Manage projects'}
               </button>
-              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onNewBrief)}>
-                New brief
-              </button>
             </div>
           ) : null}
         </div>
@@ -237,9 +235,6 @@ export default function TopNavigation({
                 </button>
               ) : null}
               <div className="s-menu-div" />
-              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onNewBrief)}>
-                New brief
-              </button>
             </div>
           ) : null}
         </div>

@@ -6599,9 +6599,10 @@ textarea:focus {
   color: #b3261e;
 }
 
-/* New brief lives in the desktop header; on a phone it stays in the folder. */
+/* New brief is one control, in the header, at every width: the word drops on a
+   phone and the icon keeps the name. */
 @media (max-width: 900px) {
-  .s-newbrief-btn {
+  .s-newbrief-btn .s-nav-label {
     display: none;
   }
 }

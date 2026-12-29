@@ -7340,3 +7340,54 @@ textarea:focus {
   font-size: 12.5px;
   color: #1f6b3a;
 }
+
+/* The client's answer on the link, read back inside the app. */
+.xp-answer {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fdfcfa;
+}
+
+.xp-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xp-answer-head h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.xp-answer-head .s-btn {
+  margin-left: auto;
+}
+
+.xp-answer-kind {
+  margin: 6px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.xp-answer[data-answer="approved"] .xp-answer-kind {
+  color: var(--confirmed);
+}
+
+.xp-answer[data-answer="corrections"] .xp-answer-kind {
+  color: var(--unclear);
+}
+
+.xp-answer-note {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}

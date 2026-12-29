@@ -120,6 +120,8 @@ def route(request, action: str) -> None:
             verb = str(body.get("action") or "build").lower()
             if verb == "share":
                 send_json(request, 200, service.share_export(body))
+            elif verb == "respond":
+                send_json(request, 200, service.respond_export(body))
             elif verb == "get":
                 send_json(request, 200, service.load_export(body))
             elif verb == "download":

@@ -7,6 +7,7 @@ import {
   downloadBriefFile,
   downloadText,
   fileStem,
+  loadSharedBrief,
   shareBriefDocument,
 } from '../lib/exportbrief.js'
 
@@ -44,6 +45,9 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const [failure, setFailure] = useState(null)
   const [loading, setLoading] = useState(true)
   const [share, setShare] = useState(null)
+  // The client's answer on the link that is on screen: null until we ask, then
+  // the list the server holds for that share id.
+  const [answers, setAnswers] = useState(null)
   // One action in flight at a time, named: a button that is working says so, and
   // the other buttons do not pretend to be working too.
   const [pending, setPending] = useState(null)
@@ -142,6 +146,7 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     try {
       const result = await shareBriefDocument({ analysis, project, baseline, changeText, variant })
       setShare({ ...result, variant })
+      setAnswers(null)
       setDone({
         where: 'share',
         text: share ? 'New link made. The old one stops working.' : 'Link created. Copy it to send it.',
@@ -156,6 +161,26 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
         // so, or the user throws away a link that is fine.
         sentence: share ? `${sentence} The link above still works.` : sentence,
         retry: createShare,
+      })
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const checkAnswer = async () => {
+    if (!share) return
+    setPending('answer')
+    setFailure(null)
+    try {
+      const data = await loadSharedBrief(share.share_id)
+      setAnswers(data.responses || [])
+    } catch (problem) {
+      logFailure('export-answer', problem)
+      setFailure({
+        where: 'share',
+        title: 'The answer could not be read',
+        sentence: describe('share', problem).sentence,
+        retry: checkAnswer,
       })
     } finally {
       setPending(null)
@@ -280,6 +305,45 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
           </div>
         )}
         {banner('share')}
+        {share ? (
+          <div className="xp-answer" data-answer={answers && answers.length ? answers[0].answer : 'none'}>
+            <div className="xp-answer-head">
+              <h4>The client&rsquo;s answer</h4>
+              <button
+                type="button"
+                className="s-btn s-btn-ghost"
+                onClick={checkAnswer}
+                disabled={pending === 'answer'}
+              >
+                {pending === 'answer' ? 'Checking…' : 'Check for an answer'}
+              </button>
+            </div>
+            {answers === null ? (
+              <p className="xp-link-note">
+                Approving or asking for corrections happens on the link itself. Check here for what came back.
+              </p>
+            ) : answers.length ? (
+              <div className="xp-answer-body">
+                <p className="xp-answer-kind">
+                  {answers[0].answer === 'approved' ? 'Approved' : 'Corrections requested'}
+                  {answers[0].name ? ` — ${answers[0].name}` : ''}
+                </p>
+                {answers[0].note ? <p className="xp-answer-note">“{answers[0].note}”</p> : null}
+                <p className="xp-link-note">
+                  {new Date(answers[0].created_at).toLocaleString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                  {answers.length > 1 ? ` · ${answers.length} answers on this link` : ''}
+                </p>
+              </div>
+            ) : (
+              <p className="xp-link-note">Nobody has answered this link yet.</p>
+            )}
+          </div>
+        ) : null}
       </section>
 
       <section className="xp-files" aria-labelledby="xp-files-title">

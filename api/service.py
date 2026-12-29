@@ -617,10 +617,51 @@ def load_export(body: Dict[str, Any]) -> Dict[str, Any]:
     share_id = str(body.get("share_id") or "").strip()
     if not share_id:
         raise ValueError("A share id is required.")
-    found = store.backend().get_export(share_id)
+    backend = store.backend()
+    try:
+        found = backend.get_export(share_id)
+    except Exception:  # noqa: BLE001 - a malformed id is not a server fault
+        found = None
     if not found:
         raise ValueError("That shared brief no longer exists.")
+    try:
+        found["responses"] = backend.list_share_responses(share_id)
+    except Exception:  # noqa: BLE001
+        found["responses"] = []
     return found
+
+
+def respond_export(body: Dict[str, Any]) -> Dict[str, Any]:
+    """The client's answer on a shared brief: approved, or what needs changing.
+
+    This is the write half of the share link. The client needs no account: the
+    share id is the only key, and the answer is stored against it so the person
+    who sent the link reads it back inside the app. A correction without words
+    is refused, because an empty correction is not an answer.
+    """
+    share_id = str(body.get("share_id") or "").strip()
+    if not share_id:
+        raise ValueError("A share id is required.")
+    answer = str(body.get("answer") or "").strip().lower()
+    if answer in ("approve", "approved", "yes"):
+        answer = "approved"
+    if answer in ("correct", "corrections", "request-corrections", "change"):
+        answer = "corrections"
+    if answer not in ("approved", "corrections"):
+        raise ValueError("Say whether you approve the scope or are asking for corrections.")
+    note = _short(str(body.get("note") or "").strip(), 2000)
+    if answer == "corrections" and len(note) < 4:
+        raise ValueError("Say what needs to change, in a sentence.")
+    name = _short(str(body.get("name") or "").strip(), 120)
+    backend = store.backend()
+    try:
+        found = backend.get_export(share_id)
+    except Exception:  # noqa: BLE001
+        found = None
+    if not found:
+        raise ValueError("That shared brief no longer exists.")
+    saved = backend.save_share_response(share_id, answer, note, name)
+    return {"response": saved, "responses": backend.list_share_responses(share_id)}
 
 
 def usable_document(value: Any) -> bool:

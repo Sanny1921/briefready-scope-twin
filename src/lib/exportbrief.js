@@ -57,6 +57,20 @@ export async function loadSharedBrief(shareId) {
   return data
 }
 
+// The client's half of the link: approved, or what needs to change. The share id
+// is the only key, so no account is needed on either side.
+export async function respondToBrief({ shareId, answer, note, name }) {
+  const data = await post('/api/export', {
+    action: 'respond',
+    share_id: shareId,
+    answer,
+    note: note || '',
+    name: name || '',
+  })
+  if (!data.response) throw fail('shape', 'The answer was not saved')
+  return data
+}
+
 export async function downloadBriefFile({ format, document: doc, analysis, project, baseline, changeText, preparedFor, variant }) {
   // The file is typeset on the server: a real PDF, or a real .docx. It arrives
   // base64-encoded inside the JSON reply and is saved as bytes, never as text.

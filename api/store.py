@@ -59,6 +59,14 @@ create table if not exists decisions (
   created_at text not null,
   primary key (project_id, fingerprint, requirement_id, kind)
 );
+create table if not exists share_responses (
+  id text primary key,
+  share_id text not null,
+  answer text not null,
+  note text not null,
+  name text not null,
+  created_at text not null
+);
 """
 
 
@@ -142,6 +150,13 @@ class Store:
         raise NotImplementedError
 
     def get_export(self, export_id: str) -> Optional[Dict[str, Any]]:
+        raise NotImplementedError
+
+    def save_share_response(self, share_id: str, answer: str, note: str,
+                            name: str) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def list_share_responses(self, share_id: str) -> List[Dict[str, Any]]:
         raise NotImplementedError
 
 
@@ -344,6 +359,27 @@ class SQLiteStore(Store):
         return {"share_id": row["id"], "title": row["title"], "created_at": row["created_at"],
                 "fingerprint": row["fingerprint"], "document": document}
 
+    def save_share_response(self, share_id, answer, note, name):
+        response_id = _new_id().replace("-", "")[:20]
+        now = _now()
+        with self._connect() as conn:
+            conn.execute(
+                "insert into share_responses (id, share_id, answer, note, name, created_at)"
+                " values (?,?,?,?,?,?)",
+                (response_id, share_id, answer, note or "", name or "", now),
+            )
+        return {"response_id": response_id, "share_id": share_id, "answer": answer,
+                "note": note or "", "name": name or "", "created_at": now}
+
+    def list_share_responses(self, share_id):
+        with self._connect() as conn:
+            rows = conn.execute(
+                "select * from share_responses where share_id=? order by created_at desc",
+                (share_id,),
+            ).fetchall()
+        return [{"response_id": row["id"], "answer": row["answer"], "note": row["note"],
+                 "name": row["name"], "created_at": row["created_at"]} for row in rows]
+
 
 class PostgresStore(SQLiteStore):
     """The same interface over Postgres, through the pooler.
@@ -362,6 +398,7 @@ class PostgresStore(SQLiteStore):
         "brief_exports": ["id", "project_id", "fingerprint", "title", "document", "created_at"],
         "decisions": ["project_id", "fingerprint", "requirement_id", "kind",
                       "title_snapshot", "status_snapshot", "created_at"],
+        "share_responses": ["id", "share_id", "answer", "note", "name", "created_at"],
     }
 
     def __init__(self, dsn: str):

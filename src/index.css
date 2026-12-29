@@ -3379,3 +3379,206 @@ table.grid td:first-child {
     flex: 1 1 100%;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The diff, side by side: the brief as received on the left, the updated brief
+   on the right, the reason under each pair. A client reads across, not down.
+   --------------------------------------------------------------------------- */
+
+.bd-diff {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bd-diff-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #f7f4ef;
+  border-bottom: 1px solid var(--line);
+}
+
+.bd-diff-head span {
+  padding: 8px 12px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.bd-diff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+}
+
+.bd-diff-row:last-child {
+  border-bottom: 0;
+}
+
+.bd-diff-cell {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.bd-diff-before {
+  color: var(--text-3);
+  border-right: 1px solid var(--line);
+}
+
+.bd-diff-after {
+  color: var(--text);
+}
+
+.bd-diff-kind {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.bd-diff-row[data-kind="added"] .bd-diff-kind {
+  background: var(--proposed-bg);
+  color: var(--proposed);
+}
+
+.bd-diff-row[data-kind="removed"] .bd-diff-kind {
+  background: var(--missing-bg);
+  color: var(--missing);
+}
+
+.bd-diff-row[data-kind="changed"] .bd-diff-kind {
+  background: var(--unclear-bg);
+  color: var(--unclear);
+}
+
+.bd-diff-row[data-kind="from_brief"] .bd-diff-kind {
+  background: var(--confirmed-bg);
+  color: var(--confirmed);
+}
+
+.bd-diff-now {
+  font-weight: 600;
+}
+
+.bd-diff-why {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------------------
+   The question the shared page asks: approve, or say what needs to change.
+   --------------------------------------------------------------------------- */
+
+.bd-answer {
+  max-width: 760px;
+  margin: 18px auto 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 24px 28px 26px;
+  box-shadow: 0 1px 2px rgba(25, 43, 69, 0.04);
+}
+
+.bd-answer h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.bd-answer-lead {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.bd-answer-label {
+  display: block;
+  margin: 12px 0 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.bd-answer-optional {
+  font-weight: 400;
+  color: var(--text-4);
+}
+
+.bd-answer-note {
+  min-height: 86px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.bd-answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.bd-answer-error {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: #b3261e;
+}
+
+.bd-answer-done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.bd-answer-saved {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #1f6b3a;
+  font-weight: 600;
+}
+
+.bd-answer-quote {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line-strong);
+  background: #faf8f5;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.bd-answer-meta {
+  margin: 0 0 4px;
+  font-size: 11.5px;
+  color: var(--text-4);
+}
+
+@media (max-width: 640px) {
+  .bd-answer {
+    padding: 20px 18px 22px;
+  }
+  .bd-diff-head,
+  .bd-diff-row {
+    grid-template-columns: 1fr;
+  }
+  .bd-diff-before {
+    border-right: 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .bd-diff-head span + span {
+    display: none;
+  }
+}

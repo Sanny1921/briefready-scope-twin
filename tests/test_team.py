@@ -91,12 +91,25 @@ class TeamPlanTests(unittest.TestCase):
         self.assertIn("nobody who can do it", titles)
 
     def test_a_whole_project_absence_removes_that_skill(self):
-        team = self.presets[1]["team"]
-        result = teamplan.plan(dict(self.body, team=team, away={"dev_id": team[0]["id"], "whole_project": True}), engine)
+        """The only back end developer gone is back end work with nobody on it."""
+        team = [
+            {"id": "D1", "name": "Ana", "level": "senior", "hours_per_week": 40, "skills": ["backend", "data", "devops"]},
+            {"id": "D2", "name": "Bo", "level": "mid", "hours_per_week": 40, "skills": ["frontend", "content"]},
+        ]
+        result = teamplan.plan(dict(self.body, team=team, away={"dev_id": "D1", "whole_project": True}), engine)
         away = result["away"]
         self.assertIsNotNone(away)
         self.assertFalse(away["schedule"]["complete"])
         self.assertTrue(away["schedule"]["unassigned"])
+
+    def test_a_team_that_overlaps_absorbs_an_absence(self):
+        """A lead who covers everything gone is a later date, not a hole."""
+        team = self.presets[2]["team"]
+        result = teamplan.plan(dict(self.body, team=team, away={"dev_id": team[0]["id"], "whole_project": True}), engine)
+        after = result["away"]["schedule"]
+        self.assertTrue(after["complete"])
+        self.assertEqual(after["unassigned"], [])
+        self.assertGreater(after["working_days"], result["schedule"]["working_days"])
 
     def test_a_short_absence_moves_the_date_and_never_overlaps(self):
         team = self.presets[1]["team"]

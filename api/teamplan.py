@@ -289,40 +289,39 @@ def normalise_team(raw: Any) -> List[Dict[str, Any]]:
 
 
 def preset_team(requirements: List[Dict[str, Any]], effort: Dict[str, Any], size: int) -> List[Dict[str, Any]]:
-    """A team of `size` developers whose skills cover the scope's own mix.
+    """A team of `size` developers whose skills fit the scope's own mix.
 
-    Disciplines are handed out biggest first to the developer carrying the
-    fewest hours so far, so two developers split the scope instead of one
-    hoarding it. A single developer covers everything, because a team of one
-    is a real answer to "how long if it is just me".
+    A small team is not five specialists: the first developer is the lead and
+    covers everything, the second covers the three heaviest areas, and every
+    later developer covers the heaviest two. That is what a real two or three
+    person team looks like, and it is what makes "what if someone is away" a
+    real question instead of a list of holes.
     """
     size = max(1, min(MAX_TEAM, int(size)))
     tasks = build_tasks(requirements, effort)
     by_discipline: Dict[str, float] = {}
     for task in tasks:
         key = task["discipline"]
-        by_discipline[key] = by_discipline.get(key, 0.0) + task["hours"]
-    load = sorted(by_discipline.items(), key=lambda item: (-item[1], item[0]))
-    skills: List[List[str]] = [[] for _ in range(size)]
-    carried = [0.0] * size
-    for discipline, hours in load:
-        if discipline == "any":
+        if key == "any":
             continue  # any developer can take it, so it needs no owner
-        target = min(range(size), key=lambda index: (carried[index], index))
-        skills[target].append(discipline)
-        carried[target] += hours
-    if size == 1:
-        skills[0] = [item["key"] for item in DISCIPLINES]
-    else:
-        # A team bigger than the scope's discipline mix is not a team of idle
-        # people: the extra developers take the heaviest discipline, so the
-        # biggest task can be split.
-        heaviest = load[0][0] if load else "any"
-        if heaviest == "any" and len(load) > 1:
-            heaviest = load[1][0]
-        for index in range(size):
-            if not skills[index]:
-                skills[index] = [heaviest] if heaviest != "any" else [item["key"] for item in DISCIPLINES]
+        by_discipline[key] = by_discipline.get(key, 0.0) + task["hours"]
+    ordered = [key for key, _hours in sorted(by_discipline.items(), key=lambda item: (-item[1], item[0]))]
+    every = [item["key"] for item in DISCIPLINES]
+    if not ordered:
+        ordered = list(every)
+
+    def take(count: int, offset: int = 0) -> List[str]:
+        picks = ordered[offset:offset + count]
+        return picks or ordered[:1]
+
+    skills: List[List[str]] = []
+    for index in range(size):
+        if index == 0:
+            skills.append(list(every))
+        elif index == 1:
+            skills.append(take(3))
+        else:
+            skills.append(take(2, 1) if len(ordered) > 2 else take(2))
 
     members: List[Dict[str, Any]] = []
     for index in range(size):
@@ -330,17 +329,17 @@ def preset_team(requirements: List[Dict[str, Any]], effort: Dict[str, Any], size
             level = "senior"
         elif index == 0:
             level = "senior"
-        elif size == 2:
+        elif index == 1:
             level = "mid"
         else:
-            level = "mid" if index == 1 else "junior"
+            level = "junior"
         members.append(
             {
                 "id": "D%d" % (index + 1),
                 "name": "Developer %d" % (index + 1),
                 "level": level,
                 "hours_per_week": DEFAULT_HOURS_PER_WEEK,
-                "skills": [item["key"] for item in DISCIPLINES if item["key"] in skills[index]],
+                "skills": [item for item in every if item in skills[index]],
             }
         )
     return members
@@ -832,6 +831,8 @@ def presets(body: Dict[str, Any], engine: Any) -> Dict[str, Any]:
         )
     return {
         "configurations": configs,
+        "disciplines": [dict(item) for item in DISCIPLINES],
+        "levels": [{"key": key, "label": LEVELS[key]["label"], "note": LEVELS[key]["note"]} for key in LEVEL_ORDER],
         "scope": {
             "requirements": len(requirements),
             "tasks": len(effort.get("lines") or []),
@@ -849,7 +850,7 @@ def compare(body: Dict[str, Any], engine: Any) -> Dict[str, Any]:
         raise ValueError("Add at least one team configuration to compare.")
     start_date = body.get("start_date")
     rows: List[Dict[str, Any]] = []
-    for index, config in enumerate(configs[:4], start=1):
+    for index, config in enumerate(configs[:6], start=1):
         if not isinstance(config, dict):
             continue
         members = normalise_team(config.get("team"))

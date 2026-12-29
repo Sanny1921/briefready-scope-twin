@@ -73,7 +73,13 @@ the interface.
   The welcome appears once; `Guide` in the header reopens the panel, resumes a
   paused run or restarts it.
 - `src/guide/guideContent.js` is the written guide. A section for a feature
-  that is not built yet must say so.
+  that is not built yet must say so. Every sentence names a control that exists,
+  in the words on the screen: a line about a menu entry that was moved or removed
+  is a bug, not a rough edge.
+- The guide has one entry point: the Guide button in the top navigation
+  (`GuideButton`, `data-tour="help"`). It is not repeated in the overflow menu.
+  Share in the header is the only way to export; the menu carries no export
+  entry either.
 - The welcome is first visit only. The visit is claimed in
   `localStorage["briefready:tour:v1"]` the moment the welcome is shown, so a
   reload, a second tab, finishing, skipping or exiting never brings it back;

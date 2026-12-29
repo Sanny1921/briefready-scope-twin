@@ -1,26 +1,31 @@
 /*
-  The written guide behind the Help button.
+  The written guide behind the Guide button.
 
   It follows the order a person actually works in: paste the brief, read what
   came back, look at the graph, ask what else would do the job, try a change,
-  keep and compare the versions worth keeping, then send the client something.
-  Every sentence here describes a screen that exists in this build. A section
-  without a `stepId` simply has no walkthrough step to jump to yet; it never
-  points at a step that is not there.
+  keep and compare the versions worth keeping, read it four ways, then send the
+  client something.
+
+  Every sentence here names a control that exists in this build, in the words
+  that control uses. The guide opens from one place only, the Guide button in
+  the header, and Share in the header is the only way to export. A section
+  without a `stepId` has no walkthrough step to jump to; it never points at a
+  step that is not there.
 */
 export const GUIDE_SECTIONS = [
   {
     id: 'getting-started',
     title: 'The whole flow, in order',
     stepId: 'brief',
-    intro: 'Scope Twin turns a client brief into a scope you can check, then lets you test a change before you commit to it.',
+    intro:
+      'Scope Twin turns a client brief into a scope you can check, then lets you test a change before you commit to it. This guide and the walkthrough both open from the Guide button in the header.',
     points: [
       'Paste the brief and press Analyse brief. You get requirements marked confirmed, unclear or missing, each with the sentence it came from.',
       'Look at the dependency graph to see what has to be built before what.',
-      'Open a requirement and ask what else would do the same job. You get the hours and the trade-offs, not just an opinion.',
+      'Open a requirement and press Could this be done another way? to see the hours and the trade-offs of the other approaches.',
       'Type one change and press Simulate impact. You see the before and after without touching the project.',
-      'Keep the versions worth keeping, compare them, and promote the one you pick.',
-      'Send the client a one page brief or a share link. The full document stays available for your own team.',
+      'Save the changes worth keeping as scenarios, compare two to four of them, and promote the one you pick.',
+      'Press Share in the header for the client brief, the full document, a share link, a PDF or a Word file. Export lives inside Share, not in a menu of its own.',
       'Nothing needs an account. Analysed briefs are saved in this browser under Projects.',
     ],
   },
@@ -31,8 +36,9 @@ export const GUIDE_SECTIONS = [
     intro: 'The brief is read in two passes: a rules pass that always runs, then a model pass when one is available.',
     points: [
       'Paste the client brief and press Analyse brief. A rough paragraph is enough to start; nothing is judged on polish.',
-      'Reading usually takes five to ten seconds, and the screen says what it is doing while it works.',
-      'If the model is not available the rules pass still returns a scope, and the screen says that is what happened.',
+      'Reading takes a few seconds, and the screen says what it is doing while it works.',
+      'The card above the result says which pass produced it: rule-based extraction, or AI extraction when a model answered.',
+      'The band over the list counts the requirements, the status mix, the dependency links, the effort range and the blockers.',
       'A specific brief produces a sharper scope. A vague sentence comes back as unclear instead of being filled in silently.',
     ],
   },
@@ -46,7 +52,7 @@ export const GUIDE_SECTIONS = [
       'Unclear means the brief mentions it but leaves the detail open. It needs a client answer.',
       'Missing means the project implies it and the brief never says it. That is a client question, not a guess.',
       'Proposed means Scope Twin suggested it. It is never counted as agreed.',
-      'Select a requirement to see its evidence, its category, how confident the reading is, what it needs and what it unlocks.',
+      'Select a requirement to see its evidence, its category, how confident the reading is, what it depends on, its assumptions and the decision it needs from the client.',
     ],
   },
   {
@@ -57,22 +63,25 @@ export const GUIDE_SECTIONS = [
     points: [
       'Each card is one requirement, coloured by its state. A line means one requirement cannot be finished before the other.',
       'The requirements with the most lines pointing at them are the ones to settle first. They decide the order of the work.',
-      'Filter by state to see only the requirements that still need an answer.',
-      'Select a card to open it in the panel on the right.',
+      'The filter above the graph shows only the requirements in one state.',
+      'Select a card to open it in the inspector on the right.',
     ],
   },
   {
     id: 'alternatives',
     title: 'Ask what else would do the same job',
     stepId: 'alternatives',
-    intro: 'Inside a requirement, "Could this be done another way?" answers three questions: is it needed, how critical is it, and what else gets you the same outcome.',
+    intro:
+      'Inside a requirement, the button "Could this be done another way?" opens the alternatives panel. It stays closed until you press it, and everything in it is about that one requirement.',
     points: [
-      'Is it needed: essential, useful, optional or undecided, with the reason in plain words. A requirement nothing depends on yet is called optional rather than essential.',
+      'Other ways to get the same outcome: a table of approaches with the hours each one needs against the current approach, and the change as hours saved or added.',
+      'Open an approach for how it would work, its advantages, its trade-offs and what it changes.',
+      'Apply this approach writes it into the plan; nothing changes until you press it. Undo this change puts the previous approach back, and the original is kept on the requirement.',
+      'Is it needed: essential, useful, optional or undecided, with the reasons in plain words. A requirement nothing depends on yet is called optional rather than essential.',
       'How critical: a business level and a technical level, each with its own reason.',
-      'If you remove it: the hours saved, how many dependency links are lost, and what breaks.',
-      'Other ways to get the same outcome: each option shows the hours it adds or saves, the links it changes, how it works, what it keeps and what you give up.',
-      'Some categories have no curated options in this build. The panel says so and builds the options from that requirement\'s own work items instead of inventing one.',
-      'All of this is computed from your project. It is not a model opinion and it does not spend a model call.',
+      'If you remove it: the hours saved, how many dependency links are lost, what breaks and what risks it would introduce.',
+      'The written approaches come from the model reading this brief and this requirement. The hours, the links and the two levels are computed from your project, not from the model.',
+      'If the panel cannot answer, it says so and offers Try again. It never fills the gap with an invented option.',
     ],
   },
   {
@@ -81,44 +90,52 @@ export const GUIDE_SECTIONS = [
     stepId: 'simulate',
     intro: 'One change at a time, measured against the baseline you already have.',
     points: [
-      'Type one new requirement in Simulate a change and press Simulate impact. The project is not touched: the change is built beside it.',
-      'The result shows requirements, dependency links and the effort range before and after, with the change called out on its own line.',
-      'Below that: the requirements the change touches, the new risks it adds and the decisions still open.',
-      'Apply merges the change and moves the baseline. It asks once before it does that. Discard leaves the baseline exactly as it was.',
-      'Nothing runs on its own. The field only runs when you press the button.',
+      'Type one new requirement in Simulate a change and press Simulate impact. The project is not touched: the change is built beside it, and the panel says Baseline unchanged.',
+      'The result shows the requirements, the dependency links and the effort range before and after, with the change called out on its own line.',
+      'Below that: the requirements the change touches, the new risks it adds and the decisions it leaves open.',
+      'Apply to project asks once, in a line that says "Apply to the working project?", then merges the change and moves the baseline.',
+      'Discard simulation leaves the baseline exactly as it was. Nothing runs on its own: the field only runs when you press the button.',
     ],
   },
   {
     id: 'scenarios',
     title: 'Keep, compare and promote a scenario',
     stepId: 'scenarios',
-    intro: 'A scenario is a simulation you kept. Keep a few and compare them on the numbers that decide the conversation.',
+    intro:
+      'A scenario is a simulation you kept. Keep two or more and compare them on the numbers that decide the conversation.',
     points: [
       'In the simulation panel, name the change and press Save to Scenarios. It is kept without being applied, so the project stays as it is.',
-      'Open Scenarios from the menu in the header. Each saved scenario shows its requirement count, its links, its effort change and its risks.',
-      'Select two or more and press Compare selected. You get one table with the same numbers on every row, and a line under it names the most practical of them and says why.',
-      'Promote the one you pick to make it the working plan. The other scenarios stay where they are.',
-      'Scenarios live on the server against the project, so they survive a refresh. The first save of a project happens on its own after an analysis; if a scenario is saved before that has finished, the sheet waits for it.',
+      'One simulation is saved once. To keep a second, press Discard simulation, type the next change and simulate that.',
+      'Open Scenarios from the More actions menu in the header (the three dots). Each saved scenario shows its requirement count, its links, its effort change and its risks.',
+      'Tick two to four scenarios and press Compare. You get seven numbers for each one: requirements, dependency links, effort with the hours it adds, cost at the rate in the rail, complexity, new risks and open decisions.',
+      'The lowest value in a row is marked, and only when the scenarios actually differ. Above the table, a line names the most practical scenario and says which numbers decided it.',
+      'On a phone the same numbers appear as one card per scenario instead of a table.',
+      'Promote to the plan makes the one you pick the working plan. The other scenarios stay where they are.',
+      'Scenarios are kept on the server against the project, so they survive a refresh.',
     ],
   },
   {
     id: 'reviewers',
     title: 'Four reviewers read the plan first',
-    intro: 'Before you send anything, the same plan is read four ways: as the client, as the developer, as the user and as security.',
+    intro:
+      'Before you send anything, the same plan is read four ways: as the client, as the developer, as the user and as security.',
     points: [
-      'Open Four reviewers from the menu in the header. The summary comes first: what the four agree on, what is still open and what to settle before building.',
-      'Each finding says who raised it, how severe it is and what it would cost to ignore.',
-      'Mark a finding resolved once you have dealt with it. The count at the top keeps track of what is left.',
+      'Open Four reviewers from the More actions menu in the header.',
+      'Four cards sit at the top, one per reviewer: Client, Developer, User and Security. Each card carries its open count, a bar of its high, medium and low findings, and the one finding that matters most.',
+      "Press a card and the findings below become that reviewer's: each one names its requirement, its severity and what that reviewer wants.",
+      'Where two reviewers disagree, the other one answers on the same finding.',
+      'Mark a finding resolved once you have dealt with it, and the count at the top keeps track of what is left.',
+      'The sheet also groups the summary to take back to the client, the findings in full, where they disagree, what the brief never mentions, the questions for the client and what to settle before building.',
       'Resolved marks are kept on this device, so closing the sheet does not lose your place.',
     ],
   },
   {
     id: 'share-export',
-    title: 'Share or export for the client',
+    title: 'Share the brief with the client',
     stepId: 'share',
-    intro: 'One document, two versions, and one obvious way to send it.',
+    intro: 'One document, two versions, and one way in: Share in the header. Export lives inside it.',
     points: [
-      'Press Share in the header. It is the one way in: the brief, the link and the files are on the same sheet.',
+      'Press Share in the header. The brief, the link and the files are on one sheet.',
       'Client brief is one page, maybe two: what we understood, what we still need, the time and the money, and what changed. It has no IDs and no acceptance criteria.',
       'Full document is the whole scope, with every requirement and its acceptance criteria. Keep that one for your own team.',
       'Create a share link gives you a page the client can open with no account and nothing to install. Copy link puts it on your clipboard.',
@@ -132,11 +149,12 @@ export const GUIDE_SECTIONS = [
     points: [
       'Does it need an account? No. There is no sign-in, and nothing about the guide is sent anywhere.',
       'Where is my work kept? Analysed briefs are saved in this browser on this device. Saved scenarios and share links are kept on the server so they survive a refresh and reach another device.',
-      'Can I undo an applied change? Not inside the app. Applying rewrites the working project and its saved copy, so keep the previous fingerprint if you may need to go back.',
+      'Where is the export button? Inside Share in the header. It used to sit in the menu as well; that copy is gone, so there is one place to send a brief.',
+      'Can I undo an applied change? An applied simulation cannot be undone in the app: applying rewrites the working project and its saved copy, so keep the previous fingerprint if you may need to go back. An approach applied inside a requirement can be undone with Undo this change.',
       'Why is a requirement marked missing? The brief never mentions work the rest of the project implies. It is a question for the client, not a guess.',
-      'Why does the alternatives panel sometimes say there are no curated options? Only some categories have curated options in this build. The panel still gives you options built from that requirement\'s own work items, and says which is which.',
-      'What does the recommended line in a comparison mean? It is the saved scenario that does best on the numbers shown: fewer new links, less added effort, fewer open risks. It is a starting point for the conversation, not a decision made for you.',
-      'How do I see the walkthrough again? Press Guide in the header, then Start guided tour.',
+      'What if the alternatives panel comes back empty? It says the answer had no usable approaches and offers Try again. Nothing is invented to fill the gap.',
+      'What does the recommended line in a comparison mean? It is the saved scenario that does best on the seven numbers shown, and the line says which numbers decided it. It is a starting point for the conversation, not a decision made for you.',
+      'How do I see the walkthrough again? Press Guide in the header. The guide and the walkthrough open from the same drawer.',
     ],
   },
 ]

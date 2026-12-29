@@ -48,6 +48,9 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   // the other buttons do not pretend to be working too.
   const [pending, setPending] = useState(null)
   const [copyState, setCopyState] = useState(null)
+  // Every action says it happened: a file that downloaded and a link that was
+  // replaced are both silent otherwise, and silence reads as a failed press.
+  const [done, setDone] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const input = useRef(null)
 
@@ -103,8 +106,13 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     if (!doc) return
     setPending(format)
     setFailure(null)
+    setDone(null)
     try {
       await downloadBriefFile({ format, document: doc })
+      setDone({
+        where: format,
+        text: `${format === 'pdf' ? 'PDF' : 'Word file'} saved to your downloads.`,
+      })
     } catch (problem) {
       logFailure('export-file', problem)
       setFailure({
@@ -121,7 +129,9 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
   const saveMarkdown = () => {
     if (!doc) return
     const suffix = doc.variant === 'short' ? 'client-brief' : 'scope-brief'
-    downloadText(`${fileStem(doc.title)}-${suffix}.md`, doc.markdown)
+    const name = `${fileStem(doc.title)}-${suffix}.md`
+    downloadText(name, doc.markdown)
+    setDone({ where: 'md', text: `Markdown saved to your downloads as ${name}.` })
   }
 
   const createShare = async () => {
@@ -132,6 +142,10 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     try {
       const result = await shareBriefDocument({ analysis, project, baseline, changeText, variant })
       setShare({ ...result, variant })
+      setDone({
+        where: 'share',
+        text: share ? 'New link made. The old one stops working.' : 'Link created. Copy it to send it.',
+      })
     } catch (problem) {
       logFailure('export-share', problem)
       const sentence = describe('share', problem).sentence
@@ -200,6 +214,12 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
       </div>
 
       <p className="xp-version-note">{version.note}</p>
+
+      {done ? (
+        <p className="xp-done" role="status">
+          {done.text}
+        </p>
+      ) : null}
 
       <section className="xp-send" aria-labelledby="xp-send-title">
         <div className="xp-send-head">

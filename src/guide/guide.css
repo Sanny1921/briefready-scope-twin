@@ -119,6 +119,11 @@
   transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
+.guide-card[data-ready='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* A menu the person opened from a step wins over the step card: the card steps
    aside until the menu closes, so nothing it asks for is ever behind it. */
 .guide-card[data-yield='true'] {
@@ -127,10 +132,6 @@
   transition: opacity 0.16s ease;
 }
 
-.guide-card[data-ready='true'] {
-  opacity: 1;
-  transform: translateY(0);
-}
 
 .guide-card:focus-visible {
   outline: 2px solid var(--cta);
@@ -930,4 +931,33 @@
 .guide-card a,
 .guide-card input {
   pointer-events: auto;
+}
+
+/* A 320-wide phone has no room for a full-size card beside anything: the card
+   is tightened so it can sit clear of the control it names instead of on it. */
+@media (max-width: 380px) {
+  .guide-card {
+    padding: 12px 14px 10px;
+  }
+  .guide-title {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .guide-body,
+  .guide-points {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .guide-points li {
+    margin-bottom: 4px;
+  }
+  .guide-card-top {
+    margin-bottom: 4px;
+  }
+  .guide-foot {
+    margin-top: 6px;
+  }
+  .guide-actions {
+    margin-top: 8px;
+  }
 }

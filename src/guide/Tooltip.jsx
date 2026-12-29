@@ -40,8 +40,12 @@ function liveRect(selector, fallback) {
 // The card may never sit on the control it names, on any step. When none of the
 // sides has room, the card docks at the end of the window furthest from that
 // control instead of being dropped on top of it.
-function keepClear(candidate, size, anchor, viewport) {
-  if (!anchor || !intersects(candidate, size, anchor, 8)) return candidate
+function hitsAny(candidate, size, rects, pad = 8) {
+  return rects.some((rect) => rect && intersects(candidate, size, rect, pad))
+}
+
+function keepClear(candidate, size, anchor, viewport, avoid = []) {
+  if (!hitsAny(candidate, size, avoid.length ? avoid : [anchor])) return candidate
   const upper = anchor.top + anchor.height / 2 < viewport.height / 2
   const side = upper ? 'bottom' : 'top'
   const top = side === 'top' ? EDGE : Math.max(EDGE, viewport.height - size.height - EDGE)
@@ -52,7 +56,39 @@ function keepClear(candidate, size, anchor, viewport) {
   return { side, top, left, docked: true }
 }
 
-function place(rect, size, viewport, preferred) {
+// A card taller than the room left for it cannot dodge a control by moving
+// alone, so the page moves instead: the control is scrolled out from under the
+// card, which is the only way a small screen can show both.
+function settle(pos, size, guard, selector) {
+  if (!guard) return pos
+  const box = { top: pos.top, bottom: pos.top + size.height, left: pos.left, right: pos.left + size.width }
+  if (!intersects(box, size, guard, 8)) return pos
+  const delta = pos.top < guard.top ? -(box.bottom + 12 - guard.top) : guard.bottom + 12 - box.top
+  if (!delta) return pos
+  // The app scrolls inside its own panes, not the window, so the pane the
+  // control lives in is the thing to move.
+  let node = null
+  try {
+    node = selector ? document.querySelector(selector) : null
+  } catch (error) {
+    node = null
+  }
+  let scroller = null
+  let el = node ? node.parentElement : null
+  while (el && el !== document.body) {
+    const style = window.getComputedStyle(el)
+    if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 4) {
+      scroller = el
+      break
+    }
+    el = el.parentElement
+  }
+  if (scroller) scroller.scrollTop += delta
+  else window.scrollBy({ top: delta, behavior: 'auto' })
+  return pos
+}
+
+function place(rect, size, viewport, preferred, avoid = []) {
   const vw = viewport.width
   const vh = viewport.height
   const space = {
@@ -117,7 +153,7 @@ function place(rect, size, viewport, preferred) {
     side = candidate
     return clamp({ top: t, left: l })
   })
-  const clear = positions.find((candidate) => !intersects(candidate, size, rect))
+  const clear = positions.find((candidate) => !hitsAny(candidate, size, avoid.length ? avoid : [rect]))
   if (clear) return clear
   return positions[0] || clamp({ top, left })
 }
@@ -189,7 +225,10 @@ export default function Tooltip({
     const POPOVERS = '[role="menu"], [role="listbox"], .s-tryone-pop, .s-menu'
     const check = () => {
       const open = [...document.querySelectorAll(POPOVERS)].some((node) => {
-        if (node.offsetParent === null) return false
+        // offsetParent is null for anything fixed-positioned, which is how most
+        // popovers are drawn, so it cannot be used to test visibility here.
+        const style = window.getComputedStyle(node)
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
         const box = node.getBoundingClientRect()
         return box.width > 8 && box.height > 8
       })
@@ -222,6 +261,9 @@ export default function Tooltip({
     const card = cardRef.current
     if (!card) return
     const guard = liveRect(clearSelector, clearRect || anchor)
+    // Everything the step names has to stay readable: the card keeps clear of
+    // every region the step lights, not just the first one.
+    const avoid = [...rects, clearRect].filter(Boolean)
     const size = measureCard(card)
     const viewport = { width: window.innerWidth, height: window.innerHeight }
 
@@ -249,13 +291,14 @@ export default function Tooltip({
             { side: 'center', top: viewport.height - size.height - 12, left: Math.max(EDGE, (viewport.width - size.width) / 2) },
             size,
             guard,
-            viewport
+            viewport,
+            avoid
           )
         )
         setReady(true)
         return
       }
-      setPos(keepClear(place(guard, size, viewport, placement), size, guard, viewport))
+      setPos(settle(keepClear(place(guard, size, viewport, placement, avoid), size, guard, viewport, avoid), size, guard, clearSelector))
       setReady(true)
       return
     }
@@ -279,7 +322,7 @@ export default function Tooltip({
       setReady(true)
       return
     }
-    setPos(keepClear(place(guard, size, viewport, placement), size, guard, viewport))
+    setPos(settle(keepClear(place(guard, size, viewport, placement, avoid), size, guard, viewport, avoid), size, guard, clearSelector))
     setReady(true)
   }, [anchor, clearRect, clearSelector, placement, waiting, index, rects, sizeTick])
 

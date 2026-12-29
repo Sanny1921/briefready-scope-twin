@@ -44,6 +44,13 @@ const SENTENCES = {
     server: 'The link could not be created. Nothing was sent to anyone. Try again in a moment.',
     unknown: 'The link could not be created. Nothing was sent to anyone. Try again.',
   },
+  answer: {
+    network: 'Your answer could not be sent. Check your connection, then try again.',
+    timeout: 'Sending your answer took longer than we allow and was stopped. Nothing was saved. Try again.',
+    shape: 'Your answer could not be saved, because the reply came back in a form this page could not read. Try again.',
+    server: 'Your answer could not be saved. Try again in a moment, or send it to whoever shared this brief.',
+    unknown: 'Your answer could not be saved. Try again.',
+  },
   file: {
     network: 'The file could not be prepared. Check your connection, then try again.',
     timeout: 'Preparing the file took longer than we allow and was stopped. Try again.',

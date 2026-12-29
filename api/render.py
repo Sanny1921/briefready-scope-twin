@@ -406,11 +406,42 @@ def pdf_bytes(doc: Dict[str, Any]) -> bytes:
             % (counts.get("from_brief", 0), counts.get("added", 0), counts.get("changed", 0), counts.get("removed", 0)),
             size=9.5, leading=13, colour=MUTED,
         )
+        # Two columns, one row per change: what the earlier version said on the
+        # left, what the plan says now on the right, the reason underneath. A
+        # client reads across, not down.
+        gutter = 14.0
+        column = (A4[0] - MARGIN_L - MARGIN_R - gutter) / 2.0
+        right_x = MARGIN_L + column + gutter
+        pdf.y -= 16
+        pdf.keep(30)
+        pdf.text(MARGIN_L, pdf.y, "THE BRIEF AS RECEIVED", "F2", 8, MUTED)
+        pdf.text(right_x, pdf.y, "THE UPDATED BRIEF", "F2", 8, MUTED)
+        pdf.y -= 6
         for row in rows:
-            pdf.space(4)
-            pdf.para("%s (%s)" % (row.get("title") or "", str(row.get("kind") or "").replace("_", " ")),
-                     size=9.5, leading=13, colour=INK, bold=True)
-            pdf.para(row.get("detail") or "", size=9, leading=12.5, colour=INK_SOFT, indent=10)
+            before_text = str(row.get("before") or row.get("title") or "")
+            after_text = str(row.get("after") or row.get("title") or "")
+            reason = str(row.get("detail") or "")
+            # A line that came from the brief needs no second copy of the same
+            # sentence underneath it: the left column is the reason.
+            if row.get("kind") == "from_brief" or reason == before_text or reason.startswith(before_text.rstrip(".")):
+                reason = ""
+            left_lines = _wrap(before_text, 9, column)
+            right_lines = _wrap(after_text, 9, column)
+            reason_lines = _wrap(reason, 8.5, column * 2 + gutter)
+            height = max(len(left_lines), len(right_lines)) * 11.5 + len(reason_lines) * 10.5 + 16
+            pdf.keep(height)
+            pdf.rule(MARGIN_L, pdf.y - 1, A4[0] - MARGIN_R, RULE, 0.4)
+            pdf.y -= 12
+            start = pdf.y
+            for index, line in enumerate(left_lines):
+                pdf.text(MARGIN_L, start - index * 11.5, line, "F1", 9, MUTED)
+            for index, line in enumerate(right_lines):
+                pdf.text(right_x, start - index * 11.5, line, "F1", 9, INK)
+            pdf.y = start - max(len(left_lines), len(right_lines)) * 11.5
+            for line in reason_lines:
+                pdf.y -= 10.5
+                pdf.text(MARGIN_L, pdf.y, line, "F1", 8.5, INK_SOFT)
+            pdf.y -= 6
 
     # --- effort
     pdf.space(18)
@@ -643,10 +674,14 @@ def _docx_full_body(doc: Dict[str, Any]) -> List[str]:
                                   dcounts.get("changed", 0), dcounts.get("removed", 0)),
                                size=17, colour="8B95A3"), space_after=120))
         for row in rows:
-            body.append(_para(_run("%s (%s)" % (_txt(row.get("title") or ""),
-                                                str(row.get("kind") or "").replace("_", " ")),
-                                   bold=True, size=19), space_after=20))
-            body.append(_para(_run(_txt(row.get("detail") or ""), size=18), indent=240, space_after=100))
+            body.append(_para(_run("BEFORE  ", bold=True, size=15, colour="8B95A3"), space_after=10))
+            body.append(_para(_run(_txt(row.get("before") or row.get("title") or ""), size=18),
+                              indent=240, space_after=60))
+            body.append(_para(_run("NOW  ", bold=True, size=15, colour="8B95A3"), space_after=10))
+            body.append(_para(_run(_txt(row.get("after") or row.get("title") or ""), size=18),
+                              indent=240, space_after=60))
+            body.append(_para(_run(_txt(row.get("detail") or ""), size=17, colour="8B95A3"),
+                              indent=240, space_after=120))
 
     body.append(_para(_run("EFFORT", bold=True, size=24, colour="192B45"),
                       style="Heading1", space_before=320, space_after=120, keep_next=True))

@@ -225,26 +225,25 @@ export default function BriefDocument({ document: doc }) {
         <h2 className="bd-h2">What changed, against {doc.diff.against}</h2>
         <p className="bd-why">
           {diffCounts.from_brief || 0} from the brief, {diffCounts.added || 0} added, {diffCounts.changed || 0}{' '}
-          changed, {diffCounts.removed || 0} removed.
+          changed, {diffCounts.removed || 0} removed. Read across: what the earlier version said on the left, what the
+          plan says now on the right, and the reason under each pair.
         </p>
-        <table className="bd-table">
-          <thead>
-            <tr>
-              <th>Requirement</th>
-              <th>Kind</th>
-              <th>Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {doc.diff.rows.map((row, index) => (
-              <tr key={`${row.title}-${index}`}>
-                <td>{row.title}</td>
-                <td>{KIND_LABEL[row.kind] || row.kind}</td>
-                <td>{row.detail}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="bd-diff">
+          <div className="bd-diff-head">
+            <span>The brief as received</span>
+            <span>The updated brief</span>
+          </div>
+          {doc.diff.rows.map((row, index) => (
+            <div className="bd-diff-row" data-kind={row.kind} key={`${row.title}-${index}`}>
+              <div className="bd-diff-cell bd-diff-before">{row.before || row.title}</div>
+              <div className="bd-diff-cell bd-diff-after">
+                <span className="bd-diff-kind">{KIND_LABEL[row.kind] || row.kind}</span>
+                <span className="bd-diff-now">{row.after || row.title}</span>
+                <span className="bd-diff-why">{row.detail}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="bd-group">

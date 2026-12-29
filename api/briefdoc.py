@@ -325,7 +325,14 @@ def build_questions(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def build_diff(project: Dict[str, Any], baseline: Optional[List[Dict[str, Any]]] = None,
                change_text: str = "") -> Dict[str, Any]:
-    """What the brief said, what we added, and what moved since the last baseline."""
+    """What the brief said, what we added, and what moved since the last baseline.
+
+    Every row carries both sides of the change, so the document can show them
+    side by side: `before` is what the earlier version said (the brief's own
+    words, or a plain statement that the line was not there), `after` is what the
+    plan says now, and `detail` is the reason. One row, two columns, no reading
+    between the lines.
+    """
     requirements = project.get("requirements") or []
     rows: List[Dict[str, Any]] = []
 
@@ -337,6 +344,9 @@ def build_diff(project: Dict[str, Any], baseline: Optional[List[Dict[str, Any]]]
                 rows.append({
                     "kind": "added",
                     "title": req.get("title"),
+                    "before": "Not in the plan before this change.",
+                    "after": "%s (%s)" % (req.get("title"),
+                                          STATUS_LABEL.get(str(req.get("status") or "missing"), "").lower()),
                     "detail": _clean(change_text) or "Added after the last saved version.",
                 })
             else:
@@ -346,6 +356,8 @@ def build_diff(project: Dict[str, Any], baseline: Optional[List[Dict[str, Any]]]
                     rows.append({
                         "kind": "changed",
                         "title": req.get("title"),
+                        "before": "%s (was %s)" % (req.get("title"), STATUS_LABEL.get(was, was).lower()),
+                        "after": "%s (now %s)" % (req.get("title"), STATUS_LABEL.get(now, now).lower()),
                         "detail": "Was %s, now %s." % (STATUS_LABEL.get(was, was).lower(),
                                                        STATUS_LABEL.get(now, now).lower()),
                     })
@@ -354,6 +366,9 @@ def build_diff(project: Dict[str, Any], baseline: Optional[List[Dict[str, Any]]]
                 rows.append({
                     "kind": "removed",
                     "title": item.get("title"),
+                    "before": "%s (%s)" % (item.get("title"),
+                                          STATUS_LABEL.get(str(item.get("status") or ""), "").lower()),
+                    "after": "Taken out of the plan.",
                     "detail": "No longer in the plan after the change.",
                 })
         label = "the plan before the change"
@@ -364,18 +379,24 @@ def build_diff(project: Dict[str, Any], baseline: Optional[List[Dict[str, Any]]]
                 rows.append({
                     "kind": "from_brief",
                     "title": req.get("title"),
+                    "before": _brief_phrase(req) or "Named in the brief.",
+                    "after": req.get("title"),
                     "detail": _brief_phrase(req) or "Named in the brief.",
                 })
             elif status == "missing":
                 rows.append({
                     "kind": "added",
                     "title": req.get("title"),
+                    "before": "Not in the brief.",
+                    "after": "%s (proposed)" % req.get("title"),
                     "detail": _clean(req.get("question") or "") or "Not in the brief. Added as a proposal.",
                 })
             else:
                 rows.append({
                     "kind": "changed",
                     "title": req.get("title"),
+                    "before": _brief_phrase(req) or "Mentioned in the brief, detail open.",
+                    "after": "%s (needs an answer)" % req.get("title"),
                     "detail": _clean(req.get("question") or "") or "Mentioned, detail open.",
                 })
         label = "the brief as received"
@@ -520,8 +541,14 @@ def to_markdown(doc: Dict[str, Any]) -> str:
     add("%d from the brief, %d added, %d changed, %d removed." % (
         counts.get("from_brief", 0), counts.get("added", 0), counts.get("changed", 0), counts.get("removed", 0)))
     add("")
+    add("| The brief as received | The updated brief | Why |")
+    add("| --- | --- | --- |")
     for row in doc["diff"]["rows"]:
-        add("- **%s** (%s): %s" % (row["title"], row["kind"].replace("_", " "), row["detail"]))
+        add("| %s | %s | %s |" % (
+            str(row.get("before") or "").replace("|", "/"),
+            str(row.get("after") or row.get("title") or "").replace("|", "/"),
+            str(row.get("detail") or "").replace("|", "/"),
+        ))
     add("")
 
     add("## Effort")

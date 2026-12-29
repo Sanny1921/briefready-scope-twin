@@ -21,6 +21,7 @@ import extract_rules  # noqa: E402
 import gemini  # noqa: E402
 import leash  # noqa: E402
 import providers  # noqa: E402
+import removal  # noqa: E402
 import store  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
@@ -507,6 +508,30 @@ def _requirement_id(body: Dict[str, Any]) -> str:
     if not requirement_id:
         raise ValueError("A requirement id is required.")
     return requirement_id
+
+
+def remove_scope_item(body: Dict[str, Any]) -> Dict[str, Any]:
+    """What taking one item out would cause, what could replace it, and the scenario.
+
+    The read half is arithmetic on the project the caller holds; the model is
+    only asked what could take the item's place, and only when the caller asks
+    for that half. Applying builds the project and the scenario and changes
+    nothing else: the working project is the caller's to keep or drop.
+    """
+    analysis = _analysis_with_project(body)
+    item = body.get("item")
+    action = str(body.get("action") or "impact").strip().lower()
+    if action in ("", "impact", "preview"):
+        result = removal.impact(analysis, item, body.get("rate"), body.get("replacement"))
+        # The read hands back the report, not the rebuilt project: the screen has
+        # no use for a second copy of the plan and the caller may not have asked
+        # to keep one.
+        return {"item": result["item"], "impact": result["impact"]}
+    if action in ("replace", "replacements", "suggest"):
+        return removal.replacements(analysis, item, body.get("impact"))
+    if action == "apply":
+        return removal.apply(analysis, item, body.get("replacement"), body.get("rate"), body.get("name"))
+    raise ValueError("Unknown action for removing something from the scope.")
 
 
 def alternative_approaches(body: Dict[str, Any]) -> Dict[str, Any]:

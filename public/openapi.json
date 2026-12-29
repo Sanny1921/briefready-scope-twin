@@ -32,6 +32,10 @@
     {
       "name": "service",
       "description": "Status and model chain."
+    },
+    {
+      "name": "remove",
+      "description": "Taking one requirement or one dependency link out of the plan, before the decision is made."
     }
   ],
   "paths": {
@@ -584,6 +588,86 @@
         "responses": {
           "200": {
             "description": "requirement, necessity with reasons, criticality on two axes, consequences of removing and modifying, and the note about shared work"
+          }
+        }
+      }
+    },
+    "/api/remove": {
+      "post": {
+        "tags": [
+          "remove"
+        ],
+        "summary": "Take one requirement or one dependency link out of the plan, and see what it would cause.",
+        "operationId": "remove",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "impact",
+                      "replace",
+                      "apply"
+                    ],
+                    "description": "impact reads the consequences, replace asks a model what could take the item's place, apply builds the project and the scenario."
+                  },
+                  "analysis": {
+                    "type": "object",
+                    "description": "The analysis the screen holds: project, effort, metrics, risks, decisions, fingerprint."
+                  },
+                  "item": {
+                    "type": "object",
+                    "description": "One requirement ({\"kind\": \"requirement\", \"requirement_id\": \"R4\"}) or one link ({\"kind\": \"dependency\", \"from\": \"R3\", \"to\": \"R2\"})."
+                  },
+                  "rate": {
+                    "type": "number",
+                    "description": "The hourly rate the cost is shown at. Omit for no cost."
+                  },
+                  "replacement": {
+                    "type": "object",
+                    "description": "apply: the replacement to write in, as /api/remove?action=replace returned it. Omit to leave the gap."
+                  },
+                  "impact": {
+                    "type": "object",
+                    "description": "replace: the impact this action returned, so the model sees what the removal would do."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "apply: the scenario name. Omit for one built from the item."
+                  }
+                }
+              },
+              "example": {
+                "action": "impact",
+                "analysis": {
+                  "project": {
+                    "requirements": [
+                      {
+                        "id": "R1",
+                        "title": "User authentication",
+                        "category": "Authentication",
+                        "status": "confirmed",
+                        "depends_on": []
+                      }
+                    ]
+                  }
+                },
+                "item": {
+                  "kind": "requirement",
+                  "requirement_id": "R1"
+                },
+                "rate": 1200
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "impact: the item and the report - effort before and after with the hours saved, cost at the rate, links lost, what breaks, risks and decisions that move, the seven numbers the comparison uses, and what this cannot know. replace: 2-3 replacements with what each keeps, what it gives up and its hours. apply: the project with the removal written in, the change account, and the scenario to save."
           }
         }
       }

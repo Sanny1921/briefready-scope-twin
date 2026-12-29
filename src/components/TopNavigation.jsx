@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import GuideButton from '../guide/GuideButton.jsx'
-import { useTour } from '../guide/TourContext.jsx'
 import { formatSaved, summarise } from '../lib/projects.js'
 
 /*
@@ -34,7 +33,6 @@ export default function TopNavigation({
 }) {
   const [menu, setMenu] = useState(null)
   const barRef = useRef(null)
-  const { openPanel } = useTour()
 
   useEffect(() => {
     if (!menu) return undefined
@@ -72,6 +70,9 @@ export default function TopNavigation({
   }
 
   const recent = projects.slice(0, 5)
+  // Everything that used to sit as its own button lives in this menu. The guide
+  // is not one of them any more: it has one entry point, the Guide button.
+  const moreItems = Boolean((hasRun && onPersonas) || (hasRun && onScenarios) || sim || applied)
 
   return (
     <header className="s-top" ref={barRef}>
@@ -193,51 +194,52 @@ export default function TopNavigation({
           ) : null}
         </div>
 
-        <div className="s-menu-wrap">
-          <button
-            type="button"
-            className="s-nav-btn s-nav-icon"
-            aria-haspopup="menu"
-            aria-expanded={menu === 'more' ? 'true' : 'false'}
-            aria-label="More actions"
-            onClick={() => setMenu((current) => (current === 'more' ? null : 'more'))}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="3.4" cy="8" r="1.2" fill="currentColor" />
-              <circle cx="8" cy="8" r="1.2" fill="currentColor" />
-              <circle cx="12.6" cy="8" r="1.2" fill="currentColor" />
-            </svg>
-          </button>
+        {/* The overflow menu holds only what the other buttons do not: when
+            it has nothing left in it, the button that opens it goes too. */}
+        {moreItems ? (
+          <div className="s-menu-wrap">
+            <button
+              type="button"
+              className="s-nav-btn s-nav-icon"
+              aria-haspopup="menu"
+              aria-expanded={menu === 'more' ? 'true' : 'false'}
+              aria-label="More actions"
+              onClick={() => setMenu((current) => (current === 'more' ? null : 'more'))}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="3.4" cy="8" r="1.2" fill="currentColor" />
+                <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+                <circle cx="12.6" cy="8" r="1.2" fill="currentColor" />
+              </svg>
+            </button>
 
-          {menu === 'more' ? (
-            <div className="s-menu s-menu-right" role="menu" aria-label="More actions">
-              <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
-                User guide
-              </button>
-              {hasRun && onPersonas ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
-                  Four reviewers
-                </button>
-              ) : null}
-              {hasRun && onScenarios ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
-                  Scenarios
-                </button>
-              ) : null}
-              {sim ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onOpenReport)}>
-                  Simulation report
-                </button>
-              ) : null}
-              {applied ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onOpenBrief)}>
-                  Updated brief
-                </button>
-              ) : null}
-              <div className="s-menu-div" />
-            </div>
-          ) : null}
-        </div>
+            {menu === 'more' ? (
+              <div className="s-menu s-menu-right" role="menu" aria-label="More actions">
+                {hasRun && onPersonas ? (
+                  <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
+                    Four reviewers
+                  </button>
+                ) : null}
+                {hasRun && onScenarios ? (
+                  <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
+                    Scenarios
+                  </button>
+                ) : null}
+                {sim ? (
+                  <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onOpenReport)}>
+                    Simulation report
+                  </button>
+                ) : null}
+                {applied ? (
+                  <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onOpenBrief)}>
+                    Updated brief
+                  </button>
+                ) : null}
+                <div className="s-menu-div" />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <button
           type="button"

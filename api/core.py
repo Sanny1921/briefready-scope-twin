@@ -52,7 +52,7 @@ def read_json(request) -> dict:
 
 ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply",
            "projects", "scenarios", "compare", "export", "advisor", "alternatives",
-           "personas")
+           "personas", "remove")
 
 
 def route(request, action: str) -> None:
@@ -121,6 +121,9 @@ def route(request, action: str) -> None:
                 send_json(request, 200, service.render_export(body))
             else:
                 send_json(request, 200, service.build_export(body))
+            return
+        if action == "remove":
+            send_json(request, 200, service.remove_scope_item(body))
             return
         if action == "compare":
             send_json(request, 200, service.compare_scenarios(body))

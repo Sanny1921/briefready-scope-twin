@@ -13,6 +13,9 @@ const TIMEOUTS = {
   // chain is allowed thirty seconds before it gives up. This is the screen's
   // own ceiling on that, a little above it, so the server's sentence wins.
   '/api/alternatives': 40000,
+  // Removing something answers in two halves: the rebuild is immediate, the
+  // replacements are a model call with the same ceiling the alternatives get.
+  '/api/remove': 45000,
 }
 
 function fail(code, message) {
@@ -75,6 +78,23 @@ async function post(path, body) {
       throw fail('shape', 'The plan check response was not usable')
     }
   }
+  if (path === '/api/remove') {
+    if (payload.change) {
+      // An apply: the project with the removal written in, and the scenario the
+      // sheet keeps. Both have to be there or there is nothing to save.
+      if (!payload.project || !payload.fingerprint || !payload.scenario) {
+        throw fail('shape', 'The removal response was not usable')
+      }
+    } else if (payload.impact) {
+      if (!payload.impact.effort || !payload.impact.plan || !Array.isArray(payload.impact.cannot_know)) {
+        throw fail('shape', 'What this removal would cause was not usable')
+      }
+    } else if (Array.isArray(payload.replacements)) {
+      if (!payload.replacements.length) throw fail('shape', 'No replacements came back')
+    } else {
+      throw fail('shape', 'The removal response was not usable')
+    }
+  }
   if (path === '/api/alternatives') {
     if (payload.change) {
       // An apply or an undo: the screen replaces the project with this one.
@@ -105,6 +125,16 @@ export const api = {
     post('/api/alternatives', { analysis, requirement_id: requirementId, action: 'apply', alternative }),
   undoAlternative: (analysis, requirementId) =>
     post('/api/alternatives', { analysis, requirement_id: requirementId, action: 'undo' }),
+  // Taking something out of the scope. The first two only read: one is the
+  // arithmetic on the plan, the other is the model saying what could take the
+  // item's place. The third builds the project and the scenario, and still
+  // changes nothing the person is looking at.
+  removeImpact: (analysis, item, rate, replacement) =>
+    post('/api/remove', { action: 'impact', analysis, item, rate, replacement }),
+  removeReplacements: (analysis, item, impact) =>
+    post('/api/remove', { action: 'replace', analysis, item, impact }),
+  removeApply: (analysis, item, replacement, rate, name) =>
+    post('/api/remove', { action: 'apply', analysis, item, replacement, rate, name }),
   health: async () => call('/api/health', {}),
 }
 

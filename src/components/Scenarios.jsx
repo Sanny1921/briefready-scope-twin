@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cloudCompare, cloudSaveScenario, cloudScenarios } from '../lib/cloud.js'
 import Failure from './Failure.jsx'
+import RemovalLab from './RemovalLab.jsx'
 import { friendly } from '../lib/request.js'
 
-const hours = (delta) => (delta && typeof delta.low === 'number' ? `+${delta.low}–${delta.high} h` : '—')
+// A kept simulation adds hours; a kept removal takes them out. Both land in the
+// same row, so the sign decides the word and the range always reads low to high.
+const hours = (delta) => {
+  if (!delta || typeof delta.low !== 'number' || typeof delta.high !== 'number') return '—'
+  const low = Math.min(delta.low, delta.high)
+  const high = Math.max(delta.low, delta.high)
+  if (low === 0 && high === 0) return 'no hours moved'
+  if (high <= 0) return `saves ${-high}–${-low} h`
+  if (low < 0) return `${low}–${high} h`
+  return `+${low}–${high} h`
+}
 const money = (value) => (value === null || value === undefined ? '—' : '₹' + Number(value).toLocaleString('en-IN'))
 
 /*
@@ -15,7 +26,7 @@ const money = (value) => (value === null || value === undefined ? '—' : '₹' 
   working plan. Everything here reads from the server store; if there is no
   store, the panel says so rather than pretending.
 */
-export default function Scenarios({ projectId, ensureProject, sim, baselineFingerprint, rate, onPromote, onClose }) {
+export default function Scenarios({ analysis, projectId, ensureProject, sim, baselineFingerprint, rate, onPromote, onClose }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -237,7 +248,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
       {
         key: 'links',
         label: 'Dependency links',
-        note: 'connections to other work',
+        note: 'links this change moves',
         value: (row) => (num(row.dependency_count) === null ? '—' : String(row.dependency_count)),
         rank: (row) => num(row.dependency_count),
       },
@@ -249,6 +260,15 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
         sub: (row) => {
           const delta = row.delta || {}
           if (num(delta.low) === null || num(delta.high) === null) return null
+          if (delta.low === 0 && delta.high === 0) return 'no hours moved'
+          if (delta.high <= 0) {
+            // The two ends can cross (the ranges are not the same width), so the
+            // saved range is read low to high like every other number here.
+            const savedLow = Math.min(-delta.low, -delta.high)
+            const savedHigh = Math.max(-delta.low, -delta.high)
+            return `saves ${savedLow}–${savedHigh} h`
+          }
+          if (delta.low < 0) return `changes by ${delta.low}–${delta.high} h`
           return `adds ${delta.low}–${delta.high} h`
         },
         rank: high,
@@ -305,6 +325,21 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
         A scenario is a simulation you kept. Save the change on screen, keep a few, compare them on the numbers that
         decide the conversation, and promote the one you pick.
       </p>
+
+      {analysis ? (
+        <RemovalLab
+          analysis={analysis}
+          projectId={projectId}
+          ensureProject={ensureProject}
+          rate={rate}
+          baselineFingerprint={baselineFingerprint}
+          onSaved={(row) => {
+            if (row && row.id) setRows((current) => [row, ...current.filter((item) => item.id !== row.id)])
+            setLoading(false)
+            refresh().catch(() => {})
+          }}
+        />
+      ) : null}
 
       {!projectId ? (
         preparing ? (

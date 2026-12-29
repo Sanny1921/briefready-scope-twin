@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import BriefVisual from './BriefVisual.jsx'
 import { WELCOME } from './tourConfig.js'
 
-export default function WelcomeModal({ onStart, onExplore, onClose }) {
+export default function WelcomeModal({ onStart, onExplore, onClose, totalSteps = 0 }) {
   const primaryRef = useRef(null)
 
   useEffect(() => {
@@ -65,7 +65,8 @@ export default function WelcomeModal({ onStart, onExplore, onClose }) {
         </div>
 
         <p className="guide-welcome-foot">
-          Eight short steps, about two minutes. You can leave at any point and pick it up again from Guide.
+          {totalSteps ? `${totalSteps} short steps` : 'A few short steps'}, about two minutes. You can leave at any
+          point and pick it up again from Guide.
         </p>
       </div>
     </div>

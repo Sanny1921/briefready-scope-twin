@@ -58,6 +58,28 @@ jq '{current: .current.name, options: [.alternatives[] | {name, effort, delta}]}
 
 Applying one is a second call, and it is the only one that writes: send `"action": "apply"` with one `alternative` from that response, and the reply carries the recomputed project, effort range, dependency links and a `change` account. `"action": "undo"` puts the previous approach back.
 
+A fifth call takes something out instead of adding it, and reads only until an
+apply.
+
+```bash
+# 5. What removing one requirement (or one dependency link) would cause.
+jq -c '{action: "impact",
+        analysis: {project: .project, effort: .effort, metrics: .metrics, risks: .risks,
+                   decisions: .decisions, fingerprint: .fingerprint},
+        item: {kind: "requirement", requirement_id: "R3"},
+        rate: 1200}' /tmp/analysis.json \
+  | curl -sS -X POST $BASE/api/remove -H 'Content-Type: application/json' -d @- > /tmp/remove.json
+
+jq '{saved: .impact.effort.saved, breaks: [.impact.breaks[].title], links: .impact.links, plan: .impact.plan}' /tmp/remove.json
+```
+
+`item` is one requirement (`{"kind": "requirement", "requirement_id": "R3"}`) or
+one link (`{"kind": "dependency", "from": "R3", "to": "R2"}`). `"action": "replace"`
+asks what could take its place (2-3 options with what each keeps, gives up and
+its hours); `"action": "apply"` returns the project with the removal written in
+plus a `scenario` to save. An apply changes nothing on its own: it builds a
+project and a scenario for the caller.
+
 `/llms-full.txt` has every field, a real response body for each endpoint, and the error strings. `/openapi.json` is the same contract as OpenAPI 3.1.
 
 ## If you are driving the screen
@@ -103,6 +125,10 @@ Every error is JSON: `{"error": "<message>"}` with status 400, or 404 for an unk
 | 400 | No requirement with that id. | `/api/alternatives` asked about a requirement the project does not hold |
 | 400 | The alternative analysis could not run for this requirement just now. Try again in a moment. | Every model in the chain failed |
 | 400 | The model answered, but the alternatives did not hold up: ... Try again. | The answer broke the contract twice; no alternatives are returned |
+| 400 | That is not something this panel can remove. | `/api/remove` was asked for a kind other than `requirement` or `dependency` |
+| 400 | Those two requirements are not linked in this project. | The link asked about is not in `depends_on` |
+| 400 | It is the only requirement in the plan, so removing it would leave nothing to estimate. | Removing the last requirement |
+| 400 | The model answered, but the replacements did not hold up: ... Try again. | A replacement answer broke the contract twice |
 | 400 | Request body must be valid JSON. | Body did not parse |
 | 400 | Request body must be a JSON object. | Body parsed but was an array or a scalar |
 | 400 | Request body is too large. | Body over 96 KB |

@@ -116,6 +116,7 @@ export default function TourRoot() {
           onStart={() => tour.start()}
           onExplore={tour.dismissWelcome}
           onClose={tour.dismissWelcome}
+          totalSteps={steps.length}
         />
       ) : null}
 

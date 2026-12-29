@@ -13,6 +13,7 @@ Short version for a small context: `/llms.txt`. Operating steps for an agent: `/
 - [POST /api/simulate](#post-apisimulate)
 - [POST /api/apply](#post-apiapply)
 - [POST /api/alternatives](#post-apialternatives)
+- [POST /api/team](#post-apiteam)
 - [GET /api/health](#get-apihealth)
 - [GET /api/models](#get-apimodels)
 - [Vocabulary](#vocabulary)
@@ -710,6 +711,81 @@ Proposing is the only call that reaches a model. It sends the brief, the require
 The approach that was there before is kept on the requirement under `approach_history`, newest last, so the original is never lost and a second apply keeps both steps. `action: "undo"` pops one step, restores that work items list, effort and approach exactly, and returns the same envelope with `"action": "undone"`.
 
 Errors: `400 Analyse a brief before asking about a requirement.` (no `analysis.project`), `400 A requirement id is required.`, `400 No requirement with that id.`, `400 No approach was sent to apply.`, `400 There is no earlier approach on this requirement to go back to.`, `400 That approach has no usable effort estimate.`, `400 Unknown action for alternative approaches.`, and one sentence when no model could answer or the answer did not hold up. A failed proposal never returns alternatives.
+
+## POST /api/team
+
+The same scope, given to a team you describe: who does what, when it finishes,
+what holds the date, and what happens when one person is away. Reads only; it
+writes nothing and changes no project.
+
+Three actions, chosen with `action`:
+
+| `action` | Ask | Answer |
+| --- | --- | --- |
+| `team-presets` | ready-made teams for this scope | `configurations[]` of one to four developers, plus the `disciplines` and `levels` the panel offers |
+| `team-plan` (default) | one team, one schedule | `scope`, `team`, `schedule`, and `away` when an absence was asked for |
+| `team-compare` | up to six teams side by side | `rows[]` with finish date, working days, busiest load, unscheduled tasks and the fastest row |
+
+Request fields: `requirements[]` (`id`, `title`, `category`, `status`,
+`depends_on[]`, `work_items[]` of `key`, `label`, `hours`), `team[]` (`id`,
+`name`, `level` of `junior`/`mid`/`senior`, `hours_per_week`, `skills[]`),
+`start_date` (ISO date, defaults to today), `configurations[]` for compare, and
+`away` as `{"dev_id": "D1", "whole_project": true}` or
+`{"dev_id": "D1", "from_day": 2, "days": 5}` (working days, 0-based).
+
+```json
+{
+ "scope": {"requirements": 6, "tasks": 12, "hours": 128, "low": 109, "high": 147},
+ "team": {"size": 2, "hours_per_week": 80, "members": [{"id": "D1", "name": "Developer 1", "level": "senior",
+          "level_label": "Senior", "hours_per_week": 40, "skills": ["frontend", "backend"],
+          "skill_labels": ["Front end", "Back end"]}]},
+ "schedule": {
+  "start_date": "2026-12-29",
+  "finish_date": "2027-01-12",
+  "working_days": 10,
+  "weeks": 2.0,
+  "complete": true,
+  "hours": 128,
+  "effective_hours": 117.5,
+  "tasks": [{"key": "auth_core", "label": "Account sign-up, sign-in and session handling",
+             "discipline": "backend", "discipline_label": "Back end", "requirements": ["R1"],
+             "hours": 18, "effective_hours": 15.3, "who": "D1", "who_name": "Developer 1",
+             "level": "senior", "level_label": "Senior", "depends_on": [],
+             "start_day": 0, "finish_day": 1.91, "start_date": "2026-12-29",
+             "end_date": "2026-12-30", "waited_days": 0}],
+  "unassigned": [],
+  "blocked": [],
+  "members": [{"id": "D1", "name": "Developer 1", "tasks": 6, "hours": 79,
+               "effective_hours": 67.2, "utilisation": 0.84, "skill_labels": ["Front end", "Back end"]}],
+  "bottlenecks": [{"kind": "load", "severity": "medium",
+                   "title": "Developer 1 carries 84% of the calendar",
+                   "detail": "67.2 of senior hours. A day off moves the finish date."}],
+  "critical": ["auth_core", "checkout_flow", "payment_integration"],
+  "disciplines": [{"key": "backend", "label": "Back end", "hours": 70, "tasks": 6, "owners": ["Developer 1"], "unscheduled": 0}],
+  "assumptions": ["A working day is the developer's weekly hours divided by 5; weekends are not worked.", "..."]
+ },
+ "away": null
+}
+```
+
+How the dates are produced: one task per work item the effort engine counted, so
+the task hours add up to the effort total with shared work counted once. A task
+starts when every task it depends on has finished (the dependency comes from the
+requirements: if R4 needs R1, every task of R4 waits for every task of R1). Tasks
+are taken in dependency order, longest first, and each goes to the eligible
+developer who finishes it earliest; ties go to the developer carrying fewer hours,
+then to the lower id. A working day is `hours_per_week / 5`, weekends are
+skipped, a junior takes 1.3x the hours and a senior 0.85x. No model is involved
+and the same inputs always produce the same calendar.
+
+`complete` is `false` when a task has no eligible developer. Those tasks are
+listed in `unassigned` with a reason and their dependents in `blocked`; a finish
+date is still returned for the work that could be scheduled, but it is not the
+project's finish and the panel says so rather than promising a date.
+
+Errors: `400 Analyse a brief before planning a team for it.` (no requirements),
+`400 Add at least one developer to the team.`, `400 This project has no work items
+to schedule yet.`, `400 Add at least one team configuration to compare.`
 
 ## GET /api/health
 

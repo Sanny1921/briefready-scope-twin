@@ -36,6 +36,9 @@
     },
     "api/personas.py": {
       "maxDuration": 60
+    },
+    "api/models.py": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

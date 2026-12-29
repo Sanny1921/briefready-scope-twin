@@ -961,3 +961,28 @@
     margin-top: 8px;
   }
 }
+
+/* The section the person pressed has to look chosen: an accent edge, a tinted
+   panel and a filled mark, not just a body that appears below it. */
+.guide-section[data-open='true'] {
+  background: #fff7ef;
+  border-left: 3px solid #f47716;
+  border-radius: 10px;
+  padding-left: 9px;
+}
+
+.guide-section[data-open='true'] .guide-section-head {
+  color: #a8470b;
+  font-weight: 700;
+}
+
+.guide-section[data-open='true'] .guide-section-mark {
+  background: #f47716;
+  color: #fff;
+  border-color: #f47716;
+}
+
+.guide-section-head:focus-visible {
+  outline: 2px solid #f47716;
+  outline-offset: 2px;
+}

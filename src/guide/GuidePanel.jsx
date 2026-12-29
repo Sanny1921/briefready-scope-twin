@@ -112,12 +112,31 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
           {sections.map((section) => {
             const open = term ? true : openId === section.id
             return (
-              <section key={section.id} className="guide-section" data-open={open ? 'true' : 'false'}>
+              <section
+                key={section.id}
+                id={`guide-sec-${section.id}`}
+                className="guide-section"
+                data-open={open ? 'true' : 'false'}
+                aria-current={open ? 'true' : undefined}
+              >
                 <button
                   type="button"
                   className="guide-section-head"
                   aria-expanded={open}
-                  onClick={() => setOpenId((current) => (current === section.id ? '' : section.id))}
+                  onClick={() =>
+                    setOpenId((current) => {
+                      const next = current === section.id ? '' : section.id
+                      // A section opened near the bottom of the panel would show
+                      // its body off screen, which reads as nothing happening.
+                      if (next) {
+                        requestAnimationFrame(() => {
+                          const node = document.getElementById(`guide-sec-${section.id}`)
+                          if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                        })
+                      }
+                      return next
+                    })
+                  }
                 >
                   <span>{section.title}</span>
                   <span className="guide-section-mark" aria-hidden="true">

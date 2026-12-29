@@ -32,7 +32,7 @@ function MiniCard({ label, value, sub, children }) {
   )
 }
 
-export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0, error, onRetry }) {
+export default function ImpactReport({ sim, applied, applying, onApply, onDiscard, baselineDeps = 0, baselineCount: baselineFromAnalysis = null, error, onRetry }) {
   const impact = sim.impact
   const [confirming, setConfirming] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -46,8 +46,13 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
     return map
   }, [sim])
 
-  const newCount = sim.twin.requirements.filter((req) => String(req.id).startsWith('N')).length
-  const baselineCount = sim.twin.requirements.length - newCount
+  // The baseline is the analysed project's own count, the number the panel and
+  // the graph use. Counting ids that start with "N" guessed at it, and a twin
+  // that carries two such ids while only one requirement is new made the report
+  // say +2 where the panel said +1.
+  const afterCount = sim.twin.requirements.length
+  const baselineCount = Number.isFinite(baselineFromAnalysis) ? baselineFromAnalysis : afterCount
+  const newCount = Math.max(0, afterCount - baselineCount)
   const requested = impact.requested_requirement
   const proposed = impact.proposed_requirements
   const affected = impact.existing_affected

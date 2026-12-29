@@ -860,6 +860,7 @@ export default function App() {
             error={simError}
             onRetry={simulate}
             baselineDeps={analysis ? analysis.metrics.dependencies : 0}
+            baselineCount={analysis ? analysis.metrics.total : null}
           />
         </Sheet>
       ) : null}

@@ -6606,3 +6606,63 @@ textarea:focus {
     display: none;
   }
 }
+
+/* The hours and their cost, side by side, under the graph header on a phone.
+   Desktop keeps the rail, so this strip is not rendered there. */
+.s-phone-cost {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .s-phone-cost {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    align-items: start;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .s-phone-cost-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .s-phone-cost-label {
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .s-phone-cost-value {
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    /* A long range wraps inside its own cell rather than running off the card. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .s-phone-cost-note {
+    grid-column: 1 / -1;
+    font-size: 11px;
+    color: var(--text-4);
+  }
+}
+
+@media (max-width: 360px) {
+  .s-phone-cost-value {
+    font-size: 13.5px;
+  }
+  .s-phone-cost-label {
+    font-size: 10px;
+  }
+}

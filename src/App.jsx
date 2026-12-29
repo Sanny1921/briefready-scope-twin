@@ -74,6 +74,8 @@ function mergeAnalysis(previous, result) {
   return next
 }
 
+const inr = (value) => '₹' + Math.round(value).toLocaleString('en-IN')
+
 const DONE_LABEL = 'Your analysis is complete. Pick a requirement to see the evidence behind it.'
 
 export default function App() {
@@ -700,6 +702,28 @@ export default function App() {
           ) : analysis ? (
             <>
               <section className="s-workspace">
+                {/*
+                  On a phone the right rail is not on screen, so the hours and
+                  what they cost at the owner's rate are shown side by side
+                  under the graph header: the number and its cost read as one
+                  thing. Same figures, same wording as the panel on a desktop.
+                */}
+                <div className="s-phone-cost" data-tour="phone-cost">
+                  <div className="s-phone-cost-cell">
+                    <span className="s-phone-cost-label">Illustrative effort</span>
+                    <span className="s-phone-cost-value">
+                      {analysis.effort.low}–{analysis.effort.high} h
+                    </span>
+                  </div>
+                  <div className="s-phone-cost-cell">
+                    <span className="s-phone-cost-label">Cost at your rate</span>
+                    <span className="s-phone-cost-value">
+                      {inr(analysis.effort.low * rate)}–{inr(analysis.effort.high * rate)}
+                    </span>
+                  </div>
+                  <span className="s-phone-cost-note">at ₹{rate.toLocaleString('en-IN')} per hour · hours × your rate</span>
+                </div>
+
                 <div className="s-canvas" data-tour="graph">
                   <DependencyGraph
                     bare

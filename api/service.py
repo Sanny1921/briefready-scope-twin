@@ -24,6 +24,7 @@ import leash  # noqa: E402
 import providers  # noqa: E402
 import removal  # noqa: E402
 import store  # noqa: E402
+import teamplan  # noqa: E402
 
 EXAMPLE_BRIEF = "E-commerce website with user authentication, product listings, shopping cart and checkout."
 EXAMPLE_CHANGE = "Include subscription payments with recurring billing."
@@ -539,6 +540,21 @@ def remove_scope_item(body: Dict[str, Any]) -> Dict[str, Any]:
     if action == "apply":
         return removal.apply(analysis, item, body.get("replacement"), body.get("rate"), body.get("name"))
     raise ValueError("Unknown action for removing something from the scope.")
+
+
+def team_plan(body: Dict[str, Any]) -> Dict[str, Any]:
+    """The team simulator: ready-made teams, one schedule, or teams compared.
+
+    It rides on an existing function rather than adding a thirteenth, because
+    the hosting plan allows twelve. `action` names the question:
+    team-presets, team-plan (the default) or team-compare.
+    """
+    verb = str(body.get("action") or "plan").strip().lower().replace("team-", "")
+    if verb in ("presets", "preset"):
+        return teamplan.presets(body, engine)
+    if verb in ("compare", "comparison"):
+        return teamplan.compare(body, engine)
+    return teamplan.plan(body, engine)
 
 
 def alternative_approaches(body: Dict[str, Any]) -> Dict[str, Any]:

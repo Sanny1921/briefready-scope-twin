@@ -1,4 +1,4 @@
-"""The five-persona review: independent findings, conflicts, a real debate."""
+"""The four-persona review: independent findings, conflicts, a real debate."""
 import os
 import sys
 

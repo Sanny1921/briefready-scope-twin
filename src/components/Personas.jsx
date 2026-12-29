@@ -3,7 +3,7 @@ import { friendly, requestJson, useAsyncAction } from '../lib/request.js'
 import Failure from './Failure.jsx'
 
 /*
-  Five reviewers read the same plan (block 59-64).
+  Four reviewers read the same plan (block 59-64).
 
   Each one answers from its own interest - the client paying for it, the
   developer who has to build it, the person using it, and whoever guards the
@@ -12,7 +12,7 @@ import Failure from './Failure.jsx'
   reviewers disagree, the other one answers.
 
   The panel is read, not skimmed: the verdict and the counts come first, the
-  five reviewers sit in a rail that also filters the findings, and every group
+  four reviewers sit in a rail that also filters the findings, and every group
   of findings is its own collapsed-or-open section with a heading and a count,
   so nothing is a wall of text and no label sits against its own content.
 */
@@ -22,7 +22,6 @@ const PERSONA_COPY = {
   developer: 'Has to build and keep it working',
   user: 'Uses the finished thing',
   security: 'Guards the data and the accounts',
-  investor: 'Puts money in and asks what comes back',
 }
 
 const PERSONA_ICON = {
@@ -30,7 +29,6 @@ const PERSONA_ICON = {
   developer: 'wrench',
   user: 'user',
   security: 'shield',
-  investor: 'flag',
 }
 
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2 }
@@ -286,7 +284,7 @@ export default function Personas({ analysis }) {
   if (loading) {
     return (
       <div className="s-empty">
-        {slow ? 'Still reading the plan. The reviewers take a few seconds…' : 'The five reviewers are reading the plan…'}
+        {slow ? 'Still reading the plan. The reviewers take a few seconds…' : 'The four reviewers are reading the plan…'}
       </div>
     )
   }
@@ -394,9 +392,9 @@ export default function Personas({ analysis }) {
         </p>
       </div>
 
-      <section className="rv-reviewers" aria-label="The five reviewers">
+      <section className="rv-reviewers" aria-label="The four reviewers">
         <div className="rv-sec-head">
-          <div className="s-sec-label">The five reviewers</div>
+          <div className="s-sec-label">The four reviewers</div>
           <p className="rv-sec-note">
             Each one reads the same plan from its own interest. Pick a reviewer to read the findings it raised.
           </p>

@@ -707,7 +707,7 @@ def render_export(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def persona_review(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Five independent reviews of one analysed project, then their debate."""
+    """Four independent reviews of one analysed project, then their debate."""
     analysis = body.get("analysis")
     if not isinstance(analysis, dict) or not analysis.get("project"):
         raise ValueError("Analyse a brief before asking for the review.")

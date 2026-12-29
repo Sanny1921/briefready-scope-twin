@@ -153,10 +153,11 @@ def removal(analysis: Dict[str, Any], requirement_id: str) -> Dict[str, Any]:
     broken = [title for title in broken if title]
 
     def belongs_to_this_removal(risk: Dict[str, Any]) -> bool:
+        # Only a risk that names the thing being taken out is a consequence of
+        # taking it out. What breaks is already listed as breaks; a risk that
+        # merely mentions a broken requirement is still a risk of the project.
         text = ("%s %s" % (risk.get("title") or "", risk.get("reason") or "")).lower()
         if removed_title and removed_title in text:
-            return True
-        if any(title in text for title in broken):
             return True
         if removed_category and removed_category in text:
             return True

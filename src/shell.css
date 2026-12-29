@@ -6703,6 +6703,12 @@ textarea:focus {
   .s-top .s-brand {
     display: none;
   }
+
+  /* With the wordmark gone the brief title has no room either, and a sliver of
+     it reads as a glitch. The graph header carries the title anyway. */
+  .s-project-head {
+    display: none;
+  }
 }
 
 /* ---------- Scenarios: taking something out and seeing what it costs ----------

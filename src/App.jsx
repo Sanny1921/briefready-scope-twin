@@ -6,6 +6,7 @@ import BriefCard from './components/BriefCard.jsx'
 import DependencyGraph from './components/DependencyGraph.jsx'
 import RequirementInspector from './components/RequirementInspector.jsx'
 import SimulationCommandBar from './components/SimulationCommandBar.jsx'
+import RateField from './components/RateField.jsx'
 import Sheet from './components/Sheet.jsx'
 import Personas from './components/Personas.jsx'
 import Scenarios from './components/Scenarios.jsx'
@@ -87,20 +88,43 @@ export default function App() {
   const [projectsError, setProjectsError] = useState(null)
 
   const [change, setChange] = useState('')
-  // The hourly rate is the owner's to set. The cost line is only ever hours x rate.
+  // The hourly rate is the owner's to set: 1,200 is only the first number a
+  // new project starts from. It is kept per project, keyed by the baseline
+  // fingerprint, so two briefs can be priced differently and a reload keeps
+  // the number that was typed.
+  const DEFAULT_RATE = 1200
+  const rateKey = (fingerprint) => (fingerprint ? `briefready-rate:${fingerprint}` : 'briefready-rate')
+  const readRate = (fingerprint) => {
+    if (typeof window === 'undefined') return DEFAULT_RATE
+    try {
+      const own = Number(window.localStorage.getItem(rateKey(fingerprint)))
+      if (Number.isFinite(own) && own > 0) return own
+      const shared = Number(window.localStorage.getItem('briefready-rate'))
+      if (Number.isFinite(shared) && shared > 0) return shared
+    } catch (error) {
+      /* a browser that refuses storage still gets the number on screen */
+    }
+    return DEFAULT_RATE
+  }
+  const fingerprintRef = useRef('')
   const updateRate = (value) => {
     setRate(value)
     try {
+      window.localStorage.setItem(rateKey(fingerprintRef.current), String(value))
       window.localStorage.setItem('briefready-rate', String(value))
     } catch (error) {
       /* a browser that refuses storage still gets the number on screen */
     }
   }
-  const [rate, setRate] = useState(() => {
-    if (typeof window === 'undefined') return 1200
-    const stored = Number(window.localStorage.getItem('briefready-rate'))
-    return Number.isFinite(stored) && stored > 0 ? stored : 1200
-  })
+  const [rate, setRate] = useState(() => readRate(''))
+  // A different project brings its own rate back with it.
+  useEffect(() => {
+    const next = analysis && analysis.fingerprint ? analysis.fingerprint : ''
+    if (next === fingerprintRef.current) return
+    fingerprintRef.current = next
+    setRate(readRate(next))
+  }, [analysis])
+
   const [sim, setSim] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simError, setSimError] = useState(null)
@@ -721,7 +745,10 @@ export default function App() {
                       {inr(analysis.effort.low * rate)}–{inr(analysis.effort.high * rate)}
                     </span>
                   </div>
-                  <span className="s-phone-cost-note">at ₹{rate.toLocaleString('en-IN')} per hour · hours × your rate</span>
+                  <span className="s-phone-cost-note">
+                    <RateField rate={rate} onRate={updateRate} className="s-phone-rate" hintClass="s-phone-rate-note" />
+                    <span className="s-phone-cost-hint">hours × your rate</span>
+                  </span>
                 </div>
 
                 <div className="s-canvas" data-tour="graph">

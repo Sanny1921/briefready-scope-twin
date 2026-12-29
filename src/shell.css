@@ -7297,3 +7297,35 @@ textarea:focus {
 
   }
 }
+
+/* The rate on the phone strip: small enough to sit in the note line, and it
+   never pushes the two figures around. */
+.s-phone-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-4);
+}
+
+.s-phone-rate input {
+  width: 58px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.s-phone-rate-note {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #b3261e;
+}
+
+.s-phone-cost-hint {
+  margin-left: 6px;
+}

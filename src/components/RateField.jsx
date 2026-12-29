@@ -1,5 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 
+// A rate above a lakh an hour is a typo, not a price.
+const MAX_RATE = 100000
+
 // The hourly rate feeds every cost on screen, so a value that is not a positive
 // whole number never reaches it. The field keeps its own text while it is being
 // typed in, so a rejected entry cannot leave "1200100" or a minus sign sitting
@@ -25,6 +28,12 @@ export default function RateField({ rate, onRate, className = 's-rate', hintClas
       // empty and say what is wrong instead of showing the broken text.
       setDraft('')
       setMessage('The rate has to be 1 or more. A minus sign is not a rate.')
+      return
+    }
+    if (value > MAX_RATE) {
+      setDraft(String(MAX_RATE))
+      setMessage(`The most this field takes is ₹${MAX_RATE.toLocaleString('en-IN')} an hour - check the number.`)
+      if (onRate && MAX_RATE !== rate) onRate(MAX_RATE)
       return
     }
     setDraft(raw)

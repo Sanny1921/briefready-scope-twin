@@ -9,7 +9,7 @@ await p.goto(URL, { waitUntil: 'domcontentloaded' })
 await wait(2200)
 await p.evaluate(() => { const el = [...document.querySelectorAll('button')].find((n) => /explore on my own|skip/i.test(n.innerText)); if (el) el.click() })
 await wait(600)
-await p.evaluate(() => { const el = [...document.querySelectorAll('button')].find((n) => /projects/i.test(n.getAttribute('aria-label') || '')); el.click() })
+await p.evaluate(() => { const el = document.querySelector('.s-menu-wrap .s-nav-btn[aria-haspopup="menu"]:not(.s-nav-icon)'); el.click() })
 await wait(700)
 const out = await p.evaluate(() => {
   const menu = document.querySelector('.s-menu-projects')

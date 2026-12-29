@@ -236,8 +236,24 @@ export default function Personas({ analysis }) {
   }
 
   const load = async () => {
+    // Only what the lenses read: the requirements, the effort, the build order
+    // and the risks. Sending the whole analysis - graph, questions, a twin, the
+    // approach history - made the request large for no gain, and a large body is
+    // the one thing that can make this call slow enough to be cut off.
+    const slim = analysis
+      ? {
+          project: { title: analysis.project?.title, requirements: analysis.project?.requirements || [] },
+          effort: analysis.effort || null,
+          metrics: {
+            order: analysis.metrics?.order || [],
+            cycles: analysis.metrics?.cycles || [],
+          },
+          risks: analysis.risks || [],
+          fingerprint: analysis.fingerprint || '',
+        }
+      : null
     const payload = await action.run(({ deadlineMs }) =>
-      requestJson('/api/personas', { body: { analysis }, deadlineMs }),
+      requestJson('/api/personas', { body: { analysis: slim }, deadlineMs }),
     )
     if (payload) setWho(payload.personas?.[0]?.id || null)
   }
@@ -274,7 +290,7 @@ export default function Personas({ analysis }) {
       </div>
     )
   }
-  if (error) return <Failure compact title="The reviewers could not read this plan" sentence={error} onRetry={load} />
+  if (error) return <Failure compact title="The review did not finish" sentence={error} onRetry={load} />
   if (!data) return null
 
   const persona = (data.personas || []).find((entry) => entry.id === who) || data.personas?.[0]

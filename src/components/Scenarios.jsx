@@ -539,9 +539,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
       )}
 
       <div className="s-acts">
-        <button type="button" className="s-btn s-btn-ghost" onClick={onClose}>
-          Close
-        </button>
+
       </div>
     </>
   )

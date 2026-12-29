@@ -303,13 +303,6 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
         </div>
       </section>
 
-      {onClose ? (
-        <div className="xp-foot">
-          <button type="button" className="s-btn s-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      ) : null}
     </div>
   )
 }

@@ -177,8 +177,9 @@ for (let i = 0; i < steps.length; i += 1) {
 await wait(2500)
 const done = await p.evaluate(() => {
   const t = document.body.innerText.replace(/\s+/g, ' ')
+  const buttons = [...document.querySelectorAll('.guide-complete button')].map((n) => n.innerText.trim())
   const card = document.querySelector('.guide-card')
-  return { complete: /you.?re ready to simulate|Restart Tour|Go to Dashboard/i.test(t), card: card ? card.innerText.slice(0, 80) : null }
+  return { complete: /you.?re ready to simulate|Restart Tour/i.test(t), buttons, card: card ? card.innerText.slice(0, 80) : null }
 })
 log(`${width} completion`, done)
 await p.screenshot({ path: `/tmp/tour-${width}-complete.png` })

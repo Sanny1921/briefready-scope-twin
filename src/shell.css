@@ -6591,3 +6591,17 @@ textarea:focus {
 .s-stale-text {
   flex: 1 1 220px;
 }
+
+/* The rate field says why an entry was refused, right under the field. */
+.s-rate-note {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #b3261e;
+}
+
+/* New brief lives in the desktop header; on a phone it stays in the folder. */
+@media (max-width: 900px) {
+  .s-newbrief-btn {
+    display: none;
+  }
+}

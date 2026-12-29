@@ -72,6 +72,12 @@ export function TourProvider({ state, nav, children }) {
 
   const step = status === 'tour' ? steps[index] || null : null
 
+  // The step cards carry their own number ("Step 9 · The impact") from the full
+  // list. The counter uses the same numbers, so the two never contradict each
+  // other when a step is out of the run.
+  const fullIndex = step ? TOUR_STEPS.findIndex((item) => item.id === step.id) : -1
+  const fullTotal = TOUR_STEPS.length
+
   // A selector gate is how an action without a state flag is observed: the
   // requirement that was opened, the alternatives that answered, the scenario
   // that was kept. While a step waits on one, it is looked for on a slow tick.
@@ -227,6 +233,8 @@ export function TourProvider({ state, nav, children }) {
     () => ({
       status,
       index,
+      fullIndex,
+      fullTotal,
       step,
       steps,
       waiting,
@@ -250,6 +258,8 @@ export function TourProvider({ state, nav, children }) {
     [
       status,
       index,
+      fullIndex,
+      fullTotal,
       step,
       steps,
       waiting,

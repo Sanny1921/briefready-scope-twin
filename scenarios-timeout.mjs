@@ -26,7 +26,13 @@ await wait(3000)
 
 block = true
 const opened = await p.evaluate(() => {
-  const el = [...document.querySelectorAll('button')].find((n) => /^scenarios/i.test((n.innerText || '').trim()))
+  const more = document.querySelector('[aria-label="More actions"]')
+  if (more) more.click()
+  return Boolean(more)
+})
+await wait(600)
+const picked = await p.evaluate(() => {
+  const el = [...document.querySelectorAll('.s-menu button, [role="menu"] button')].find((n) => /^scenarios$/i.test((n.innerText || '').trim()))
   if (!el) return false
   el.click()
   return true
@@ -42,13 +48,12 @@ const late = await p.evaluate(() => {
   const stale = document.querySelector('.s-stale')
   const label = [...document.querySelectorAll('.s-sec-label')].map((n) => n.innerText.trim()).find((x) => /Saved scenarios/.test(x))
   return {
-    opened,
     stale: stale ? stale.innerText.replace(/\s+/g, ' ').slice(0, 200) : null,
     label,
     zeroShown: /Saved scenarios · 0/.test(t),
     lossWords: /lost|deleted|gone/i.test(t),
   }
 })
-console.log(JSON.stringify({ early, late }))
+console.log(JSON.stringify({ opened, picked, early, late }))
 await p.screenshot({ path: '/tmp/scenarios-timeout.png' })
 await b.close()

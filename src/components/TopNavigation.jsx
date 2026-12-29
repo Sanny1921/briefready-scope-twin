@@ -96,6 +96,25 @@ export default function TopNavigation({
       <div className="s-top-actions">
         <GuideButton />
 
+        {onNewBrief ? (
+          <button
+            type="button"
+            className="s-nav-btn s-newbrief-btn"
+            onClick={onNewBrief}
+            title="Start again with a new brief"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 3.2v9.6M3.2 8h9.6"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="s-nav-label">New brief</span>
+          </button>
+        ) : null}
+
         {hasRun && onShare ? (
           <button
             type="button"
@@ -122,6 +141,7 @@ export default function TopNavigation({
             className="s-nav-btn"
             aria-haspopup="menu"
             aria-expanded={menu === 'projects' ? 'true' : 'false'}
+            aria-label={projectCount ? `Projects, ${projectCount} saved` : 'Projects'}
             onClick={() => setMenu((current) => (current === 'projects' ? null : 'projects'))}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

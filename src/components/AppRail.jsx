@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import RateField from './RateField.jsx'
 
 const STEPS = [
   { label: 'Paste the brief', short: 'Brief' },
@@ -114,22 +115,7 @@ export default function AppRail({ analysis, previousBaseline, sim, applied, sele
             <div className="s-foot-cost-value">
               {inr(analysis.effort.low * rate)}–{inr(analysis.effort.high * rate)}
             </div>
-            <label className="s-foot-rate">
-              <span>at ₹</span>
-              <input
-                type="number"
-                min="1"
-                step="50"
-                inputMode="numeric"
-                value={rate}
-                onChange={(event) => {
-                  const next = Number(event.target.value)
-                  if (onRate && Number.isFinite(next) && next > 0) onRate(next)
-                }}
-                aria-label="Hourly rate used for the cost estimate"
-              />
-              <span>per hour</span>
-            </label>
+            <RateField rate={rate} onRate={onRate} className="s-foot-rate" hintClass="s-foot-note s-rate-note" />
             <div className="s-foot-note">Hours × your rate. Change the rate to match what you charge.</div>
           </div>
         ) : null}

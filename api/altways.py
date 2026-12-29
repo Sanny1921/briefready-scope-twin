@@ -46,6 +46,7 @@ ALTERNATIVE_SCHEMA: Dict[str, Any] = {
                     "implementation": {"type": "string"},
                     "advantages": {"type": "array", "items": {"type": "string"}},
                     "tradeoffs": {"type": "array", "items": {"type": "string"}},
+                    "privacy": {"type": "array", "items": {"type": "string"}},
                     "effort": {
                         "type": "object",
                         "properties": {
@@ -65,7 +66,7 @@ ALTERNATIVE_SCHEMA: Dict[str, Any] = {
                         "required": ["dependencies", "scope", "cost", "timeline"],
                     },
                 },
-                "required": ["name", "implementation", "advantages", "tradeoffs", "effort", "impact"],
+                "required": ["name", "implementation", "advantages", "tradeoffs", "privacy", "effort", "impact"],
             },
         }
     },
@@ -81,6 +82,7 @@ For each alternative:
 - "implementation": 2 to 4 sentences on how it would work here: what the team builds, what it runs on, what the customer sees, and which pieces of this plan it touches.
 - "advantages": 2 to 4 short sentences, each a real benefit for this project.
 - "tradeoffs": 2 to 4 short sentences on the limits, the added complexity, what gets worse or what is deferred. Never leave this empty: an option with no trade-off is not a real option.
+- "privacy": 1 to 3 short sentences on what this approach does with people's data: what it collects or stores, where it lives, who can see it, and what the client has to tell their users. Never leave it empty: every approach has a data consequence, including the ones that collect nothing.
 - "effort": {"low": hours, "high": hours}, whole hours for the whole requirement under this approach, including the work of switching. Treat the current estimate in the project context as a reference point, not a target.
 - "impact": four short sentences, "dependencies" (what it would need from other requirements), "scope" (what else in the brief moves), "cost" (the hours and what they imply), "timeline" (when it can ship).
 
@@ -327,6 +329,7 @@ def clean(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             "implementation": _text(item.get("implementation"), 900),
             "advantages": _lines(item.get("advantages")),
             "tradeoffs": _lines(item.get("tradeoffs")),
+            "privacy": _lines(item.get("privacy")),
             "effort": {"low": low, "high": high, "hours": int(round((low + high) / 2.0))},
             "impact": {
                 "dependencies": _text(impact.get("dependencies"), 400),
@@ -548,6 +551,7 @@ def apply(analysis: Dict[str, Any], requirement_id: str, alternative: Dict[str, 
         "implementation": implementation,
         "advantages": _lines(alternative.get("advantages")),
         "tradeoffs": _lines(alternative.get("tradeoffs")),
+        "privacy": _lines(alternative.get("privacy")),
         "impact": {key: _text((alternative.get("impact") or {}).get(key), 400)
                    for key in ("dependencies", "scope", "cost", "timeline")},
         "effort": {"low": low, "high": high},

@@ -425,6 +425,17 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                         </div>
 
                         <div className="ways-alt-sec">
+                          <div className="s-sec-label">Privacy</div>
+                          <ul className="ways-privacy">
+                            {(alternative.privacy && alternative.privacy.length
+                              ? alternative.privacy
+                              : ['This approach has not said what it does with personal data.']).map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="ways-alt-sec">
                           <div className="s-sec-label">What it changes</div>
                           <Impact impact={alternative.impact} />
                         </div>

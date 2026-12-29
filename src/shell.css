@@ -5647,6 +5647,7 @@ textarea:focus {
 
 .ways-pros,
 .ways-cons,
+.ways-privacy,
 .ways-reasons {
   margin: 6px 0 0;
   padding-left: 4.5mm;
@@ -5655,6 +5656,10 @@ textarea:focus {
 }
 
 .ways-cons {
+  color: var(--text-dim);
+}
+
+.ways-privacy {
   color: var(--text-dim);
 }
 

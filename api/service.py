@@ -15,6 +15,7 @@ import advise
 import altways
 import briefdoc
 import engine  # noqa: E402
+import maintenance  # noqa: E402
 import render  # noqa: E402
 import personas_engine  # noqa: E402
 import extract_rules  # noqa: E402
@@ -711,7 +712,14 @@ def persona_review(body: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(analysis, dict) or not analysis.get("project"):
         raise ValueError("Analyse a brief before asking for the review.")
     persona = str(body.get("persona") or "").strip().lower() or None
-    return personas_engine.assess(analysis, persona)
+    review = personas_engine.assess(analysis, persona)
+    # What the plan costs to keep travels with the review: same reader, same plan,
+    # and it needs no second endpoint.
+    try:
+        review["maintenance"] = maintenance.review(analysis)
+    except ValueError:
+        review["maintenance"] = None
+    return review
 
 
 def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:

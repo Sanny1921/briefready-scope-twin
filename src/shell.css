@@ -7396,3 +7396,53 @@ textarea:focus {
   line-height: 1.5;
   color: var(--text-2);
 }
+
+/* What the plan costs to keep: the maintenance and debt block under the review. */
+.rv-maint {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.rv-maint-head {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rv-maint-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.rv-maint-totals b {
+  color: var(--text);
+}
+
+.rv-maint-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.rv-maint-list {
+  margin: 8px 0 0;
+  padding-left: 4.5mm;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.rv-maint-rule {
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-4);
+}

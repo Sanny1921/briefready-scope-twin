@@ -714,6 +714,64 @@ export default function Personas({ analysis }) {
             </div>
           )}
         </Group>
+
+        {data.maintenance ? (
+          <section className="rv-maint" aria-label="What it costs to keep">
+            <div className="s-sec-label">What it costs to keep</div>
+            <p className="rv-maint-head">{data.maintenance.headline}</p>
+            <div className="rv-maint-totals">
+              <span>
+                <b>{data.maintenance.totals.build_hours}</b> h to build
+              </span>
+              <span>
+                <b>
+                  {data.maintenance.totals.upkeep_low}-{data.maintenance.totals.upkeep_high}
+                </b>{' '}
+                h a year to keep
+              </span>
+              <span>
+                <b>{data.maintenance.totals.vendor_lines}</b> lines behind a third party
+              </span>
+              <span>
+                <b>{data.maintenance.totals.high_debt_lines}</b> likely to become debt
+              </span>
+            </div>
+            <div className="rv-rows">
+              {data.maintenance.heaviest.map((line) => (
+                <div className="rv-row" key={line.requirement_id}>
+                  <span className="rv-req">
+                    <span className="rv-req-id">{line.requirement_id}</span>
+                    <span className="rv-req-title">{line.title}</span>
+                  </span>
+                  <p className="rv-row-text">
+                    <span className="rv-row-by">
+                      {line.upkeep.low}-{line.upkeep.high} h a year, debt {line.debt.level}
+                    </span>
+                    {line.debt.reason}
+                  </p>
+                </div>
+              ))}
+            </div>
+            {data.maintenance.vendor_dependencies.length ? (
+              <p className="rv-maint-note">
+                <b>Vendor dependency:</b>{' '}
+                {data.maintenance.vendor_dependencies.map((item) => item.title).join(', ')}.{' '}
+                {data.maintenance.vendor_dependencies[0].exit}
+              </p>
+            ) : null}
+            <p className="rv-maint-note">
+              <b>Scaling:</b> {data.maintenance.scaling.note}
+            </p>
+            <ul className="rv-maint-list">
+              {data.maintenance.sustainable.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="rv-maint-rule">
+              {data.maintenance.rule} This cannot know: {data.maintenance.cannot_know[0]}
+            </p>
+          </section>
+        ) : null}
       </div>
     </div>
   )

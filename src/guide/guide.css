@@ -692,6 +692,9 @@
 }
 
 .guide-section {
+  /* The search field sits above the scrolling list, so a section scrolled into
+     view must leave room for it or its heading lands under the field. */
+  scroll-margin-top: 62px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface);

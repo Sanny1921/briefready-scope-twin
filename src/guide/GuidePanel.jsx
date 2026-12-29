@@ -131,7 +131,7 @@ export default function GuidePanel({ onClose, onStart, onResume, onRestart, stat
                       if (next) {
                         requestAnimationFrame(() => {
                           const node = document.getElementById(`guide-sec-${section.id}`)
-                          if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                          if (node && node.scrollIntoView) node.scrollIntoView({ block: 'start', behavior: 'smooth' })
                         })
                       }
                       return next

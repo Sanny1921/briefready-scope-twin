@@ -187,8 +187,15 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
     }
   }
 
-  const copy = async () => {
-    if (!share) return
+  // The answer is the reason the link exists, so the panel reads it as soon as a
+  // link is on screen instead of making the sender ask for it. One automatic
+  // read per link; after that the button is theirs.
+  useEffect(() => {
+    if (share && answers === null) checkAnswer()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [share && share.share_id])
+
+  const copy = async () => {    if (!share) return
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
         throw new Error('This browser does not offer the clipboard to the page')
@@ -217,6 +224,20 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
 
   const version = VERSIONS.find((item) => item.id === variant)
   const pages = doc && doc.pages ? `${doc.pages} ${doc.pages === 1 ? 'page' : 'pages'}` : null
+
+  // Two states side by side: whether the client approved, and what they asked to
+  // change. A correction request is the one thing the sender has to act on, so
+  // its words, the name and the time are shown in full, not summarised.
+  const answerList = answers || []
+  const approvedAnswer = answerList.find((item) => item.answer === 'approved') || null
+  const changeAnswer = answerList.find((item) => item.answer === 'corrections') || null
+  const when = (item) =>
+    new Date(item.created_at).toLocaleString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
 
   return (
     <div className="xp">
@@ -322,23 +343,41 @@ export default function ExportBrief({ analysis, project, baseline, changeText, o
               <p className="xp-link-note">
                 Approving or asking for corrections happens on the link itself. Check here for what came back.
               </p>
-            ) : answers.length ? (
-              <div className="xp-answer-body">
-                <p className="xp-answer-kind">
-                  {answers[0].answer === 'approved' ? 'Approved' : 'Corrections requested'}
-                  {answers[0].name ? ` — ${answers[0].name}` : ''}
-                </p>
-                {answers[0].note ? <p className="xp-answer-note">“{answers[0].note}”</p> : null}
-                <p className="xp-link-note">
-                  {new Date(answers[0].created_at).toLocaleString('en-GB', {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                  {answers.length > 1 ? ` · ${answers.length} answers on this link` : ''}
-                </p>
+            ) : (
+              <div className="xp-answer-pair">
+                <div className="xp-answer-card" data-state={approvedAnswer ? 'yes' : 'no'}>
+                  <span className="xp-answer-label">Approval</span>
+                  {approvedAnswer ? (
+                    <>
+                      <p className="xp-answer-kind">Approved</p>
+                      <p className="xp-link-note">{when(approvedAnswer)}</p>
+                    </>
+                  ) : (
+                    <p className="xp-link-note">Not approved.</p>
+                  )}
+                </div>
+                <div className="xp-answer-card" data-state={changeAnswer ? 'yes' : 'no'}>
+                  <span className="xp-answer-label">Change request</span>
+                  {changeAnswer ? (
+                    <>
+                      {changeAnswer.note ? (
+                        <p className="xp-answer-note">“{changeAnswer.note}”</p>
+                      ) : null}
+                      <p className="xp-link-note">
+                        {changeAnswer.name ? `${changeAnswer.name} · ` : ''}
+                        {when(changeAnswer)}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="xp-link-note">No change requested.</p>
+                  )}
+                </div>
               </div>
+            )}
+            {answers === null ? null : answers.length ? (
+              <p className="xp-link-note">
+                {answers.length > 1 ? `${answers.length} answers on this link` : 'One answer on this link.'}
+              </p>
             ) : (
               <p className="xp-link-note">Nobody has answered this link yet.</p>
             )}

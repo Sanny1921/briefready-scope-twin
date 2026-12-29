@@ -7424,6 +7424,35 @@ textarea:focus {
   color: var(--text-2);
 }
 
+/* Approval and the change request sit side by side, because the sender needs to
+   see both states at once: what the client said yes to, and what they want
+   different. */
+.xp-answer-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.xp-answer-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.xp-answer-card[data-state="yes"] {
+  border-color: var(--line-strong);
+}
+
+.xp-answer-label {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* What the plan costs to keep: the maintenance and debt block under the review. */
 .rv-maint {
   margin-top: 18px;

@@ -6666,3 +6666,40 @@ textarea:focus {
     font-size: 10px;
   }
 }
+
+/* The header never overlaps itself: the left block gives way with an ellipsis,
+   the actions keep their size, and below 380 the wordmark steps aside for the
+   logo mark. */
+.s-top-left {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.s-top .s-brand {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.s-project-head {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.s-project-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s-top-actions {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 380px) {
+  .s-top .s-brand {
+    display: none;
+  }
+}

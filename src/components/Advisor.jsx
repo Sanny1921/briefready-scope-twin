@@ -554,7 +554,9 @@ export default function Advisor({ analysis, requirement, onApplyAlternative, onU
                   </li>
                 ))}
               </ul>
-            ) : null}
+            ) : (
+              <div className="ways-breaks">It adds no new risk of its own.</div>
+            )}
             <div className="ways-note">{facts.data.consequences.modify.note}</div>
           </div>
         </>

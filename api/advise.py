@@ -142,7 +142,27 @@ def removal(analysis: Dict[str, Any], requirement_id: str) -> Dict[str, Any]:
 
     breaks = [{"id": req.get("id"), "title": req.get("title")} for req in _dependents(project, requirement_id)]
     existing_risks = {risk.get("title") for risk in analysis.get("risks") or []}
-    introduced = [risk for risk in after.get("risks") or [] if risk.get("title") not in existing_risks]
+    fresh = [risk for risk in after.get("risks") or [] if risk.get("title") not in existing_risks]
+    # A risk belongs to this removal only if it is about this requirement or
+    # about something the removal actually breaks. The engine re-reads the whole
+    # remaining plan, so its list also holds risks that were always true of the
+    # project; those are not consequences of taking one line out.
+    removed_title = str(target.get("title") or "").strip().lower()
+    removed_category = str(target.get("category") or "").strip().lower()
+    broken = [str(item.get("title") or "").strip().lower() for item in breaks]
+    broken = [title for title in broken if title]
+
+    def belongs_to_this_removal(risk: Dict[str, Any]) -> bool:
+        text = ("%s %s" % (risk.get("title") or "", risk.get("reason") or "")).lower()
+        if removed_title and removed_title in text:
+            return True
+        if any(title in text for title in broken):
+            return True
+        if removed_category and removed_category in text:
+            return True
+        return False
+
+    introduced = [risk for risk in fresh if belongs_to_this_removal(risk)]
 
     return {
         "breaks": breaks,

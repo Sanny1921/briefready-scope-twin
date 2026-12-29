@@ -18,6 +18,7 @@ behaviour and leaves this file stale is an unfinished change.
 
 ```
 api/            Python engine, extractor, model client, one file per endpoint
+                (removal.py: taking one scope item out; remove.py: its route)
 src/            React app, one component per file, styles in index.css / shell.css
 src/lib/        projects.js (saved projects), failures.js (error sentences)
 src/guide/      the walkthrough and the written user guide: tourConfig.js (the
@@ -180,6 +181,40 @@ the interface.
 - The earlier approach lives on the requirement under `approach_history`, newest last. The original is never lost, a second apply keeps both steps, and `project_fingerprint` includes the applied approach name so the baseline in the header moves when the plan really changes.
 - The screen: `Advisor.jsx` shows the current approach, a comparison table, one expandable card per alternative and an "Apply this approach" button; `App.jsx` merges the returned analysis back with `mergeAnalysis`. Nothing on the panel changes the project except that one button, and its caption says so.
 - The two loads are separate on purpose: the model's half has its own loading line ("Analyzing alternative approaches..."), its own failure panel and its own Try again, and the arithmetic half is not held up by it.
+
+## Taking something out of the scope ("Take something out")
+
+- The other way to make a scenario, inside the Scenarios sheet: pick a
+  requirement or a dependency link, see what removing it would cause, see what
+  could take its place, then keep it. `src/components/RemovalLab.jsx` is the
+  panel, `api/removal.py` is the engine, `api/remove.py` is the route
+  (`POST /api/remove`).
+- Two kinds only, and that is deliberate. A requirement and a dependency link
+  are real fields of the project, so a removal survives a save and moves
+  `project_fingerprint`. An open decision is derived from its requirement's
+  category and comes back the moment the project is rebuilt; an assumption is
+  not part of the fingerprint. A scenario built on either would compare as
+  identical to the plan it came from, which is worse than not offering it.
+- `impact()` is arithmetic on two real runs: the project is rebuilt without the
+  item (only that item changes - the rest keeps its links, so an earlier link
+  removal is not silently restored), and every number is the difference. It
+  returns the hours saved, the cost at the caller's rate, the links lost, what
+  is left without its prerequisite, the risks and decisions that move, the
+  seven numbers the comparison uses for the plan now and without it, and a
+  `cannot_know` list the panel prints under "What this cannot tell you".
+- `replacements()` is a model call with this brief and this plan, held to
+  `REPLACEMENT_SCHEMA`: 2-3 replacements, a name, how it works, at least two
+  lines on what it keeps and two on what it gives up, whole hours (0 is allowed
+  for a stand-in that needs no build). One repair attempt, then an error. There
+  is no canned list in the repository, for the same reason `altways.py` has none.
+- `apply()` writes the removal (and a chosen replacement, as a proposed line
+  with its own work item) and returns the analysis envelope plus `scenario`,
+  whose `impact` carries the fields the comparison already reads
+  (`effort.before/after/delta`, `dependency_count`, `risks`, `decisions`). It
+  never calls a model and never touches the working project: the panel saves the
+  scenario through the same `cloudSaveScenario` the simulate flow uses.
+- A replacement is written as a `proposed` line with no dependency links yet, so
+  it cannot break anything on the way in, and its work item is named after it.
 
 ## The exported document
 

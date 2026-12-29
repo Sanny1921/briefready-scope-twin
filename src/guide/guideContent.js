@@ -112,6 +112,9 @@ export const GUIDE_SECTIONS = [
       'On a phone the same numbers appear as one card per scenario instead of a table.',
       'Promote to the plan makes the one you pick the working plan. The other scenarios stay where they are.',
       'Scenarios are kept on the server against the project, so they survive a refresh.',
+      'Take something out: at the top of the same sheet, pick a requirement or a dependency link and the sheet shows what removing it would cause before anything changes - the hours and the money it takes out, the requirements left without their prerequisite, the risks and the questions that move, and the plan now against the plan without it on the same seven numbers as the comparison.',
+      'Under that, What could take its place suggests replacements written from this brief and this plan, each with what it keeps, what it gives up and its own hours. Use this instead counts the one you pick into the numbers above; Nothing replaces it leaves the gap.',
+      'Save as a scenario keeps the removal without touching the project. It joins the same list, so it compares and promotes like any other scenario. The working plan moves only when you promote it.',
     ],
   },
   {
@@ -153,6 +156,8 @@ export const GUIDE_SECTIONS = [
       'Can I undo an applied change? An applied simulation cannot be undone in the app: applying rewrites the working project and its saved copy, so keep the previous fingerprint if you may need to go back. An approach applied inside a requirement can be undone with Undo this change.',
       'Why is a requirement marked missing? The brief never mentions work the rest of the project implies. It is a question for the client, not a guess.',
       'What if the alternatives panel comes back empty? It says the answer had no usable approaches and offers Try again. Nothing is invented to fill the gap.',
+      'Can I take something out of the plan to see what happens? Yes, in Scenarios: pick a requirement or a link under Take something out. Nothing changes until you save it as a scenario, and the working plan moves only if you promote that scenario.',
+      'Why can I only remove a requirement or a dependency link? Those are the two things the plan holds as its own record, so removing one survives a save and shows up in the comparison. A question for the client belongs to its requirement, and a recorded assumption does not change any of the numbers, so neither can be taken out on its own.',
       'What does the recommended line in a comparison mean? It is the saved scenario that does best on the seven numbers shown, and the line says which numbers decided it. It is a starting point for the conversation, not a decision made for you.',
       'How do I see the walkthrough again? Press Guide in the header. The guide and the walkthrough open from the same drawer.',
     ],

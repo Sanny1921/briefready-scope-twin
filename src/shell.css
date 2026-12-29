@@ -6666,3 +6666,589 @@ textarea:focus {
     font-size: 10px;
   }
 }
+
+/* ---------- Scenarios: taking something out and seeing what it costs ----------
+   The other way to make a scenario. A picker of the two things a plan can
+   actually lose (a requirement, a dependency link), then the plan now and
+   without it on the seven numbers the comparison uses, then what the model
+   suggests could take its place. Nothing here changes the project: the button
+   at the bottom keeps the removal as a scenario. Classes are prefixed `rmv-` so
+   nothing in this block reaches the rest of the shell. */
+.rmv {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0 16px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.rmv-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rmv-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.rmv-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rmv-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.rmv-kind:hover {
+  border-color: var(--navy-soft);
+  color: var(--navy);
+}
+
+.rmv-kind[data-active='true'] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--inverse);
+}
+
+.rmv-kind-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.rmv-items {
+  display: flex;
+  flex-direction: column;
+  /* Short enough that the next row is cut in half, so a list with more in it
+     looks like a list with more in it rather than a list that ends there. */
+  max-height: 208px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.rmv-items li + li {
+  border-top: 1px solid var(--line);
+}
+
+.rmv-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rmv-item:hover {
+  background: var(--surface-3);
+}
+
+.rmv-item[data-active='true'] {
+  border-left-color: var(--proposed);
+  background: var(--selected-row);
+}
+
+.rmv-item-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rmv-item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.rmv-item-meta {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.rmv-item-hours {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rmv-empty {
+  padding: 10px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.rmv-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rmv-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.rmv-spin {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--cta);
+  border-radius: 50%;
+  animation: rmv-spin 0.8s linear infinite;
+}
+
+@keyframes rmv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rmv-verdict {
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.rmv-verdict-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rmv-verdict-title {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.rmv-verdict-busy {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: var(--text-4);
+}
+
+.rmv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.rmv-chip {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.rmv-chip b {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.rmv-chip span {
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.rmv-chip[data-tone='save'] b {
+  color: var(--confirmed);
+}
+
+.rmv-chip[data-tone='cost'] b {
+  color: var(--missing);
+}
+
+.rmv-plan {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.rmv-plan-head,
+.rmv-plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 104px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+}
+
+.rmv-plan-head {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.rmv-plan-head span:not(:first-child) {
+  text-align: right;
+}
+
+.rmv-plan-row + .rmv-plan-row {
+  border-top: 1px solid var(--line);
+}
+
+.rmv-plan-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rmv-plan-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-4);
+}
+
+.rmv-plan-cell {
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rmv-plan-cell[data-changed='true'] {
+  font-weight: 650;
+  color: var(--navy);
+}
+
+.rmv-plan-tag {
+  display: none;
+}
+
+.rmv-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rmv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.rmv-list li {
+  position: relative;
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rmv-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.rmv-list-quiet {
+  color: var(--text-3);
+}
+
+.rmv-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.rmv-dim {
+  color: var(--text-3);
+}
+
+.rmv-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rmv-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: inherit;
+  text-align: left;
+}
+
+.rmv-option[data-active='true'] {
+  border-color: rgba(49, 102, 200, 0.45);
+  box-shadow: inset 3px 0 0 var(--proposed);
+}
+
+.rmv-option-none {
+  cursor: pointer;
+}
+
+.rmv-option-none:hover {
+  border-color: var(--line-strong);
+}
+
+.rmv-option-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rmv-option-name {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.rmv-option-hours {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--text-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rmv-option-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.rmv-option-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.rmv-option-label {
+  margin-bottom: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.rmv-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.rmv-option-list li {
+  position: relative;
+  padding-left: 11px;
+  overflow-wrap: anywhere;
+}
+
+.rmv-option-list li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.6em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(22, 132, 91, 0.55);
+}
+
+.rmv-option-gives li::before {
+  background: rgba(214, 69, 69, 0.5);
+}
+
+.rmv-option-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rmv-option-note {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.rmv-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.rmv-save-field {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.rmv-save-field .s-input {
+  width: 100%;
+}
+
+.rmv-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.rmv-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--confirmed-line);
+  border-radius: 12px;
+  background: var(--confirmed-bg);
+}
+
+.rmv-saved-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rmv-saved-badge {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--confirmed);
+}
+
+.rmv-saved-name {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+/* Below the sheet's own phone width the two plan columns go under their label,
+   so a cost range never has to fit in a 92px cell. */
+@media (max-width: 560px) {
+  .rmv {
+    padding: 11px;
+  }
+
+  .rmv-plan-head {
+    display: none;
+  }
+
+  .rmv-plan-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 10px;
+    padding: 9px 10px;
+  }
+
+  .rmv-plan-label {
+    grid-column: 1 / -1;
+  }
+
+  .rmv-plan-cell {
+    text-align: left;
+  }
+
+  .rmv-plan-tag {
+    display: block;
+    margin-bottom: 1px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-4);
+  }
+
+  .rmv-option-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .rmv-option-hours {
+    text-align: right;
+  }
+
+  .rmv-items {
+    max-height: 172px;
+  }
+}

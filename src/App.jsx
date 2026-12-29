@@ -847,6 +847,7 @@ export default function App() {
         <Sheet title="Scenarios" onClose={() => setScenariosOpen(false)}>
           <div data-tour="scenarios-sheet">
           <Scenarios
+            analysis={analysis}
             projectId={cloudProjectId}
             ensureProject={ensureCloudProject}
             sim={sim}

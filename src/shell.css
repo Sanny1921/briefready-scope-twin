@@ -6702,6 +6702,8 @@ textarea:focus {
 @media (max-width: 380px) {
   .s-top .s-brand {
     display: none;
+  }
+}
 
 /* ---------- Scenarios: taking something out and seeing what it costs ----------
    The other way to make a scenario. A picker of the two things a plan can

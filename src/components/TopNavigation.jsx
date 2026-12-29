@@ -122,7 +122,6 @@ export default function TopNavigation({
             className="s-nav-btn"
             aria-haspopup="menu"
             aria-expanded={menu === 'projects' ? 'true' : 'false'}
-            aria-label={projectCount ? `Projects, ${projectCount} saved` : 'Projects'}
             onClick={() => setMenu((current) => (current === 'projects' ? null : 'projects'))}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

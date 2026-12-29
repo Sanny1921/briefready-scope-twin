@@ -155,6 +155,20 @@ for (let i = 0; i < steps.length; i += 1) {
   const text = await tipText()
   log(`${width} step ${i + 1}`, { pointer: s.pointer, label: s.pointerLabel, text })
   await p.screenshot({ path: `/tmp/tour-${width}-step${i + 1}.png` })
+  const guard = await p.evaluate(() => {
+    const count = document.querySelector('.guide-count')
+    const eyebrow = document.querySelector('.guide-eyebrow')
+    const sheetTitles = [...document.querySelectorAll('.s-sheet-title, .sheet-title, [role="dialog"] h2')].map((n) => n.innerText.trim()).filter(Boolean)
+    const cta = [...document.querySelectorAll('button')].find((n) => /create a share link|share/i.test((n.innerText || '').trim()) && n.getBoundingClientRect().width > 0)
+    let hit = null
+    if (cta) {
+      const r = cta.getBoundingClientRect()
+      const top = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2))
+      hit = top ? (cta.contains(top) || top.contains(cta)) : false
+    }
+    return { count: count ? count.innerText : null, eyebrow: eyebrow ? eyebrow.innerText : null, sheets: sheetTitles, ctaText: cta ? cta.innerText.trim().slice(0, 24) : null, ctaClickable: hit }
+  })
+  log(`${width} guard ${i + 1}`, guard)
   shots.push(`step${i + 1}:${s.pointerLabel || ''}`)
   const [what, result] = await steps[i]()
   log(`${width} action ${i + 1}`, { what, result })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cloudCompare, cloudSaveScenario, cloudScenarios } from '../lib/cloud.js'
 import Failure from './Failure.jsx'
 import { friendly } from '../lib/request.js'
@@ -34,34 +34,23 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   const [preparing, setPreparing] = useState(false)
   const [prepareFailed, setPrepareFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const autoRetried = useRef(false)
 
   // Reading the list must always finish: a loading line that never clears is
   // how the sheet used to sit on "Reading the saved scenarios..." with a saved
   // scenario already in the store. The watchdog is the belt to that braces.
-  // A read that fails is not an empty list. The rows already on screen are
-  // kept, the sheet says the refresh did not come back, and it tries once more
-  // on its own before it asks the person to do anything. Nothing a person saved
-  // ever disappears from the screen because a request timed out.
-  const refresh = async (options = {}) => {
-    const { quiet = false } = options
+  const refresh = async () => {
     setLoading(true)
-    if (!quiet) setLoadError(null)
+    setLoadError(null)
+    // A read that fails is not an empty list: "no scenarios saved" and "the
+    // store did not answer" are different sentences, and only one of them is
+    // true when the call failed.
     const watchdog = setTimeout(() => setLoading(false), 15000)
     try {
       const list = await cloudScenarios(projectId)
       setRows(list)
-      setLoadError(null)
-      autoRetried.current = false
     } catch (problem) {
-      if (!quiet && !autoRetried.current) {
-        autoRetried.current = true
-        clearTimeout(watchdog)
-        setLoading(false)
-        setTimeout(() => refresh({ quiet: true }), 1200)
-        return
-      }
-      setLoadError(friendly(problem, 'The saved scenarios did not come back just now.'))
+      setRows([])
+      setLoadError(friendly(problem, 'The saved scenarios could not be read. Try again.'))
     } finally {
       clearTimeout(watchdog)
       setLoading(false)
@@ -351,18 +340,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
           <div className="s-sec" style={{ marginTop: 14 }}>
             <div className="s-sec-label">Saved scenarios · {rows.length}</div>
             {loadError ? (
-              <div className="s-stale" role="status">
-                <div className="s-stale-text">
-                  <b>{rows.length ? 'The list on screen may be out of date.' : 'The saved scenarios did not come back.'}</b>{' '}
-                  {rows.length
-                    ? 'Nothing is lost: what was last read is still here. '
-                    : 'Nothing has been deleted - the store did not answer in time. '}
-                  {loadError}
-                </div>
-                <button type="button" className="failure-btn" onClick={() => refresh()} disabled={loading}>
-                  {loading ? 'Reading…' : 'Try again'}
-                </button>
-              </div>
+              <Failure compact title="The saved scenarios could not be read" sentence={loadError} onRetry={refresh} />
             ) : null}
             {loading && !rows.length ? (
               <div className="s-empty" style={{ marginTop: 7 }}>

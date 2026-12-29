@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import RateField from './RateField.jsx'
 import StatusPill from './StatusPill.jsx'
 import SimulationImpactPanel from './SimulationImpactPanel.jsx'
 import Advisor from './Advisor.jsx'
@@ -228,7 +227,22 @@ function Overview({ analysis, onSelect, rate, onRate, previousBaseline }) {
         <div className="s-cost">
           {inr(effort.low * rate)}–{inr(effort.high * rate)}
         </div>
-        <RateField rate={rate} onRate={onRate} className="s-rate" hintClass="s-rate-note" />
+        <label className="s-rate">
+          <span>at ₹</span>
+          <input
+            type="number"
+            min="1"
+            step="50"
+            inputMode="numeric"
+            value={rate}
+            onChange={(event) => {
+              const next = Number(event.target.value)
+              if (onRate && Number.isFinite(next) && next > 0) onRate(next)
+            }}
+            aria-label="Hourly rate used for the cost estimate"
+          />
+          <span>per hour</span>
+        </label>
         <div className="s-foot-note">Hours × your rate. Change the rate to match what you charge.</div>
       </div>
 

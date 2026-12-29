@@ -130,8 +130,8 @@ export default function TourRoot() {
           <Tooltip
             step={step}
             rects={rects}
-            index={tour.fullIndex >= 0 ? tour.fullIndex : index}
-            total={tour.fullTotal || steps.length}
+            index={index}
+            total={steps.length}
             waiting={waiting}
             isLast={index === steps.length - 1}
             onNext={tour.next}
@@ -141,7 +141,7 @@ export default function TourRoot() {
             onCardRect={setCardRect}
           />
           <div className="sr-only" role="status" aria-live="polite">
-            {`Step ${(tour.fullIndex >= 0 ? tour.fullIndex : index) + 1} of ${tour.fullTotal || steps.length}. ${waiting ? step.waitTitle : step.title}`}
+            {`Step ${index + 1} of ${steps.length}. ${waiting ? step.waitTitle : step.title}`}
           </div>
         </>
       ) : null}

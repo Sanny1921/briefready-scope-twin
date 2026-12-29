@@ -244,7 +244,7 @@ export const COMPLETION = {
   title: "You're ready to simulate.",
   description:
     'Explore different project outcomes, understand the consequences of requirement changes and make informed decisions before development begins.',
-  primary: 'Back to the app',
+  primary: 'Go to Dashboard',
   secondary: 'Restart Tour',
 }
 

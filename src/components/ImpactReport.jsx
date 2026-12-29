@@ -133,9 +133,19 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
             ) : null}
           </MiniCard>
 
-          <MiniCard label="Proposed requirements" value={`+${proposed.length}`} sub="AI proposals, not yet confirmed">
-            {proposed.length ? (
+          <MiniCard
+            label={requested ? 'What the change adds' : 'Proposed requirements'}
+            value={`+${(requested ? 1 : 0) + proposed.length}`}
+            sub={requested ? 'The requirement you asked for, plus any proposal' : 'AI proposals, not yet confirmed'}
+          >
+            {requested || proposed.length ? (
               <ul className="list-plain">
+                {requested ? (
+                  <li key={requested.id || 'requested'}>
+                    <span className="list-id">{requested.id || 'new'}</span>
+                    <span>{requested.title}</span>
+                  </li>
+                ) : null}
                 {proposed.map((req) => (
                   <li key={req.id}>
                     <span className="list-id">{req.id}</span>
@@ -144,7 +154,7 @@ export default function ImpactReport({ sim, applied, applying, onApply, onDiscar
                 ))}
               </ul>
             ) : (
-              <p className="evidence-empty">No new requirement was proposed.</p>
+              <p className="evidence-empty">This change adds no requirement: it changes one that is already in scope.</p>
             )}
           </MiniCard>
 

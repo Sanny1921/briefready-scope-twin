@@ -22,7 +22,7 @@ export const GUIDE_SECTIONS = [
     points: [
       'Paste the brief and press Analyse brief. You get requirements marked confirmed, unclear or missing, each with the sentence it came from.',
       'Look at the dependency graph to see what has to be built before what.',
-      'Open a requirement and press Could this be done another way? to see the hours and the trade-offs of the other approaches.',
+      'Open a requirement and press Could this be done another way? to see the hours, the trade-offs and the privacy line of the other approaches.',
       'Type one change and press Simulate impact. You see the before and after without touching the project.',
       'Save the changes worth keeping as scenarios, compare two to four of them, and promote the one you pick.',
       'Press Share in the header for the client brief, the full document, a share link, a PDF or a Word file. Export lives inside Share, not in a menu of its own.',
@@ -75,7 +75,7 @@ export const GUIDE_SECTIONS = [
       'Inside a requirement, the button "Could this be done another way?" opens the alternatives panel. It stays closed until you press it, and everything in it is about that one requirement.',
     points: [
       'Other ways to get the same outcome: a table of approaches with the hours each one needs against the current approach, and the change as hours saved or added.',
-      'Open an approach for how it would work, its advantages, its trade-offs and what it changes.',
+      'Open an approach for how it would work, its advantages, its trade-offs, what it does with personal data and what it changes.',
       'Apply this approach writes it into the plan; nothing changes until you press it. Undo this change puts the previous approach back, and the original is kept on the requirement.',
       'Is it needed: essential, useful, optional or undecided, with the reasons in plain words. A requirement nothing depends on yet is called optional rather than essential.',
       'How critical: a business level and a technical level, each with its own reason.',
@@ -130,6 +130,7 @@ export const GUIDE_SECTIONS = [
       'Mark a finding resolved once you have dealt with it, and the count at the top keeps track of what is left.',
       'The sheet also groups the summary to take back to the client, the findings in full, where they disagree, what the brief never mentions, the questions for the client and what to settle before building.',
       'Resolved marks are kept on this device, so closing the sheet does not lose your place.',
+      'Under the summary, What it costs to keep gives the upkeep hours a year for each line, a debt level with its reason, the lines that depend on a third party, what grows with traffic, and the changes that make it cheaper to keep.',
     ],
   },
   {
@@ -139,6 +140,7 @@ export const GUIDE_SECTIONS = [
     intro: 'One document, two versions, and one way in: Share in the header. Export lives inside it.',
     points: [
       'Press Share in the header. The brief, the link and the files are on one sheet.',
+      'A share link opens the same document with no account. The client can approve it or ask for corrections on the page itself, and Check for an answer reads their reply back here.',
       'Client brief is one page, maybe two: what we understood, what we still need, the time and the money, and what changed. It has no IDs and no acceptance criteria.',
       'Full document is the whole scope, with every requirement and its acceptance criteria. Keep that one for your own team.',
       'Create a share link gives you a page the client can open with no account and nothing to install. Copy link puts it on your clipboard.',

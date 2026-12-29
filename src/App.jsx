@@ -14,6 +14,7 @@ import ExportBrief from './components/ExportBrief.jsx'
 import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
+import TeamSimulator from './components/TeamSimulator.jsx'
 import VersionNotice from './components/VersionNotice.jsx'
 import { attachCloudId, listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudSave } from './lib/cloud.js'
@@ -142,6 +143,9 @@ export default function App() {
   const [cloudProjectId, setCloudProjectId] = useState(null)
   const [personasOpen, setPersonasOpen] = useState(false)
   const [scenariosOpen, setScenariosOpen] = useState(false)
+  // The team simulator: who builds the analysed scope, and when it lands. It
+  // reads the project and changes nothing in it.
+  const [teamOpen, setTeamOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   // The requirements list moved off the page into a drawer the graph opens.
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -671,6 +675,7 @@ export default function App() {
         onNewBrief={newBrief}
         onPersonas={() => setPersonasOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
+        onTeam={() => setTeamOpen(true)}
         onShare={() => setExportOpen(true)}
         onSimulate={startSimulate}
         sim={sim}
@@ -868,6 +873,14 @@ export default function App() {
       {personasOpen && analysis ? (
         <Sheet title="Five reviewers" onClose={() => setPersonasOpen(false)}>
           <Personas analysis={analysis} />
+        </Sheet>
+      ) : null}
+
+      {teamOpen && analysis ? (
+        <Sheet title="Team simulator" onClose={() => setTeamOpen(false)}>
+          <div data-tour="team-simulator">
+            <TeamSimulator analysis={analysis} onNotice={setNotice} />
+          </div>
         </Sheet>
       ) : null}
 

@@ -4480,7 +4480,7 @@ textarea:focus {
   color: var(--text);
 }
 
-/* ---------- Four reviewers (the AI review sheet) ----------
+/* ---------- Five reviewers (the AI review sheet) ----------
    A review to read, not a wall of text. The verdict and the counts come first,
    then one card per reviewer carrying its own status, and then one collapsible
    group per kind of finding. The cards are the filter: pressing one shows the

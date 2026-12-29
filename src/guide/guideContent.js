@@ -52,7 +52,8 @@ export const GUIDE_SECTIONS = [
       'Unclear means the brief mentions it but leaves the detail open. It needs a client answer.',
       'Missing means the project implies it and the brief never says it. That is a client question, not a guess.',
       'Proposed means Scope Twin suggested it. It is never counted as agreed.',
-      'Select a requirement to see its evidence, its category, how confident the reading is, what it depends on, its assumptions and the decision it needs from the client.',
+      'Select a requirement, in the list or on the graph, to open the inspector on the right: its evidence, its category, how confident the reading is, what it depends on, its assumptions and the decision it needs from the client.',
+      'The inspector is also where the alternatives advisor lives: under the confidence line there is the button "Could this be done another way?", which asks what else would deliver the same outcome.',
     ],
   },
   {
@@ -72,8 +73,13 @@ export const GUIDE_SECTIONS = [
     title: 'Ask what else would do the same job',
     stepId: 'alternatives',
     intro:
-      'Inside a requirement, the button "Could this be done another way?" opens the alternatives panel. It stays closed until you press it, and everything in it is about that one requirement.',
+      'The alternatives advisor lives inside a requirement, behind the button "Could this be done another way?". This is how to find it, and what it answers.',
     points: [
+      'Step 1: click a requirement. Click a card in the dependency graph, or a row in the requirements list on the left. Either one opens the inspector on the right-hand side.',
+      'Step 2: look under the confidence line in the inspector. The button "Could this be done another way?" sits there, above the other actions for that requirement.',
+      'Step 3: press it. The alternatives panel opens in the inspector and stays open until you close it. Everything in it is about that one requirement.',
+      'If you cannot see the inspector, the simulation panel may be covering it: press the small arrow at the top right of that panel to collapse it, then click the requirement again.',
+      'The tour does the same thing if you would rather be shown: open Guide, find "Ask what else would do the same job", and it puts the spotlight on the button itself.',
       'Other ways to get the same outcome: a table of approaches with the hours each one needs against the current approach, and the change as hours saved or added.',
       'Open an approach for how it would work, its advantages, its trade-offs, what it does with personal data and what it changes.',
       'Apply this approach writes it into the plan; nothing changes until you press it. Undo this change puts the previous approach back, and the original is kept on the requirement.',

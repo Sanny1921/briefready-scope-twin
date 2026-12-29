@@ -25,7 +25,6 @@ export default function TopNavigation({
   onNewBrief,
   onPersonas,
   onScenarios,
-  onExport,
   onShare,
   onSimulate,
   sim,
@@ -195,11 +194,6 @@ export default function TopNavigation({
 
           {menu === 'more' ? (
             <div className="s-menu s-menu-right" role="menu" aria-label="More actions">
-              {hasRun && onShare ? (
-                <button type="button" role="menuitem" className="s-menu-item s-menu-item-lead" onClick={pick(onShare)}>
-                  Share or export the brief
-                </button>
-              ) : null}
               <button type="button" role="menuitem" className="s-menu-item" onClick={pick(openPanel)}>
                 User guide
               </button>
@@ -211,11 +205,6 @@ export default function TopNavigation({
               {hasRun && onScenarios ? (
                 <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
                   Scenarios
-                </button>
-              ) : null}
-              {hasRun && onExport ? (
-                <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onExport)}>
-                  Download a PDF or Word file
                 </button>
               ) : null}
               {sim ? (

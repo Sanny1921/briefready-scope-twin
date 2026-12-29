@@ -14,7 +14,7 @@ import ImpactReport from './components/ImpactReport.jsx'
 import UpdatedBrief from './components/UpdatedBrief.jsx'
 import Projects from './components/Projects.jsx'
 import VersionNotice from './components/VersionNotice.jsx'
-import { listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
+import { attachCloudId, listProjects, projectId, removeProject, saveProject } from './lib/projects.js'
 import { cloudSave } from './lib/cloud.js'
 import { api, EXAMPLE_BRIEF } from './api'
 import { describe, logFailure } from './lib/failures'
@@ -164,7 +164,13 @@ export default function App() {
         .catch(() => null)
         .then((id) => {
           cloudSaveRef.current = null
-          if (id) setCloudProjectId(id)
+          if (id) {
+            setCloudProjectId(id)
+            // Remember which server project this brief became, so the same
+            // brief opened tomorrow reads the scenarios kept for it.
+            const saved = attachCloudId(projectId(briefRef.current), id)
+            if (saved.projects) setProjects(saved.projects)
+          }
           return id
         })
     }
@@ -419,6 +425,10 @@ export default function App() {
     setAnalyseError(null)
     setSelectedId(null)
     setSheet(null)
+    // The opened project is its own project on the server. Keeping the id of
+    // the brief that was on screen before would file its scenarios under the
+    // wrong project.
+    setCloudProjectId(found.cloudId || null)
     setNotice('Opened from your saved projects.')
   }, [projects])
 
@@ -452,6 +462,9 @@ export default function App() {
     setSheet(null)
     setMobileOpen(false)
     setDrawerOpen(false)
+    // A new brief is a new project on the server: the id from the last one
+    // would file its scenarios under the wrong project.
+    setCloudProjectId(null)
   }, [])
 
   // Only work that is not in Projects yet is worth a question before clearing.
@@ -632,7 +645,6 @@ export default function App() {
         onNewBrief={newBrief}
         onPersonas={() => setPersonasOpen(true)}
         onScenarios={() => setScenariosOpen(true)}
-        onExport={() => setExportOpen(true)}
         onShare={() => setExportOpen(true)}
         onSimulate={startSimulate}
         sim={sim}

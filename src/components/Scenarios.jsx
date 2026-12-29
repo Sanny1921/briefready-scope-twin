@@ -23,7 +23,10 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   const [chosen, setChosen] = useState([])
   const [comparison, setComparison] = useState(null)
   const [recommendation, setRecommendation] = useState(null)
-  const [busy, setBusy] = useState(false)
+  // One action in flight, named: the button that is working says so and the
+  // other one does not pretend to be working too.
+  const [busy, setBusy] = useState(null)
+  const compareRef = useRef(null)
   // The project reaches the server a few seconds after an analysis. While that
   // save is in flight this sheet waits for it, and only says the project cannot
   // be kept if the wait really ends without an id.
@@ -97,20 +100,27 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   const canSave = Boolean(projectId && sim && sim.twin && sim.impact && name.trim().length > 1)
 
   const save = async () => {
-    if (!canSave) return
-    setBusy(true)
+    if (!canSave || busy) return
+    setBusy('save')
     setError(null)
-    const result = await cloudSaveScenario({
-      projectId,
-      name: name.trim(),
-      changeText: sim.impact.requested_requirement ? sim.impact.requested_requirement.title : name.trim(),
-      snapshot: sim.twin,
-      impact: sim.impact,
-      baselineFingerprint,
-    })
-    setBusy(false)
-    if (!result) {
-      setError('That scenario could not be saved. The store may be unavailable.')
+    let result = null
+    try {
+      result = await cloudSaveScenario({
+        projectId,
+        name: name.trim(),
+        changeText: sim.impact.requested_requirement ? sim.impact.requested_requirement.title : name.trim(),
+        snapshot: sim.twin,
+        impact: sim.impact,
+        baselineFingerprint,
+      })
+    } catch (problem) {
+      setBusy(null)
+      setError(friendly(problem, 'That scenario could not be saved. Try again.'))
+      return
+    }
+    setBusy(null)
+    if (!result || !result.scenario_id) {
+      setError('That scenario could not be saved. Try again in a moment.')
       return
     }
     setName('')
@@ -145,16 +155,29 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
   }
 
   const compare = async () => {
-    if (chosen.length < 2) return
-    setBusy(true)
-    const result = await cloudCompare(chosen, rate)
-    setBusy(false)
-    if (!result.rows.length) {
-      setError('Those scenarios could not be compared.')
+    if (chosen.length < 2 || busy) return
+    setBusy('compare')
+    setError(null)
+    let result = null
+    try {
+      result = await cloudCompare(chosen, rate)
+    } catch (problem) {
+      setBusy(null)
+      setError(friendly(problem, 'Those scenarios could not be compared. Try again.'))
+      return
+    }
+    setBusy(null)
+    if (!result || !result.rows.length) {
+      setError('Those scenarios could not be compared. Try again.')
       return
     }
     setRecommendation(result.recommended)
     setComparison(result.rows)
+    // The answer lands below the list, so bring it into view instead of
+    // leaving the reader on a button that looks like it did nothing.
+    window.setTimeout(() => {
+      if (compareRef.current) compareRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 60)
   }
 
   const promote = async (id) => {
@@ -162,7 +185,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
       setError('That scenario has no id, so it cannot be promoted. Save it again.')
       return
     }
-    setBusy(true)
+    setBusy('promote')
     setError(null)
     let data = {}
     let ok = false
@@ -174,11 +197,11 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
       })
       data = await response.json().catch(() => ({}))
       ok = response.ok
-      if (!ok) setError(data.error || 'That scenario could not be promoted.')
+      if (!ok) setError('That scenario could not be promoted. Try again.')
     } catch (problem) {
       setError(friendly(problem, 'The promote did not reach the server. Try again.'))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
     if (!ok) return
     // The project the store just wrote is in the response. Show it first, then
@@ -188,19 +211,93 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
     refresh().catch(() => {})
   }
 
-  const totals = useMemo(() => {
-    if (!comparison) return null
-    return comparison.map((row) => ({
-      id: row.id,
-      name: row.name,
-      requirements: row.requirements,
-      links: row.dependency_count,
-      delta: hours(row.delta),
-      cost: row.cost_after ? `${money(row.cost_after.low)}–${money(row.cost_after.high)}` : '—',
-      complexity: row.complexity ? `${row.complexity.links_per_requirement} links per requirement` : '—',
-      risks: row.risks,
-      decisions: row.open_decisions,
-    }))
+  // The comparison is read as a table on a wide screen and as one card per
+  // scenario on a narrow one, from this one model. The best value in each
+  // measurable row is marked, so "which one" is answered by the screen rather
+  // than by the reader doing arithmetic.
+  const model = useMemo(() => {
+    if (!comparison || !comparison.length) return null
+    const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+    const high = (row) => num(row.effort_after && row.effort_after.high)
+    const afterRange = (row) => {
+      const low = num(row.effort_after && row.effort_after.low)
+      const top = high(row)
+      return low === null || top === null ? '—' : `${low}–${top} h`
+    }
+    const costRange = (row) =>
+      row.cost_after && num(row.cost_after.low) !== null && num(row.cost_after.high) !== null
+        ? `${money(row.cost_after.low)}–${money(row.cost_after.high)}`
+        : '—'
+    const metrics = [
+      {
+        key: 'requirements',
+        label: 'Requirements',
+        note: 'after the change',
+        value: (row) => (num(row.requirements) === null ? '—' : String(row.requirements)),
+      },
+      {
+        key: 'links',
+        label: 'Dependency links',
+        note: 'connections to other work',
+        value: (row) => (num(row.dependency_count) === null ? '—' : String(row.dependency_count)),
+        rank: (row) => num(row.dependency_count),
+      },
+      {
+        key: 'effort',
+        label: 'Effort',
+        note: 'total, after the change',
+        value: afterRange,
+        sub: (row) => {
+          const delta = row.delta || {}
+          if (num(delta.low) === null || num(delta.high) === null) return null
+          return `adds ${delta.low}–${delta.high} h`
+        },
+        rank: high,
+      },
+      {
+        key: 'cost',
+        label: 'Cost at your rate',
+        note: 'effort at the rate in the rail',
+        value: costRange,
+        rank: (row) => num(row.cost_after && row.cost_after.high),
+      },
+      {
+        key: 'complexity',
+        label: 'Complexity',
+        note: 'links each requirement carries',
+        value: (row) =>
+          row.complexity && num(row.complexity.links_per_requirement) !== null
+            ? String(row.complexity.links_per_requirement)
+            : '—',
+        rank: (row) => num(row.complexity && row.complexity.links_per_requirement),
+      },
+      {
+        key: 'risks',
+        label: 'New risks',
+        note: 'raised by the change',
+        value: (row) => (num(row.risks) === null ? '—' : String(row.risks)),
+        rank: (row) => num(row.risks),
+      },
+      {
+        key: 'decisions',
+        label: 'Open decisions',
+        note: 'left for the client',
+        value: (row) => (num(row.open_decisions) === null ? '—' : String(row.open_decisions)),
+        rank: (row) => num(row.open_decisions),
+      },
+    ]
+    // The lowest value in a row wins, and only when the rows actually differ:
+    // marking every column best on a tie says nothing.
+    const best = {}
+    for (const metric of metrics) {
+      if (!metric.rank) continue
+      const values = comparison.map(metric.rank).filter((value) => value !== null)
+      if (values.length < 2) continue
+      const low = Math.min(...values)
+      if (values.every((value) => value === low)) continue
+      best[metric.key] = comparison.filter((row) => metric.rank(row) === low).map((row) => row.id)
+    }
+    return { rows: comparison, metrics, best }
   }, [comparison])
 
   return (
@@ -240,8 +337,8 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
               onChange={(event) => setName(event.target.value)}
               disabled={!sim}
             />
-            <button type="button" className="s-btn s-btn-primary" onClick={save} disabled={!canSave || busy}>
-              {busy ? 'Saving…' : 'Save scenario'}
+            <button type="button" className="s-btn s-btn-primary" onClick={save} disabled={!canSave || Boolean(busy)}>
+              {busy === 'save' ? 'Saving…' : 'Save scenario'}
             </button>
           </div>
 
@@ -292,7 +389,7 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
                       {hours(row.effort_delta)} · {row.risks} risks
                     </div>
                     <div className="proj-actions">
-                      <button type="button" className="failure-btn" onClick={() => promote(row.id)} disabled={busy}>
+                      <button type="button" className="failure-btn" onClick={() => promote(row.id)} disabled={Boolean(busy)}>
                         Promote to the plan
                       </button>
                     </div>
@@ -311,49 +408,130 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
               type="button"
               className="s-btn s-btn-ghost"
               onClick={compare}
-              disabled={chosen.length < 2 || busy}
+              disabled={chosen.length < 2 || Boolean(busy)}
             >
-              Compare {chosen.length ? chosen.length : ''} selected
+              {busy === 'compare'
+                ? 'Comparing…'
+                : `Compare ${chosen.length ? chosen.length : ''} selected`}
             </button>
           </div>
 
-          {totals ? (
-            <div className="s-sec">
-              <div className="s-sec-label">Side by side</div>
+          {model ? (
+            <div className="s-sec cmp" ref={compareRef}>
+              <div className="cmp-head">
+                <div className="cmp-head-text">
+                  <div className="s-sec-label">Side by side</div>
+                  <p className="cmp-sub">
+                    {model.rows.length} kept simulations on the numbers that decide the scope conversation.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="cmp-clear"
+                  onClick={() => {
+                    setComparison(null)
+                    setRecommendation(null)
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+
               {recommendation ? (
-                <p className="s-note" style={{ marginBottom: 8 }}>
-                  Most practical of these: <strong>{recommendation.name}</strong> - {recommendation.reason}. That is a
-                  judgement from the numbers below, not a computed optimum.
-                </p>
+                <div className="cmp-pick">
+                  <span className="cmp-pick-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </span>
+                  <div className="cmp-pick-text">
+                    <p className="cmp-pick-title">
+                      Most practical: <strong>{recommendation.name}</strong>
+                    </p>
+                    <p className="cmp-pick-reason">
+                      {recommendation.reason}. A judgement from the numbers below, not a computed optimum.
+                    </p>
+                  </div>
+                </div>
               ) : null}
-              <table className="compare-table">
-                <thead>
-                  <tr>
-                    <th>Scenario</th>
-                    <th>Requirements</th>
-                    <th>Links</th>
-                    <th>Effort</th>
-                    <th>Cost at your rate</th>
-                    <th>Complexity</th>
-                    <th>Risks</th>
-                    <th>Open decisions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {totals.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.name}</td>
-                      <td>{row.requirements}</td>
-                      <td>{row.links}</td>
-                      <td>{row.delta}</td>
-                      <td>{row.cost}</td>
-                      <td>{row.complexity}</td>
-                      <td>{row.risks}</td>
-                      <td>{row.decisions}</td>
+
+              <div className="cmp-table-wrap">
+                <table className="cmp-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="cmp-corner">
+                        Metric
+                      </th>
+                      {model.rows.map((row) => (
+                        <th
+                          scope="col"
+                          key={row.id}
+                          className="cmp-col-head"
+                          data-pick={recommendation && recommendation.id === row.id ? 'true' : 'false'}
+                        >
+                          <span className="cmp-col-name">{row.name}</span>
+                          <span className="cmp-col-note">{row.change_text || 'kept simulation'}</span>
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {model.metrics.map((metric) => (
+                      <tr key={metric.key}>
+                        <th scope="row" className="cmp-row-head">
+                          <span className="cmp-row-label">{metric.label}</span>
+                          <span className="cmp-row-note">{metric.note}</span>
+                        </th>
+                        {model.rows.map((row) => {
+                          const winning = (model.best[metric.key] || []).includes(row.id)
+                          const sub = metric.sub ? metric.sub(row) : null
+                          return (
+                            <td key={row.id} className="cmp-cell" data-best={winning ? 'true' : 'false'}>
+                              <span className="cmp-value">{metric.value(row)}</span>
+                              {sub ? <span className="cmp-cell-sub">{sub}</span> : null}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="cmp-cards">
+                {model.rows.map((row) => {
+                  const pick = recommendation && recommendation.id === row.id
+                  return (
+                    <article className="cmp-card" key={row.id} data-pick={pick ? 'true' : 'false'}>
+                      <header className="cmp-card-head">
+                        <span className="cmp-card-name">{row.name}</span>
+                        {pick ? <span className="cmp-card-pick">Most practical</span> : null}
+                      </header>
+                      <p className="cmp-card-change">{row.change_text || 'Kept simulation'}</p>
+                      <dl className="cmp-card-rows">
+                        {model.metrics.map((metric) => {
+                          const winning = (model.best[metric.key] || []).includes(row.id)
+                          const sub = metric.sub ? metric.sub(row) : null
+                          return (
+                            <div className="cmp-card-row" key={metric.key} data-best={winning ? 'true' : 'false'}>
+                              <dt>{metric.label}</dt>
+                              <dd>
+                                {metric.value(row)}
+                                {sub ? <span className="cmp-cell-sub">{sub}</span> : null}
+                              </dd>
+                            </div>
+                          )
+                        })}
+                      </dl>
+                    </article>
+                  )
+                })}
+              </div>
+
+              <p className="cmp-foot">
+                Effort is a range, not a quote. Cost is that range at the rate in the rail, and the marked value in
+                each row is the lowest of the ones compared.
+              </p>
             </div>
           ) : null}
         </>

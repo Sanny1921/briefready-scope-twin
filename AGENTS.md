@@ -227,9 +227,9 @@ the interface.
 ## Where sharing lives
 
 - Sharing is a place in the app, not a hidden menu entry. After an analysis the
-  navigation carries a `Share` control, the overflow menu leads with
-  `Share or export the brief`, and the fifth workflow step is named `Share`.
-- All three open the same sheet, and the sheet opens on the share block: version
+  navigation carries one `Share` control, and the fifth workflow step is named
+  `Share`. The overflow menu does not repeat it: one entry, one sheet.
+- That control opens the export sheet, and the sheet opens on the share block: version
   switch, then `Send it to the client`, then the file row, then the preview. The
   link is created there and copied there; the files sit one row below it.
 - A failure belongs to the action that produced it. `ExportBrief` holds one
@@ -313,17 +313,37 @@ the interface.
 - `src/components/Personas.jsx` is the whole panel; its styles are the
   `Four reviewers` block at the end of `src/shell.css`. The markup classes are
   prefixed `rv-` so nothing here collides with the rest of the shell.
-- The order is fixed: a verdict band (headline, verdict, the six stat chips,
-  the open/resolved bar), then a two-column layout - the four reviewers in a
-  rail that also filters the findings, and one collapsible group per kind of
-  finding: what to take back to the client, the findings in full, where they
-  disagree, what the brief never mentions, the questions, and what to settle
-  before building. Summary and findings open by default; the rest show their
-  count and one line until opened.
+- The order is fixed: a verdict band (headline, verdict, five stat chips and
+  the settled ring, then the open/resolved bar), then one card per reviewer,
+  then one collapsible group per kind of finding: what to take back to the
+  client, the findings in full, where they disagree, what the brief never
+  mentions, the questions, and what to settle before building. Summary and
+  findings open by default; the rest show their count and one line until opened.
+- A reviewer card carries that reviewer's own numbers - how many it raised, how
+  they split by severity, how many are still open, and the finding it leads
+  with. The card is the filter: pressing it shows the findings that reviewer
+  raised and scrolls to them. There is no separate rail to keep in sync.
 - Every finding is a row: severity, the requirement it belongs to, the claim,
   what the reviewer wants, the answering reviewer where there is one, and the
   resolved toggle (kept per project in `localStorage` under
   `briefready:persona-resolved:<fingerprint>`).
 - The panel is presentation only: no finding, wording or count is added or
-  dropped. Below 900px the rail becomes a 2x2 grid above the groups; below
-  560px the reviewer cards drop their one-line reason.
+  dropped. The cards go four across, then two below 1080px, then one below
+  560px, where the settled ring gives up its place beside the counts.
+
+## Scenarios and the comparison
+
+- `src/components/Scenarios.jsx` keeps the saved what-if simulations of one
+  project: save, list, compare two to four, promote one to the working plan.
+  The store lives behind `/api/scenarios` and `/api/compare`; a scenario belongs
+  to a project id on the server, which is why `App.jsx` remembers the id the
+  store gave each saved project (`cloudId` in `src/lib/projects.js`) and drops
+  it when a different brief is opened.
+- A comparison is read from one model in the component: seven numbers per
+  scenario, the lowest value in each row marked, and the recommended scenario
+  named above them. It renders as a table above 820px and as one card per
+  scenario below that, from the same rows.
+- Every action in the sheet names itself while it runs (`busy` holds `save`,
+  `compare` or `promote`), and a failed compare or save clears the button and
+  says one sentence with a retry. A compare that succeeds scrolls its result
+  into view, because the result lands below the list.

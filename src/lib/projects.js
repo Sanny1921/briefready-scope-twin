@@ -62,9 +62,28 @@ export function saveProject(analysis, brief) {
     savedAt: previous ? previous.savedAt : new Date().toISOString(),
     brief: brief || analysis.project.brief || '',
     analysis,
+    // The id the store gave this project, carried across saves. Without it a
+    // reopened project cannot find the scenarios kept for it: the sheet would
+    // read an id that belongs to nothing.
+    cloudId: (previous && previous.cloudId) || null,
   }
   const others = existing.projects.filter((item) => item.id !== id)
   const projects = [entry, ...others].slice(0, LIMIT)
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(projects))
+    return { ok: true, projects }
+  } catch (error) {
+    return { ok: false, projects: existing.projects, error }
+  }
+}
+
+// The server keeps the project under its own id. The local record remembers it
+// so a project opened tomorrow reads the same scenarios it kept today.
+export function attachCloudId(localId, cloudId) {
+  if (!localId || !cloudId) return listProjects()
+  const existing = listProjects()
+  if (!existing.ok) return existing
+  const projects = existing.projects.map((item) => (item.id === localId ? { ...item, cloudId } : item))
   try {
     window.localStorage.setItem(KEY, JSON.stringify(projects))
     return { ok: true, projects }

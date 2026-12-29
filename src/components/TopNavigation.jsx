@@ -218,7 +218,7 @@ export default function TopNavigation({
               <div className="s-menu s-menu-right" role="menu" aria-label="More actions">
                 {hasRun && onPersonas ? (
                   <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onPersonas)}>
-                    Five reviewers
+                    Four reviewers
                   </button>
                 ) : null}
                 {hasRun && onScenarios ? (

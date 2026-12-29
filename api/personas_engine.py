@@ -12,23 +12,24 @@ finding by its id.
 """
 from typing import Any, Dict, List, Optional
 
-PERSONAS = ("client", "developer", "user", "security")
+PERSONAS = ("client", "developer", "user", "security", "investor")
 
 PERSONA_LABEL = {
     "client": "Client",
     "developer": "Developer",
     "user": "User",
     "security": "Security",
+    "investor": "Investor",
 }
 
-# Why each voice is in the room. A shop owner paying for their own site has no
-# investor, so there is no investor lens: the four that remain are the four that
-# exist on every project.
+# Why each voice is in the room. The investor asks the question the other four
+# do not: what this spend returns, and whether the unasked-for scope is worth it.
 PERSONA_REASON = {
     "client": "Pays for it and has to agree what it does",
     "developer": "Has to build it and keep it working",
     "user": "Uses the finished thing",
     "security": "Guards the accounts and the data",
+    "investor": "Puts money in and asks what comes back",
 }
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
@@ -271,11 +272,92 @@ def security_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+
+
+def _num_hours(req: Dict[str, Any]) -> int:
+    """A requirement's own effort as one number, for arithmetic.
+
+    `_hours` formats a band for a sentence; this reads the same band for sums.
+    """
+    effort = req.get("effort") or {}
+    for key in ("high", "low"):
+        value = effort.get(key)
+        try:
+            return int(round(float(value)))
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
+def investor_lens(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Questions business viability and unnecessary expenditure.
+
+    This lens does not judge the build; it judges the spend. Everything it says
+    comes from the plan's own hours, statuses and risks, so it is the same answer
+    twice for the same brief.
+    """
+    requirements = _requirements(analysis)
+    if not requirements:
+        return []
+    out: List[Dict[str, Any]] = []
+    total = sum(_num_hours(req) for req in requirements) or 0
+    heaviest = max(requirements, key=_num_hours) if requirements else None
+
+    # Scope the brief never asked for, priced into the plan.
+    unasked = [req for req in requirements if str(req.get("status") or "") == "missing"]
+    if unasked:
+        out.append(_finding(
+            "investor", unasked[0], "high",
+            "%d things the brief never asked for are already priced into this plan, and someone has to agree to pay for them." % len(unasked),
+            "Confirm the client wants %s before it is funded." % unasked[0].get("title"),
+        ))
+
+    # Spend that only pays back after launch.
+    late = _by_category(requirements, COMMERCIAL_CATEGORIES)
+    for req in late[:2]:
+        out.append(_finding(
+            "investor", req, "medium",
+            "%s is spend that returns nothing until the thing is live and used." % req.get("title"),
+            "Say what %s earns or saves, or move it to a later phase." % req.get("title"),
+        ))
+
+    # Concentration: one line carrying a large share of the money.
+    if heaviest is not None and total:
+        share = _num_hours(heaviest) / float(total)
+        if share >= 0.15:
+            out.append(_finding(
+                "investor", heaviest, "medium",
+                "%s carries %.0f%% of the build at %d hours of %d." % (
+                    heaviest.get("title"), share * 100, _num_hours(heaviest), total),
+                "Show what that line returns before the rest is funded.",
+            ))
+
+    # Risks that land after the money is spent.
+    risks = analysis.get("risks") or []
+    if len(risks) >= 3 and heaviest is not None:
+        out.append(_finding(
+            "investor", heaviest, "low",
+            "%d known risks land after launch, when the budget is already spent." % len(risks),
+            "Hold a contingency against the risks the plan already names.",
+        ))
+
+    # Never silent: the cheapest honest thing an investor can say about a plan
+    # this size is what it costs before a single user arrives.
+    if not out and heaviest is not None:
+        out.append(_finding(
+            "investor", heaviest, "low",
+            "This plan is %d engineering hours before a single user arrives." % total,
+            "Agree the spend and the date it has to earn something back.",
+        ))
+    return out
+
+
 LENSES = {
     "client": client_lens,
     "developer": developer_lens,
     "user": user_lens,
     "security": security_lens,
+    "investor": investor_lens,
 }
 
 
@@ -411,6 +493,7 @@ def _summary(findings: List[Dict[str, Any]], missing: List[Dict[str, Any]],
         user_opinion = "Nothing here is likely to trip a customer up."
 
     security_items = items("security")
+    investor_items = items("investor")
     return [
         {"persona": "client", "label": PERSONA_LABEL["client"], "reason": PERSONA_REASON["client"],
          "lines": [
@@ -430,6 +513,10 @@ def _summary(findings: List[Dict[str, Any]], missing: List[Dict[str, Any]],
          "lines": [{"kind": "Risks", "items": security_items}],
          "opinion": ("The data questions above have to be answered in writing before accounts or payments go live."
                      if security_items else "No security finding on this plan.")},
+        {"persona": "investor", "label": PERSONA_LABEL["investor"], "reason": PERSONA_REASON["investor"],
+         "lines": [{"kind": "What the money asks", "items": investor_items}],
+         "opinion": ("%d of these lines are spend before anything is live; the case for them has to be made out loud."
+                     % len(investor_items)) if investor_items else "Nothing here outruns what the client asked for."},
     ]
 
 
@@ -439,8 +526,8 @@ def _consolidated(findings: List[Dict[str, Any]], conflicts: List[Dict[str, Any]
     high = [f for f in findings if f["severity"] == "high"]
     counts = {persona: len([f for f in findings if f["persona"] == persona]) for persona in PERSONAS}
     return {
-        "headline": "%d findings across four reviews: %d high, %d conflicts, %d missing requirements, %d questions." % (
-            len(findings), len(high), len(conflicts), len(missing), len(questions)),
+        "headline": "%d findings across %d reviews: %d high, %d conflicts, %d missing requirements, %d questions." % (
+            len(findings), len(PERSONAS), len(high), len(conflicts), len(missing), len(questions)),
         "counts": counts,
         "must_fix_before_build": [
             {"requirement_id": f["requirement_id"], "title": f.get("requirement_title"),

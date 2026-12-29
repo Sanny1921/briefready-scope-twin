@@ -3,7 +3,7 @@
 
   It follows the order a person actually works in: paste the brief, read what
   came back, look at the graph, ask what else would do the job, try a change,
-  keep and compare the versions worth keeping, read it four ways, then send the
+  keep and compare the versions worth keeping, read it five ways, then send the
   client something.
 
   Every sentence here names a control that exists in this build, in the words
@@ -119,12 +119,12 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'reviewers',
-    title: 'Four reviewers read the plan first',
+    title: 'Five reviewers read the plan first',
     intro:
-      'Before you send anything, the same plan is read four ways: as the client, as the developer, as the user and as security.',
+      'Before you send anything, the same plan is read five ways: as the client, as the developer, as the user, as security, and as an investor asking what the spend returns.',
     points: [
-      'Open Four reviewers from the More actions menu in the header.',
-      'Four cards sit at the top, one per reviewer: Client, Developer, User and Security. Each card carries its open count, a bar of its high, medium and low findings, and the one finding that matters most.',
+      'Open Reviewers from the More actions menu in the header.',
+      'Five cards sit at the top, one per reviewer: Client, Developer, User, Security and Investor. Each card carries its open count, a bar of its high, medium and low findings, and the one finding that matters most.',
       "Press a card and the findings below become that reviewer's: each one names its requirement, its severity and what that reviewer wants.",
       'Where two reviewers disagree, the other one answers on the same finding.',
       'Mark a finding resolved once you have dealt with it, and the count at the top keeps track of what is left.',

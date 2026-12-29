@@ -549,7 +549,14 @@ export default function App() {
         setChange((current) => (current.trim() ? current : TOUR_EXAMPLE))
       },
       openScenarios: () => setScenariosOpen(true),
-      openExport: () => setExportOpen(true),
+      // The share control lives on the page, behind the Scenarios sheet. The
+      // step that points at it closes the sheet first, so the control it asks
+      // for is the control that can actually be pressed.
+      openExport: () => {
+        setSheet(null)
+        setScenariosOpen(false)
+        setExportOpen(true)
+      },
       closeSheets: () => {
         setSheet(null)
         setScenariosOpen(false)

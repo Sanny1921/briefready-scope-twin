@@ -1,7 +1,8 @@
 import puppeteer from 'puppeteer-core'
 const URL = 'https://briefready-scope-twin-1ccv.vercel.app/'
+const W = Number(process.argv[2] || 1280)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'], defaultViewport: { width: 1280, height: 900 } })
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'], defaultViewport: { width: Number(process.argv[2] || 1280), height: Number(process.argv[2] || 1280) < 500 ? 780 : 900 } })
 const p = await b.newPage()
 await p.setCacheEnabled(false)
 await p.goto(URL, { waitUntil: 'domcontentloaded' })
@@ -27,10 +28,11 @@ const opened = await p.evaluate(() => {
 })
 await wait(700)
 const started = await p.evaluate(() => {
-  const btn = [...document.querySelectorAll('.guide-drawer button, .guide-drawer-backdrop button')].find((n) => /start the tour/i.test(n.innerText))
-  if (!btn) return false
+  const all = [...document.querySelectorAll('.guide-drawer button, .guide-drawer-backdrop button, [role="dialog"] button')]
+  const btn = all.find((n) => /start guided tour|resume ·|back to the tour|start over/i.test(n.innerText))
+  if (!btn) return all.map((n) => n.innerText).filter(Boolean).slice(0, 12).join(' / ')
   btn.click()
-  return true
+  return btn.innerText
 })
 await wait(1400)
 const first = await p.evaluate(() => {
@@ -39,7 +41,7 @@ const first = await p.evaluate(() => {
   return { eyebrow: e ? e.innerText : null, title: t ? t.innerText : null, wait: document.body.innerText.includes('Waiting for you') }
 })
 console.log('opened', opened, 'started', started, 'first step', JSON.stringify(first))
-await p.screenshot({ path: '/tmp/tour-start-1280.png' })
+await p.screenshot({ path: `/tmp/tour-start-${W}.png` })
 
 const skipped = await p.evaluate(() => {
   const btn = [...document.querySelectorAll('button')].find((n) => /skip this step/i.test(n.innerText))
@@ -54,5 +56,5 @@ const second = await p.evaluate(() => {
   return { eyebrow: e ? e.innerText : null, title: t ? t.innerText : null }
 })
 console.log('skipped', skipped, 'next step', JSON.stringify(second))
-await p.screenshot({ path: '/tmp/tour-skip-1280.png' })
+await p.screenshot({ path: `/tmp/tour-skip-${W}.png` })
 await b.close()

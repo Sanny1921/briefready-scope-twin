@@ -123,6 +123,7 @@ export default function TopNavigation({
             className="s-nav-btn"
             aria-haspopup="menu"
             aria-expanded={menu === 'projects' ? 'true' : 'false'}
+            aria-label={projectCount ? `Projects, ${projectCount} saved` : 'Projects'}
             onClick={() => setMenu((current) => (current === 'projects' ? null : 'projects'))}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -141,7 +142,7 @@ export default function TopNavigation({
           </button>
 
           {menu === 'projects' ? (
-            <div className="s-menu" role="menu" aria-label="Saved projects">
+            <div className="s-menu s-menu-projects" role="menu" aria-label="Saved projects">
               {recent.length ? (
                 recent.map((project) => {
                   const info = summarise(project.analysis, project.brief)

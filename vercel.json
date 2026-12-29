@@ -39,6 +39,10 @@
     {
       "source": "/s/(.*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/api/remove",
+      "destination": "/api/scenarios"
     }
   ],
   "headers": [

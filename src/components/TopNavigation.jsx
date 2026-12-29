@@ -24,6 +24,7 @@ export default function TopNavigation({
   onNewBrief,
   onPersonas,
   onScenarios,
+  onTeam,
   onShare,
   onSimulate,
   sim,
@@ -72,7 +73,7 @@ export default function TopNavigation({
   const recent = projects.slice(0, 5)
   // Everything that used to sit as its own button lives in this menu. The guide
   // is not one of them any more: it has one entry point, the Guide button.
-  const moreItems = Boolean((hasRun && onPersonas) || (hasRun && onScenarios) || sim || applied)
+  const moreItems = Boolean((hasRun && onPersonas) || (hasRun && onScenarios) || (hasRun && onTeam) || sim || applied)
 
   return (
     <header className="s-top" ref={barRef}>
@@ -223,6 +224,11 @@ export default function TopNavigation({
                 {hasRun && onScenarios ? (
                   <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onScenarios)}>
                     Scenarios
+                  </button>
+                ) : null}
+                {hasRun && onTeam ? (
+                  <button type="button" role="menuitem" className="s-menu-item" onClick={pick(onTeam)}>
+                    Team simulator
                   </button>
                 ) : null}
                 {sim ? (

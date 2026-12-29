@@ -6,6 +6,7 @@ import SharedBrief from './components/SharedBrief.jsx'
 import './fonts.css'
 import './index.css'
 import './shell.css'
+import './team.css'
 import './guide/guide.css'
 
 // The page must paint from the document alone: the boot screen in index.html is

@@ -51,6 +51,13 @@ const SENTENCES = {
     server: 'The file could not be prepared. Try again in a moment.',
     unknown: 'The file could not be prepared. Try again.',
   },
+  team: {
+    network: 'The team could not be sent for scheduling. Check your connection, then try again.',
+    timeout: 'Scheduling took longer than we allow and was stopped. Your team and your project are unchanged. Try again.',
+    shape: 'The schedule came back in a form this screen could not read. Try again, and if it repeats, close and open the sheet.',
+    server: 'This team could not be scheduled. Try again in a moment.',
+    unknown: 'This team could not be scheduled. Your project is unchanged. Try again.',
+  },
   crash: {
     unknown: 'Something in this screen broke. Every analysed brief is saved on this device, so your projects are still in the list.',
   },

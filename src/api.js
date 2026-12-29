@@ -16,6 +16,8 @@ const TIMEOUTS = {
   // Removing something answers in two halves: the rebuild is immediate, the
   // replacements are a model call with the same ceiling the alternatives get.
   '/api/scenarios': 45000,
+  // Scheduling is arithmetic over the work items: no model, no waiting.
+  '/api/team': 25000,
 }
 
 function fail(code, message) {
@@ -95,6 +97,15 @@ async function post(path, body) {
       throw fail('shape', 'The removal response was not usable')
     }
   }
+  if (path === '/api/team') {
+    if (Array.isArray(payload.rows)) {
+      if (!payload.rows.length) throw fail('shape', 'No team configuration could be scheduled')
+    } else if (Array.isArray(payload.configurations)) {
+      if (!payload.configurations.length) throw fail('shape', 'The ready-made teams did not come back')
+    } else if (!payload.schedule || !payload.team || !payload.scope) {
+      throw fail('shape', 'The team schedule was not usable')
+    }
+  }
   if (path === '/api/alternatives') {
     if (payload.change) {
       // An apply or an undo: the screen replaces the project with this one.
@@ -108,6 +119,21 @@ async function post(path, body) {
     }
   }
   return payload
+}
+
+// The team simulator sends the project's requirements and the server rebuilds
+// the effort lines from them, so the hours in the schedule are the hours in the
+// effort panel - not a second copy that can drift.
+function scopeFor(analysis) {
+  const requirements = (analysis && analysis.project && analysis.project.requirements) || []
+  return requirements.map((req) => ({
+    id: req.id,
+    title: req.title,
+    category: req.category,
+    status: req.status,
+    depends_on: req.depends_on || [],
+    work_items: (req.work_items || []).map((item) => ({ key: item.key, label: item.label, hours: item.hours })),
+  }))
 }
 
 export const api = {
@@ -135,6 +161,20 @@ export const api = {
     post('/api/scenarios', { action: 'replace', analysis, item, impact }),
   removeApply: (analysis, item, replacement, rate, name) =>
     post('/api/scenarios', { action: 'apply', analysis, item, replacement, rate, name }),
+  // The team simulator: the ready-made teams for this scope, one schedule for
+  // the team on screen, or the same scope across several teams.
+  teamPresets: (analysis, startDate) =>
+    post('/api/team', { action: 'team-presets', requirements: scopeFor(analysis), start_date: startDate }),
+  teamPlan: (analysis, team, startDate, away) =>
+    post('/api/team', {
+      action: 'team-plan',
+      requirements: scopeFor(analysis),
+      team,
+      start_date: startDate,
+      away: away || null,
+    }),
+  teamCompare: (analysis, configurations, startDate) =>
+    post('/api/team', { action: 'team-compare', requirements: scopeFor(analysis), configurations, start_date: startDate }),
   health: async () => call('/api/health', {}),
 }
 

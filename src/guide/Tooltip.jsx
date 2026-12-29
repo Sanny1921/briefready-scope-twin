@@ -20,6 +20,23 @@ function intersects(pos, size, rect, pad = 10) {
   )
 }
 
+// The rect the tour measured a moment ago can be a scroll behind, and a card
+// placed against a stale rect lands on the control it was meant to keep clear
+// of. This measures the control again at the moment of placing.
+function liveRect(selector, fallback) {
+  if (!selector) return fallback
+  let node = null
+  try {
+    node = document.querySelector(selector)
+  } catch (error) {
+    node = null
+  }
+  if (!node) return fallback
+  const box = node.getBoundingClientRect()
+  if (box.width < 2 || box.height < 2) return fallback
+  return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height }
+}
+
 // The card may never sit on the control it names, on any step. When none of the
 // sides has room, the card docks at the end of the window furthest from that
 // control instead of being dropped on top of it.
@@ -109,6 +126,7 @@ export default function Tooltip({
   step,
   rects,
   clearRect,
+  clearSelector,
   index,
   total,
   waiting,
@@ -120,6 +138,10 @@ export default function Tooltip({
   onCardRect,
 }) {
   const cardRef = useRef(null)
+  // Anything the person opens from inside a step (Try one's suggestions, a menu,
+  // a dropdown) must never end up behind the card. When one is open the card
+  // steps out of the way and comes back when it closes.
+  const [yielded, setYielded] = useState(false)
   const [pos, setPos] = useState({ side: 'bottom', top: 0, left: 0 })
   const [ready, setReady] = useState(false)
 
@@ -141,6 +163,40 @@ export default function Tooltip({
     const observer = new ResizeObserver(() => setSizeTick((value) => value + 1))
     observer.observe(card)
     return () => observer.disconnect()
+  }, [])
+
+  // The control a step names can arrive after the card was placed (a panel that
+  // opens in response to an earlier step, a card that renders a moment later).
+  // Watch the control itself and re-place the card when it moves, so the card
+  // cannot be left sitting on something that appeared under it.
+  useEffect(() => {
+    if (!clearSelector) return undefined
+    let last = ''
+    const id = setInterval(() => {
+      const box = liveRect(clearSelector, null)
+      if (!box) return
+      const key = [box.top, box.bottom, box.left, box.right].map((n) => Math.round(n)).join(',')
+      const card = cardRef.current ? cardRef.current.getBoundingClientRect() : null
+      const sittingOnIt =
+        card && !(card.bottom <= box.top + 4 || card.top >= box.bottom - 4 || card.right <= box.left + 4 || card.left >= box.right - 4)
+      if ((last && key !== last) || sittingOnIt) setSizeTick((value) => value + 1)
+      last = key
+    }, 400)
+    return () => clearInterval(id)
+  }, [clearSelector])
+
+  useEffect(() => {
+    const POPOVERS = '[role="menu"], [role="listbox"], .s-tryone-pop, .s-menu'
+    const check = () => {
+      const open = [...document.querySelectorAll(POPOVERS)].some((node) => {
+        if (node.offsetParent === null) return false
+        const box = node.getBoundingClientRect()
+        return box.width > 8 && box.height > 8
+      })
+      setYielded((value) => (value === open ? value : open))
+    }
+    const id = setInterval(check, 250)
+    return () => clearInterval(id)
   }, [])
 
   // A step can scroll the page after the card was placed (bringing its control
@@ -165,6 +221,7 @@ export default function Tooltip({
   useLayoutEffect(() => {
     const card = cardRef.current
     if (!card) return
+    const guard = liveRect(clearSelector, clearRect || anchor)
     const size = measureCard(card)
     const viewport = { width: window.innerWidth, height: window.innerHeight }
 
@@ -224,7 +281,7 @@ export default function Tooltip({
     }
     setPos(keepClear(place(guard, size, viewport, placement), size, guard, viewport))
     setReady(true)
-  }, [anchor, guard, placement, waiting, index, rects, sizeTick])
+  }, [anchor, clearRect, clearSelector, placement, waiting, index, rects, sizeTick])
 
   // Tell the tour where the card sits, so the lit region stops at its edge.
   useEffect(() => {
@@ -251,7 +308,8 @@ export default function Tooltip({
       className="guide-card"
       data-side={pos.side}
       data-ready={ready ? 'true' : 'false'}
-      style={{ top: pos.top, left: pos.left }}
+      data-yield={yielded ? 'true' : 'false'}
+      style={yielded ? { top: 6, left: 12 } : { top: pos.top, left: pos.left }}
       role="dialog"
       aria-labelledby="guide-step-title"
       aria-describedby="guide-step-body"

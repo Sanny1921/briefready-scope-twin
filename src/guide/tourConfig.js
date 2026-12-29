@@ -86,7 +86,9 @@ export const TOUR_STEPS = [
       'If the reading is wrong, the quote shows you where it went wrong, which is the point of keeping it.',
     ],
     targets: ['[data-tour="graph"]'],
-    pointer: '[data-tour="graph"]',
+    // A card, not the whole canvas: the canvas is the region the step talks
+    // about, but the thing the person must press is one of the cards in it.
+    pointer: '[data-tour="graph"] .react-flow__node',
     pointerLabel: 'Select a card',
     placement: 'right',
     waitFor: '[data-tour="advisor"]',
@@ -104,7 +106,7 @@ export const TOUR_STEPS = [
       'Filter by state to see only what still needs an answer.',
     ],
     targets: ['[data-tour="graph"]'],
-    pointer: '[data-tour="graph"]',
+    pointer: '[data-tour="graph"] .react-flow__node',
     pointerLabel: 'The dependency graph',
     placement: 'left',
     waitOn: 'analysis',

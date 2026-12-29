@@ -71,6 +71,31 @@ export default function TourRoot() {
     }
   }, [running, waiting, stepId, index, step])
 
+  // The control a step names can sit below the fold while the region it lives
+  // in is already on screen: the spotlight was showing the graph while the card
+  // asked for a requirement card that had not been scrolled to. Bring the named
+  // control itself into view, once per step, and never for a region too tall to
+  // fit on screen (that only makes the page jump).
+  const scrolled = useRef('')
+  useEffect(() => {
+    if (!running || !pointerSelector) return
+    if (scrolled.current === stepId) return
+    let node = null
+    try {
+      node = document.querySelector(pointerSelector)
+    } catch (error) {
+      node = null
+    }
+    if (!node || typeof node.scrollIntoView !== 'function') return
+    scrolled.current = stepId
+    const rect = node.getBoundingClientRect()
+    const tooTall = rect.height > window.innerHeight - 140
+    if (tooTall) return
+    if (rect.top < 72 || rect.bottom > window.innerHeight - 24) {
+      node.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+  }, [running, pointerSelector, stepId])
+
   // A step whose component never appears is skipped rather than pointed at
   // nothing. One attempt per step, so the run always moves forward.
   useEffect(() => {
@@ -135,6 +160,7 @@ export default function TourRoot() {
             step={step}
             rects={rects}
             clearRect={pointerRects[0] || null}
+            clearSelector={pointerSelector || ''}
             index={tour.fullIndex >= 0 ? tour.fullIndex : index}
             total={tour.fullTotal || steps.length}
             waiting={waiting}

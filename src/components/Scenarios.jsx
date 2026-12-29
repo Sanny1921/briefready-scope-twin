@@ -348,7 +348,9 @@ export default function Scenarios({ projectId, ensureProject, sim, baselineFinge
           ) : null}
 
           <div className="s-sec" style={{ marginTop: 14 }}>
-            <div className="s-sec-label">Saved scenarios · {rows.length}</div>
+            <div className="s-sec-label">
+              Saved scenarios · {loadError && !rows.length ? 'not read' : rows.length}
+            </div>
             {loadError ? (
               <div className="s-stale" role="status">
                 <div className="s-stale-text">

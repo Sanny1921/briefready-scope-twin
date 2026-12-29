@@ -43,6 +43,10 @@
     {
       "source": "/api/remove",
       "destination": "/api/scenarios"
+    },
+    {
+      "source": "/api/team",
+      "destination": "/api/scenarios"
     }
   ],
   "headers": [

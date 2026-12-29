@@ -52,7 +52,7 @@ def read_json(request) -> dict:
 
 ACTIONS = ("health", "example", "models", "analyze", "simulate", "apply",
            "projects", "scenarios", "compare", "export", "advisor", "alternatives",
-           "personas", "remove")
+           "personas", "remove", "team")
 
 
 def route(request, action: str) -> None:
@@ -107,6 +107,11 @@ def route(request, action: str) -> None:
                 # rides on this endpoint: one function fewer to deploy, which is
                 # what the twelve-function limit allows.
                 send_json(request, 200, service.remove_scope_item(body))
+            elif verb in ("team-plan", "team-presets", "team-compare"):
+                # The team simulator rides here for the same reason. Its own
+                # path is /api/team, rewritten to this function in production
+                # and dispatched straight here by the local dev server.
+                send_json(request, 200, service.team_plan(body))
             else:
                 send_json(request, 200, service.list_scenarios(body))
             return
@@ -135,6 +140,9 @@ def route(request, action: str) -> None:
             return
         if action == "personas":
             send_json(request, 200, service.persona_review(body))
+            return
+        if action == "team":
+            send_json(request, 200, service.team_plan(body))
             return
         send_json(request, 404, {"error": "Not found"})
     except ValueError as error:

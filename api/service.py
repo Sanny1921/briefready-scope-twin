@@ -386,7 +386,10 @@ def get_project(body: Dict[str, Any]) -> Dict[str, Any]:
     project_id = str(body.get("project_id") or "").strip()
     if not project_id:
         raise ValueError("A project id is required.")
-    found = store.backend().get_project(project_id)
+    try:
+        found = store.backend().get_project(project_id)
+    except Exception:  # noqa: BLE001 - an id that is not one of ours is not a server fault
+        found = None
     if not found:
         raise ValueError("No project with that id.")
     return found
@@ -429,7 +432,10 @@ def promote_scenario(body: Dict[str, Any]) -> Dict[str, Any]:
     # the fingerprint it had before the change: that number is the only visible
     # proof in the header that the baseline moved.
     backend = store.backend()
-    snapshot = backend.scenario_snapshot(scenario_id)
+    try:
+        snapshot = backend.scenario_snapshot(scenario_id)
+    except Exception:  # noqa: BLE001 - an id that is not one of ours reads as missing
+        snapshot = None
     # Rebuild the whole analysis for the promoted project, not just a fingerprint:
     # the screen reads metrics, effort, risks and the graph straight off it, and a
     # promoted project with empty numbers would break the panels that show them.
@@ -674,7 +680,10 @@ def compare_scenarios(body: Dict[str, Any]) -> Dict[str, Any]:
     backend = store.backend()
     rows = []
     for scenario_id in ids:
-        rows.extend([row for row in backend.list_scenarios_by_id(scenario_id)])
+        try:
+            rows.extend([row for row in backend.list_scenarios_by_id(scenario_id)])
+        except Exception:  # noqa: BLE001 - an id that is not one of ours reads as missing
+            continue
     if len(rows) != len(ids):
         raise ValueError("One of those scenarios no longer exists.")
     # Cost and complexity are computed here so the screen never multiplies or
